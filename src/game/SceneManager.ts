@@ -1,0 +1,3133 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  GutterMatchState,
+  JERSEY_PRESETS,
+  GHANA_PLAYERS,
+  JerseyPreset,
+  JerseyPresetId,
+  CupStakeId,
+  CUP_STAKES,
+  CelebrationMove,
+} from './types';
+import {
+  createGhanaFlagTexture,
+  createPitchTexture,
+  createSoccerBallTexture,
+  createConcreteGutterTexture,
+  createJerseyTexture,
+} from './textures';
+import {
+  createGhanaianPlayerMesh,
+  createSingleGoalGroup,
+  createOutdoorGhanaEnvironment,
+  createContactShadowTexture,
+  createTrophyPedestalGroup,
+  PlayerRig,
+  GoalRig,
+  CrowdFan,
+  TrophyPedestalRig,
+} from './models';
+import { soundEngine } from './audio';
+
+interface ActorEntity {
+  id: string;
+  profileId: string;
+  name: string;
+  number: number;
+  team: 'player' | 'rival';
+  role: 'attacker' | 'left_wing' | 'right_wing' | 'defender' | 'keeper';
+  isUserControlled: boolean;
+  rig: PlayerRig;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  homePos: THREE.Vector3;
+  facingAngle: number;
+  animPhase: number;
+  kickTimer: number;
+  tackleTimer: number;
+  tackleCooldown: number;
+  fallTimer: number; // > 0 when knocked down flat on the pitch after a slide tackle!
+  aiWindupTimer: number;
+  speedStat: number;
+  powerStat: number;
+}
+
+interface ParticleItem {
+  mesh: THREE.Mesh;
+  vel: THREE.Vector3;
+  life: number;
+  maxLife: number;
+}
+
+// Reusable module-scope math helpers (Zero GC in render loop)
+const _vec3A = new THREE.Vector3();
+const _vec3B = new THREE.Vector3();
+const _camTargetPos = new THREE.Vector3();
+const _camLookAt = new THREE.Vector3();
+
+export class SceneManager {
+  private container: HTMLElement;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private isSoftwareGl: boolean;
+  private maxAnisotropy: number;
+  private frameId: number = 0;
+  private isDisposed: boolean = false;
+  private clock: THREE.Clock;
+  private resizeObserver?: ResizeObserver;
+
+  // Game Entities (5v5 = 10 players on the pitch)
+  private actors: ActorEntity[] = [];
+  private userActor!: ActorEntity;
+  private playerKeeper!: ActorEntity;
+  private rivalKeeper!: ActorEntity;
+
+  private ballMesh!: THREE.Mesh;
+  private ballShadow!: THREE.Mesh;
+  private ballTrailPoints: THREE.Vector3[] = [];
+  private ballTrailLine!: THREE.Line;
+  private ballPos = new THREE.Vector3(0, 0.24, 0);
+  private ballVel = new THREE.Vector3(0, 0, 0);
+  private ballSpin = 0;
+  private ballOwner: ActorEntity | null = null;
+  private ballPickupLockTimer = 0;
+
+  // Two Goals (North Goal at z = -17.0, South Goal at z = +16.0) + 3D Trophy Cup Pedestal
+  private northGoalRig!: GoalRig;
+  private southGoalRig!: GoalRig;
+  private trophyPedestal!: TrophyPedestalRig;
+
+  private crowdFans: CrowdFan[] = [];
+  private palmCanopies: THREE.Group[] = [];
+  private contactShadowTex!: THREE.CanvasTexture;
+  private flagTexture!: THREE.CanvasTexture;
+
+  // Pooled particles (laterite dust & goal celebration confetti)
+  private particles: ParticleItem[] = [];
+  private particleGroup = new THREE.Group();
+
+  // Aim arrow on ground when charging shot
+  private aimArrowGroup = new THREE.Group();
+
+  // Input state (Keyboard + Touch Virtual Joystick / Gamepad)
+  private keysHeld = new Set<string>();
+  private touchMoveX = 0;
+  private touchMoveZ = 0;
+  private touchSprintHeld = false;
+  private isChargingShot = false;
+  private shotChargeValue = 0;
+  private lastSlidePressTime = 0;
+  private rivalTeamSlideCooldown = 5.0;
+
+  // Feel, Multi-Camera Coordination & Celebration State
+  private hitstopTimer = 0;
+  private shakeIntensity = 0;
+  private goalResetTimer = 0;
+  private nextKickoffTeam: 'player' | 'rival' = 'player';
+  private titleOrbitAngle = 0;
+  private currentLookAt = new THREE.Vector3(0, 1.0, -4);
+  private camVelLead = new THREE.Vector3(0, 0, 0);
+  private currentRoll = 0;
+  private currentLiveZoom = 0.25;
+  private autoSwitchCooldown = 0;
+  private nextSwitchCandidate: ActorEntity | null = null;
+  private celebratingScorer: ActorEntity | null = null;
+  private celebrationAnimTimer = 0;
+  private confettiSpawnTimer = 0;
+  private matchClockAccumulator = 0;
+
+  // State synchronization with React HUD
+  private state: GutterMatchState;
+  private onStateUpdate: (nextState: GutterMatchState) => void;
+
+  constructor(
+    container: HTMLElement,
+    initialState: GutterMatchState,
+    onStateUpdate: (nextState: GutterMatchState) => void
+  ) {
+    this.container = container;
+    this.state = { ...initialState };
+    this.onStateUpdate = onStateUpdate;
+    this.clock = new THREE.Clock();
+
+    // 1. Software WebGL detection
+    this.isSoftwareGl = (() => {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) return true;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+      const gpu = String(gl.getParameter(param));
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    })();
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.setPixelRatio(
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
+    );
+    this.renderer.setSize(
+      container.clientWidth || window.innerWidth,
+      container.clientHeight || window.innerHeight
+    );
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    container.appendChild(this.renderer.domElement);
+
+    // 2. Scene, Warm Natural Dusk Horizon & Studio Environment Map (matching Reference Image 2)
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x8c8278);
+    this.scene.fog = new THREE.FogExp2(0x8c8278, 0.013);
+
+    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmremGenerator.fromScene(
+      new RoomEnvironment(),
+      0.04
+    ).texture;
+    pmremGenerator.dispose();
+
+    // 3. Camera
+    const aspect =
+      (container.clientWidth || window.innerWidth) /
+      (container.clientHeight || window.innerHeight);
+    this.camera = new THREE.PerspectiveCamera(48, aspect, 0.2, 140);
+    this.camera.position.set(0, 9.5, 19.5);
+
+    this.initLighting();
+    this.initWorld();
+    this.initParticles();
+    this.initAimIndicator();
+    this.spawnMatchActors();
+    this.resetKickoffFormation('player', true);
+
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    this.bindEvents();
+    this.startLoop();
+  }
+
+  private initLighting() {
+    const hemiLight = new THREE.HemisphereLight(0xffeedd, 0x6b4423, 0.85);
+    hemiLight.position.set(0, 40, 0);
+    this.scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff3d6, 2.2);
+    sunLight.position.set(18, 28, 16);
+    sunLight.castShadow = !this.isSoftwareGl;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    const d = 24;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 75;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.02;
+    this.scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
+    rimLight.position.set(-14, 12, -25);
+    this.scene.add(rimLight);
+  }
+
+  private initWorld() {
+    this.contactShadowTex = createContactShadowTexture();
+    this.flagTexture = createGhanaFlagTexture(this.maxAnisotropy);
+    const pitchTex = createPitchTexture(this.maxAnisotropy);
+    const gutterTex = createConcreteGutterTexture(this.maxAnisotropy);
+    const ballTex = createSoccerBallTexture(this.maxAnisotropy);
+
+    // Extended Warm Savanna Sand/Earth Ground
+    const outerGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 240),
+      new THREE.MeshStandardMaterial({
+        color: 0x8c7058,
+        roughness: 0.92,
+        metalness: 0.02,
+      })
+    );
+    outerGround.rotation.x = -Math.PI / 2;
+    outerGround.position.y = -0.04;
+    outerGround.receiveShadow = true;
+    this.scene.add(outerGround);
+
+    // Main Ghanaian 5v5 Community Pitch
+    const pitchMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(28.0, 36.8),
+      new THREE.MeshStandardMaterial({
+        map: pitchTex,
+        roughness: 0.86,
+        metalness: 0.02,
+      })
+    );
+    pitchMesh.rotation.x = -Math.PI / 2;
+    pitchMesh.position.set(0, 0, -0.5);
+    pitchMesh.receiveShadow = true;
+    this.scene.add(pitchMesh);
+
+    // 1. North Goal at z = -17.0 (Defended by Rival, Attacked by Player's 5-man squad)
+    this.northGoalRig = createSingleGoalGroup(this.flagTexture);
+    this.northGoalRig.group.position.set(0, 0, -17.0);
+    this.scene.add(this.northGoalRig.group);
+
+    // 2. South Goal at z = +16.0 (Defended by Player's Keeper, Attacked by Rival's 5-man squad)
+    this.southGoalRig = createSingleGoalGroup(this.flagTexture);
+    this.southGoalRig.group.position.set(0, 0, 16.0);
+    this.southGoalRig.group.rotation.y = Math.PI;
+    this.scene.add(this.southGoalRig.group);
+
+    // 3. 3D Trophy Cup & Stakes Table on the West Sideline (x = -13.8, z = -0.5)
+    const initialCup =
+      CUP_STAKES.find((c) => c.id === this.state.selectedCupId) || CUP_STAKES[1];
+    this.trophyPedestal = createTrophyPedestalGroup(initialCup.cupColorHex);
+    this.trophyPedestal.group.position.set(-13.8, 0, -0.5);
+    this.scene.add(this.trophyPedestal.group);
+
+    // Outdoor Ghanaian Park Environment
+    const env = createOutdoorGhanaEnvironment(
+      this.scene,
+      gutterTex,
+      this.flagTexture
+    );
+    this.crowdFans = env.crowdFans;
+    this.palmCanopies = env.palmCanopies;
+
+    // Tactile PBR Soccer Ball
+    const ballGeo = new THREE.SphereGeometry(0.24, 24, 24);
+    const ballMat = new THREE.MeshStandardMaterial({
+      map: ballTex,
+      roughness: 0.38,
+      metalness: 0.06,
+    });
+    this.ballMesh = new THREE.Mesh(ballGeo, ballMat);
+    this.ballMesh.castShadow = true;
+    this.ballMesh.position.copy(this.ballPos);
+    this.scene.add(this.ballMesh);
+
+    // Ball Contact Shadow
+    this.ballShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.7, 0.7),
+      new THREE.MeshBasicMaterial({
+        map: this.contactShadowTex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.7,
+      })
+    );
+    this.ballShadow.rotation.x = -Math.PI / 2;
+    this.ballShadow.position.set(0, 0.02, 0);
+    this.scene.add(this.ballShadow);
+
+    // Ball Flight Ribbon Trail
+    for (let i = 0; i < 14; i++) {
+      this.ballTrailPoints.push(new THREE.Vector3());
+    }
+    const trailGeo = new THREE.BufferGeometry().setFromPoints(this.ballTrailPoints);
+    this.ballTrailLine = new THREE.Line(
+      trailGeo,
+      new THREE.LineBasicMaterial({
+        color: 0xf5d08a,
+        transparent: true,
+        opacity: 0.55,
+      })
+    );
+    this.scene.add(this.ballTrailLine);
+  }
+
+  private initParticles() {
+    this.scene.add(this.particleGroup);
+    const geo = new THREE.BoxGeometry(0.14, 0.08, 0.14);
+    for (let i = 0; i < 110; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xfcd116,
+        transparent: true,
+        opacity: 0,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      this.particleGroup.add(mesh);
+      this.particles.push({
+        mesh,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 0.5,
+      });
+    }
+  }
+
+  private spawnParticleBurst(
+    origin: THREE.Vector3,
+    count: number,
+    palette: number[],
+    upwardSpeed: number = 4.5
+  ) {
+    let spawned = 0;
+    for (const p of this.particles) {
+      if (p.life <= 0 && spawned < count) {
+        p.life = 0.55 + Math.random() * 0.55;
+        p.maxLife = p.life;
+        p.mesh.visible = true;
+        p.mesh.position.copy(origin);
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 4.2;
+        p.vel.set(
+          Math.cos(angle) * speed,
+          upwardSpeed * (0.5 + Math.random() * 0.8),
+          Math.sin(angle) * speed
+        );
+        const mat = p.mesh.material as THREE.MeshBasicMaterial;
+        mat.color.setHex(palette[spawned % palette.length]);
+        mat.opacity = 0.95;
+        spawned++;
+      }
+    }
+  }
+
+  private spawnConfettiRain(center: THREE.Vector3, count: number = 14) {
+    const palette = [0xce1126, 0xfcd116, 0x006b3f, 0xf5d08a, 0xffffff, 0x38bdf8];
+    let spawned = 0;
+    for (const p of this.particles) {
+      if (p.life <= 0 && spawned < count) {
+        p.life = 1.4 + Math.random() * 0.9;
+        p.maxLife = p.life;
+        p.mesh.visible = true;
+        p.mesh.position.set(
+          center.x + (Math.random() - 0.5) * 9.0,
+          4.2 + Math.random() * 2.5,
+          center.z + (Math.random() - 0.5) * 9.0
+        );
+        p.vel.set(
+          (Math.random() - 0.5) * 2.4,
+          1.2 + Math.random() * 2.0,
+          (Math.random() - 0.5) * 2.4
+        );
+        const mat = p.mesh.material as THREE.MeshBasicMaterial;
+        mat.color.setHex(palette[Math.floor(Math.random() * palette.length)]);
+        mat.opacity = 0.98;
+        spawned++;
+      }
+    }
+  }
+
+  private initAimIndicator() {
+    const arrowGeo = new THREE.ConeGeometry(0.28, 0.9, 12);
+    arrowGeo.rotateX(-Math.PI / 2);
+    const arrowMat = new THREE.MeshBasicMaterial({
+      color: 0xf5d08a,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    });
+    const cone = new THREE.Mesh(arrowGeo, arrowMat);
+    cone.position.set(0, 0.08, -1.35);
+    this.aimArrowGroup.add(cone);
+    this.aimArrowGroup.visible = false;
+    this.scene.add(this.aimArrowGroup);
+  }
+
+  /**
+   * Returns gameplay & AI tuning parameters based on the selected Cup Money Stakes Level,
+   * including a built-in Fair-Chance Hero Boost so even High-Stakes Level 3 remains fun and winnable!
+   */
+  private getLevelTuning() {
+    const cupId = this.state.selectedCupId;
+    const isTiedOrBehind = this.state.playerScore <= this.state.rivalScore;
+
+    if (cupId === 'brass_cup') {
+      // LEVEL 1 (GH₵ 500): Flexible, Easy & High-Scoring Fun!
+      return {
+        level: 1 as const,
+        cupScale: 0.94,
+        rivalChaseSpeed: 4.5,
+        rivalDribbleSpeed: 4.6,
+        rivalPassChance: 0.0,
+        rivalTackleRange: 0.9,
+        rivalTackleCooldown: 2.8,
+        rivalCanSlide: false,
+        rivalShotSpeed: 16.5,
+        rivalWindupTime: 0.72,
+        rivalGkTrackFactor: 0.4,
+        rivalGkSpeed: 3.5,
+        rivalGkSaveRadius: 0.85,
+        userShotSpeedMult: 1.14,
+        userPassSpeedMult: 1.1,
+        userStaminaDrainMult: 0.62,
+        userStandingReach: 2.85,
+        finesseCurveSpin: 4.2,
+      };
+    }
+
+    if (cupId === 'supreme_cup') {
+      // LEVEL 3 (GH₵ 5,000): Advanced Players & Tiki-Taka Playstyle + Fair-Chance Player Boost!
+      return {
+        level: 3 as const,
+        cupScale: 1.24,
+        rivalChaseSpeed: isTiedOrBehind ? 5.55 : 5.85,
+        rivalDribbleSpeed: isTiedOrBehind ? 5.65 : 5.95,
+        rivalPassChance: 0.58, // Rivals chain crisp Tiki-Taka passes in midfield
+        rivalTackleRange: isTiedOrBehind ? 1.08 : 1.18,
+        rivalTackleCooldown: isTiedOrBehind ? 2.15 : 1.85,
+        rivalCanSlide: !isTiedOrBehind,
+        rivalShotSpeed: 21.0,
+        rivalWindupTime: isTiedOrBehind ? 0.58 : 0.48,
+        // Fair-Chance Keeper Window: when tied/behind, keeper leaves a clean far-post window open for curved shots!
+        rivalGkTrackFactor: isTiedOrBehind ? 0.54 : 0.66,
+        rivalGkSpeed: isTiedOrBehind ? 4.8 : 5.7,
+        rivalGkSaveRadius: isTiedOrBehind ? 0.96 : 1.08,
+        // Player also gets Elite Playstyle Quality (Finesse Curve Shots + Laser Passes + Wide Tag Reach)
+        userShotSpeedMult: 1.25,
+        userPassSpeedMult: 1.28,
+        userStaminaDrainMult: 0.74,
+        userStandingReach: 2.95,
+        finesseCurveSpin: 5.5,
+      };
+    }
+
+    // LEVEL 2 (GH₵ 2,000): Balanced Pro Street Football
+    return {
+      level: 2 as const,
+      cupScale: 1.08,
+      rivalChaseSpeed: isTiedOrBehind ? 5.25 : 5.55,
+      rivalDribbleSpeed: 5.45,
+      rivalPassChance: 0.34,
+      rivalTackleRange: 1.08,
+      rivalTackleCooldown: 2.1,
+      rivalCanSlide: true,
+      rivalShotSpeed: 19.5,
+      rivalWindupTime: 0.56,
+      rivalGkTrackFactor: isTiedOrBehind ? 0.52 : 0.62,
+      rivalGkSpeed: 4.8,
+      rivalGkSaveRadius: 0.98,
+      userShotSpeedMult: 1.18,
+      userPassSpeedMult: 1.18,
+      userStaminaDrainMult: 0.76,
+      userStandingReach: 2.75,
+      finesseCurveSpin: 4.6,
+    };
+  }
+
+  private getRivalPresetForLevel(userPreset: JerseyPreset): JerseyPreset {
+    if (this.state.selectedCupId === 'brass_cup') {
+      // Level 1 Street Rookies: Warm Clay / Sand Casual Kit
+      return {
+        id: 'red_kumasi',
+        name: 'Street Rookies',
+        subtitle: 'Level 1 Casual Kit',
+        primaryColor: '#8C6D53',
+        secondaryColor: '#E6D5A7',
+        shortsColor: '#36322E',
+        socksColor: '#8C6D53',
+        numberColor: '#F5F5F4',
+      };
+    }
+    if (this.state.selectedCupId === 'supreme_cup') {
+      // Level 3 Black Star Legends: Prestigious Obsidian Black & Gold Elite Kit
+      return {
+        id: 'black_stars_white',
+        name: 'Elite Legends',
+        subtitle: 'Level 3 Master Kit',
+        primaryColor: '#1E1B18',
+        secondaryColor: '#F5D08A',
+        shortsColor: '#1E1B18',
+        socksColor: '#D9A74A',
+        numberColor: '#F5D08A',
+      };
+    }
+    // Level 2 Accra All-Stars: Crimson & Gold Kit
+    return userPreset.id === 'red_kumasi' ? JERSEY_PRESETS[1] : JERSEY_PRESETS[3];
+  }
+
+  /**
+   * Spawns 5 players for the User's Ghanaian Squad (4 switchable outfield stars + 1 goalkeeper)
+   * and 5 players for the Rival Squad (4 outfielders + 1 goalkeeper).
+   */
+  public spawnMatchActors() {
+    for (const a of this.actors) {
+      this.scene.remove(a.rig.group);
+    }
+    this.actors = [];
+
+    const userPreset =
+      JERSEY_PRESETS.find((p) => p.id === this.state.selectedJersey) ||
+      JERSEY_PRESETS[0];
+    const rivalPreset = this.getRivalPresetForLevel(userPreset);
+    const gkUserPreset = JERSEY_PRESETS[2];
+    const gkRivalPreset = JERSEY_PRESETS[1];
+
+    const skinTones = [0x4a2c18, 0x3d2314, 0x52321c, 0x331d10, 0x452815];
+    const roles: ActorEntity['role'][] = [
+      'attacker',
+      'left_wing',
+      'right_wing',
+      'defender',
+      'keeper',
+    ];
+    const playerHomeCoords: [number, number][] = [
+      [0, 2.2],
+      [-5.6, 4.2],
+      [5.6, 4.2],
+      [0, 9.2],
+      [0, 15.1],
+    ];
+
+    // 1. Spawn User's 5-Man Ghanaian Squad
+    GHANA_PLAYERS.forEach((profile, idx) => {
+      const role = roles[idx] || 'attacker';
+      const isKeeper = role === 'keeper';
+      const rig = createGhanaianPlayerMesh(
+        isKeeper ? gkUserPreset : userPreset,
+        profile.number,
+        skinTones[idx % skinTones.length],
+        true,
+        this.maxAnisotropy,
+        this.contactShadowTex
+      );
+      this.scene.add(rig.group);
+
+      const isActive =
+        !isKeeper &&
+        (profile.id === this.state.activePlayerId ||
+          (idx === 0 && !this.userActor));
+
+      const homeVec = new THREE.Vector3(
+        playerHomeCoords[idx][0],
+        0,
+        playerHomeCoords[idx][1]
+      );
+
+      const actor: ActorEntity = {
+        id: `player_${idx}`,
+        profileId: profile.id,
+        name: profile.name,
+        number: profile.number,
+        team: 'player',
+        role,
+        isUserControlled: isActive,
+        rig,
+        pos: homeVec.clone(),
+        vel: new THREE.Vector3(),
+        homePos: homeVec,
+        facingAngle: 0, // facing North (-Z)
+        animPhase: idx * 1.1,
+        kickTimer: 0,
+        tackleTimer: 0,
+        tackleCooldown: 0,
+        fallTimer: 0,
+        aiWindupTimer: 0,
+        speedStat: profile.speed / 100,
+        powerStat: profile.shotPower / 100,
+      };
+
+      this.actors.push(actor);
+      if (isKeeper) {
+        this.playerKeeper = actor;
+      } else if (isActive) {
+        this.userActor = actor;
+      }
+    });
+
+    if (!this.userActor) {
+      this.userActor = this.actors[0];
+      this.userActor.isUserControlled = true;
+    }
+
+    // 2. Spawn Rival's 5-Man Squad
+    const rivalNames = [
+      'Sulemana',
+      'Boateng',
+      'Mensah',
+      'Amartey',
+      'Razak GK',
+    ];
+    const rivalNumbers = [9, 11, 14, 4, 1];
+    const rivalHomeCoords: [number, number][] = [
+      [0, -2.5],
+      [-5.6, -4.8],
+      [5.6, -4.8],
+      [0, -9.8],
+      [0, -16.1],
+    ];
+
+    for (let i = 0; i < 5; i++) {
+      const role = roles[i];
+      const isKeeper = role === 'keeper';
+      const rig = createGhanaianPlayerMesh(
+        isKeeper ? gkRivalPreset : rivalPreset,
+        rivalNumbers[i],
+        skinTones[(i + 2) % skinTones.length],
+        false,
+        this.maxAnisotropy,
+        this.contactShadowTex
+      );
+      this.scene.add(rig.group);
+
+      const homeVec = new THREE.Vector3(
+        rivalHomeCoords[i][0],
+        0,
+        rivalHomeCoords[i][1]
+      );
+
+      const rivalActor: ActorEntity = {
+        id: `rival_${i}`,
+        profileId: `rival_${i}`,
+        name: rivalNames[i],
+        number: rivalNumbers[i],
+        team: 'rival',
+        role,
+        isUserControlled: false,
+        rig,
+        pos: homeVec.clone(),
+        vel: new THREE.Vector3(),
+        homePos: homeVec,
+        facingAngle: Math.PI, // facing South (+Z)
+        animPhase: i * 1.3 + 0.5,
+        kickTimer: 0,
+        tackleTimer: 0,
+        tackleCooldown: 0,
+        fallTimer: 0,
+        aiWindupTimer: 0,
+        speedStat: 0.85,
+        powerStat: 0.86,
+      };
+
+      this.actors.push(rivalActor);
+      if (isKeeper) {
+        this.rivalKeeper = rivalActor;
+      }
+    }
+
+    this.updateActivePlayerVisuals();
+  }
+
+  private updateActivePlayerVisuals() {
+    for (const a of this.actors) {
+      const ringMat = a.rig.indicatorRing.material as THREE.MeshBasicMaterial;
+      if (a.team === 'player') {
+        if (a.isUserControlled) {
+          ringMat.color.setHex(0xf5d08a);
+          ringMat.opacity = 0.96;
+          a.rig.indicatorRing.scale.setScalar(1.22);
+          a.rig.crownHalo.visible = true;
+        } else if (a === this.nextSwitchCandidate && this.ballOwner?.team !== 'player') {
+          // FIFA / eFootball "Next Switch / Second Defender" indicator ring on the closest backup teammate
+          ringMat.color.setHex(0xfef08a);
+          ringMat.opacity = 0.85;
+          a.rig.indicatorRing.scale.setScalar(1.08);
+          a.rig.crownHalo.visible = false;
+        } else if (a.role === 'keeper') {
+          ringMat.color.setHex(0x38bdf8);
+          ringMat.opacity = 0.55;
+          a.rig.indicatorRing.scale.setScalar(0.95);
+          a.rig.crownHalo.visible = false;
+        } else {
+          ringMat.color.setHex(0x86efac);
+          ringMat.opacity = 0.6;
+          a.rig.indicatorRing.scale.setScalar(0.95);
+          a.rig.crownHalo.visible = false;
+        }
+      } else {
+        ringMat.color.setHex(a.role === 'keeper' ? 0x38bdf8 : 0xe57373);
+        ringMat.opacity = 0.65;
+        a.rig.indicatorRing.scale.setScalar(0.95);
+        a.rig.crownHalo.visible = this.ballOwner === a;
+      }
+    }
+  }
+
+  /**
+   * Switches control to another outfield teammate on the user's 5-man squad.
+   * If targetProfileId is omitted, switches to the outfield teammate closest to the ball!
+   */
+  public switchActivePlayer(targetProfileId?: string, isAutoSwitch: boolean = false) {
+    const outfieldMates = this.actors.filter(
+      (a) => a.team === 'player' && a.role !== 'keeper'
+    );
+    if (outfieldMates.length === 0) return;
+
+    let nextActor: ActorEntity | undefined;
+
+    if (targetProfileId) {
+      nextActor = outfieldMates.find((a) => a.profileId === targetProfileId);
+    } else {
+      const candidates = outfieldMates
+        .filter((a) => a !== this.userActor && a.fallTimer <= 0)
+        .sort(
+          (a, b) => a.pos.distanceTo(this.ballPos) - b.pos.distanceTo(this.ballPos)
+        );
+      nextActor = candidates[0] || outfieldMates[0];
+    }
+
+    if (!nextActor || nextActor === this.userActor) return;
+
+    for (const a of outfieldMates) {
+      a.isUserControlled = a === nextActor;
+    }
+    this.userActor = nextActor;
+    this.autoSwitchCooldown = isAutoSwitch ? 0.52 : 0.75;
+    this.updateActivePlayerVisuals();
+
+    if (isAutoSwitch) {
+      this.syncState({
+        activePlayerId: nextActor.profileId,
+      });
+    } else {
+      this.syncState({
+        activePlayerId: nextActor.profileId,
+        statusBannerText: `Switched to ${nextActor.name} (#${nextActor.number})`,
+      });
+    }
+  }
+
+  /**
+   * Smart Automatic Closest-Player Switching (FIFA / eFootball Style):
+   * Whenever your team doesn't have the ball, automatically switches control to whichever
+   * standing outfield teammate is closest to the ball's path so you never have to stress
+   * about manually chasing from far away!
+   */
+  private updateSmartAutoSwitch(dt: number) {
+    if (this.autoSwitchCooldown > 0) {
+      this.autoSwitchCooldown = Math.max(0, this.autoSwitchCooldown - dt);
+    }
+
+    // Predict ball position 0.2s ahead so passes and fast dribbles switch to the interceptor
+    _vec3A.set(
+      this.ballPos.x + this.ballVel.x * 0.2,
+      0,
+      this.ballPos.z + this.ballVel.z * 0.2
+    );
+
+    const standingMates = this.actors
+      .filter((a) => a.team === 'player' && a.role !== 'keeper' && a.fallTimer <= 0)
+      .sort((a, b) => a.pos.distanceTo(_vec3A) - b.pos.distanceTo(_vec3A));
+
+    if (standingMates.length === 0) return;
+
+    const closestMate = standingMates[0];
+    const secondClosest =
+      standingMates.find((a) => a !== this.userActor) || null;
+
+    if (this.nextSwitchCandidate !== secondClosest) {
+      this.nextSwitchCandidate = secondClosest;
+      this.updateActivePlayerVisuals();
+    }
+
+    // Only auto-switch when defending or chasing a loose ball (never yank control away from your ball carrier)
+    if (this.ballOwner && this.ballOwner.team === 'player') {
+      if (this.ballOwner !== this.userActor && this.ballOwner.role !== 'keeper') {
+        this.switchActivePlayer(this.ballOwner.profileId, true);
+      }
+      return;
+    }
+
+    // If current controlled player was knocked down, switch immediately to closest standing teammate
+    if (this.userActor.fallTimer > 0 && closestMate !== this.userActor) {
+      this.switchActivePlayer(closestMate.profileId, true);
+      return;
+    }
+
+    // Don't interrupt an active slide/lunge animation on the user's current player
+    if (this.userActor.tackleTimer > 0 || this.userActor.kickTimer > 0) {
+      return;
+    }
+
+    const userDist = this.userActor.pos.distanceTo(_vec3A);
+    const closestDist = closestMate.pos.distanceTo(_vec3A);
+
+    // Seamless auto-switch when another teammate is meaningfully closer to the ball
+    if (
+      closestMate !== this.userActor &&
+      this.autoSwitchCooldown <= 0 &&
+      closestDist + 1.15 < userDist
+    ) {
+      this.switchActivePlayer(closestMate.profileId, true);
+    }
+  }
+
+  public setCupStake(cupId: CupStakeId) {
+    const cup = CUP_STAKES.find((c) => c.id === cupId) || CUP_STAKES[1];
+    this.state.selectedCupId = cup.id;
+    this.state.matchTimeRemaining = cup.durationSeconds;
+    const tuning = this.getLevelTuning();
+    if (this.trophyPedestal) {
+      this.trophyPedestal.cupMaterial.color.setHex(cup.cupColorHex);
+      this.trophyPedestal.cupGroup.scale.setScalar(tuning.cupScale);
+    }
+    // Update Rival Squad kits immediately in the 3D scene so the user sees the Level change!
+    const userPreset =
+      JERSEY_PRESETS.find((p) => p.id === this.state.selectedJersey) ||
+      JERSEY_PRESETS[0];
+    const rivalPreset = this.getRivalPresetForLevel(userPreset);
+    for (const a of this.actors) {
+      if (a.team === 'rival' && a.role !== 'keeper') {
+        const newTex = createJerseyTexture(
+          rivalPreset,
+          a.number,
+          this.maxAnisotropy
+        );
+        a.rig.jerseyMaterial.map?.dispose();
+        a.rig.jerseyMaterial.map = newTex;
+        a.rig.jerseyMaterial.needsUpdate = true;
+        a.rig.shortsMaterial.color.set(rivalPreset.shortsColor);
+      }
+    }
+    this.onStateUpdate({ ...this.state });
+  }
+
+  public toggleAutoTackle() {
+    this.state.autoTackleEnabled = !this.state.autoTackleEnabled;
+    this.onStateUpdate({ ...this.state });
+  }
+
+  public resetKickoffFormation(
+    startingTeam: 'player' | 'rival',
+    silentBanner: boolean = false
+  ) {
+    this.ballVel.set(0, 0, 0);
+    this.ballSpin = 0;
+    this.isChargingShot = false;
+    this.shotChargeValue = 0;
+
+    if (this.trophyPedestal) {
+      this.trophyPedestal.group.position.set(-13.8, 0, -0.5);
+    }
+
+    for (const a of this.actors) {
+      a.pos.copy(a.homePos);
+      a.vel.set(0, 0, 0);
+      a.tackleTimer = 0;
+      a.tackleCooldown = 0;
+      a.fallTimer = 0;
+      a.kickTimer = 0;
+      a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+      a.rig.bodyPoseGroup.position.set(0, 0, 0);
+      a.rig.leftArm.rotation.set(0, 0, 0);
+      a.rig.rightArm.rotation.set(0, 0, 0);
+      a.facingAngle = a.team === 'player' ? 0 : Math.PI;
+    }
+
+    if (startingTeam === 'player') {
+      this.userActor.pos.set(0, 0, 0.8);
+      this.ballOwner = this.userActor;
+      this.ballPos.set(0, 0.24, 0.2);
+    } else {
+      const rivalStriker =
+        this.actors.find((a) => a.team === 'rival' && a.role === 'attacker') ||
+        this.actors.find((a) => a.team === 'rival')!;
+      rivalStriker.pos.set(0, 0, -0.8);
+      this.ballOwner = rivalStriker;
+      this.ballPos.set(0, 0.24, -0.2);
+    }
+
+    for (const pt of this.ballTrailPoints) {
+      pt.copy(this.ballPos);
+    }
+
+    this.updateActivePlayerVisuals();
+
+    if (!silentBanner) {
+      this.syncState({
+        possessionTeam: startingTeam,
+        shotCharge: 0,
+      });
+    }
+  }
+
+  public startNewMatch(
+    cupId?: CupStakeId,
+    jerseyId?: JerseyPresetId,
+    playerId?: string
+  ) {
+    const nextCupId = cupId ?? this.state.selectedCupId;
+    const cup = CUP_STAKES.find((c) => c.id === nextCupId) || CUP_STAKES[1];
+    const nextJersey = jerseyId ?? this.state.selectedJersey;
+    const nextPlayer = playerId ?? this.state.activePlayerId;
+
+    this.state = {
+      ...this.state,
+      phase: 'playing',
+      selectedCupId: cup.id,
+      matchTimeRemaining: cup.durationSeconds,
+      isOvertime: false,
+      selectedJersey: nextJersey,
+      activePlayerId: nextPlayer,
+      playerScore: 0,
+      rivalScore: 0,
+      playerTackles: 0,
+      rivalTackles: 0,
+      possessionTeam: 'player',
+      stamina: 100,
+      shotCharge: 0,
+      statusBannerText: `Level ${cup.level} (${cup.name}) · GH₵ ${cup.stakeAmountGhc.toLocaleString()} Stakes · ${cup.difficultyTag}`,
+      statusBannerSubtext: `${cup.playstyleLabel}`,
+      statusBannerType: 'neutral',
+    };
+
+    const tuning = this.getLevelTuning();
+    if (this.trophyPedestal) {
+      this.trophyPedestal.cupMaterial.color.setHex(cup.cupColorHex);
+      this.trophyPedestal.cupGroup.scale.setScalar(tuning.cupScale);
+    }
+
+    this.matchClockAccumulator = 0;
+    this.rivalTeamSlideCooldown = 6.0;
+
+    this.spawnMatchActors();
+    this.resetKickoffFormation('player', true);
+    soundEngine.playWhistle('short');
+    this.onStateUpdate({ ...this.state });
+  }
+
+  public updateAppearance(jerseyId: JerseyPresetId, playerId: string) {
+    this.state.selectedJersey = jerseyId;
+    this.state.activePlayerId = playerId;
+
+    const preset =
+      JERSEY_PRESETS.find((p) => p.id === jerseyId) || JERSEY_PRESETS[0];
+
+    for (const a of this.actors) {
+      if (a.team === 'player' && a.role !== 'keeper') {
+        const newTex = createJerseyTexture(
+          preset,
+          a.number,
+          this.maxAnisotropy
+        );
+        a.rig.jerseyMaterial.map?.dispose();
+        a.rig.jerseyMaterial.map = newTex;
+        a.rig.jerseyMaterial.needsUpdate = true;
+        a.rig.shortsMaterial.color.set(preset.shortsColor);
+      }
+    }
+
+    this.switchActivePlayer(playerId);
+    this.onStateUpdate({ ...this.state });
+  }
+
+  public setCameraPreset(preset: 'street_follow' | 'wide_pitch' | 'goal_line') {
+    this.state.cameraPreset = preset;
+    this.onStateUpdate({ ...this.state });
+  }
+
+  public toggleMute() {
+    this.state.isMuted = !this.state.isMuted;
+    soundEngine.isMuted = this.state.isMuted;
+    this.onStateUpdate({ ...this.state });
+  }
+
+  public togglePause() {
+    if (this.state.phase === 'playing') {
+      this.syncState({ phase: 'paused' });
+    } else if (this.state.phase === 'paused') {
+      this.syncState({ phase: 'playing' });
+    }
+  }
+
+  public toggleHudCollapsed() {
+    this.syncState({ hudCollapsed: !this.state.hudCollapsed });
+  }
+
+  public returnToTitle() {
+    this.syncState({ phase: 'title' });
+    this.resetKickoffFormation('player', true);
+  }
+
+  /**
+   * Interactive FIFA / PES Goal Celebration Moves:
+   * Lets the user trigger signature celebrations ('knee_slide', 'backflip', 'dance') during the post-goal camera cut!
+   */
+  public triggerCelebrationMove(move: CelebrationMove) {
+    if (this.state.phase !== 'goal_scored') return;
+    this.celebrationAnimTimer = 1.35;
+    // Extend timer slightly if nearly over so the player sees the move complete
+    this.goalResetTimer = Math.max(this.goalResetTimer, 1.8);
+    soundEngine.playKick(0.55);
+
+    const scorer = this.celebratingScorer || this.userActor;
+    this.spawnParticleBurst(
+      scorer.pos,
+      26,
+      [0xce1126, 0xfcd116, 0x006b3f, 0xf5d08a, 0xffffff],
+      6.0
+    );
+
+    const moveLabel =
+      move === 'backflip'
+        ? 'ACROBATIC BACKFLIP!'
+        : move === 'knee_slide'
+        ? 'POWER KNEE SLIDE!'
+        : move === 'dance'
+        ? 'GHANA AZONTO SQUAD DANCE!'
+        : 'GOAL RUN!';
+
+    this.syncState({
+      celebrationMove: move,
+      statusBannerText: `${scorer.name.toUpperCase()} — ${moveLabel}`,
+    });
+  }
+
+  /**
+   * Skip Goal Celebration (FIFA / PES Style Skip to Kickoff):
+   * Immediately ends the goal celebration sequence and resets both teams at center circle.
+   */
+  public skipGoalCelebration() {
+    if (this.state.phase !== 'goal_scored') return;
+    this.goalResetTimer = 0;
+    this.celebrationAnimTimer = 0;
+    this.resetKickoffFormation(this.nextKickoffTeam, true);
+    soundEngine.playWhistle('short');
+    this.syncState({
+      phase: 'playing',
+      possessionTeam: this.nextKickoffTeam,
+      celebrationMove: 'run',
+      statusBannerText: 'KICKOFF — PLAY RESUMED!',
+      statusBannerType: 'neutral',
+    });
+  }
+
+  private syncState(partial: Partial<GutterMatchState>) {
+    this.state = { ...this.state, ...partial };
+    this.onStateUpdate({ ...this.state });
+  }
+
+  private bindEvents() {
+    window.addEventListener('resize', this.handleResize);
+    window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleBlur);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.handleResize();
+      });
+      this.resizeObserver.observe(this.container);
+    }
+  }
+
+  private handleResize = () => {
+    if (this.isDisposed) return;
+    const w = Math.max(1, this.container.clientWidth || window.innerWidth);
+    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  };
+
+  private handleBlur = () => {
+    this.keysHeld.clear();
+    this.touchMoveX = 0;
+    this.touchMoveZ = 0;
+    this.touchSprintHeld = false;
+    this.isChargingShot = false;
+    this.shotChargeValue = 0;
+  };
+
+  public setTouchJoystick(dx: number, dz: number) {
+    this.touchMoveX = THREE.MathUtils.clamp(dx, -1, 1);
+    this.touchMoveZ = THREE.MathUtils.clamp(dz, -1, 1);
+  }
+
+  public setTouchSprint(active: boolean) {
+    this.touchSprintHeld = active;
+  }
+
+  /**
+   * ◯ Circle Button (or Space / C Key):
+   * - If your player has the ball -> Charge Shot
+   * - If defending -> Press once = Normal Slide; Press twice rapidly ("press it too much") = Heavy Cut & Slide!
+   */
+  public startTouchShotOrTackle() {
+    if (this.state.phase !== 'playing') return;
+    if (this.ballOwner === this.userActor) {
+      this.isChargingShot = true;
+      this.shotChargeValue = 0.25;
+    } else {
+      this.handleUserSlideInput();
+    }
+  }
+
+  private handleUserSlideInput() {
+    const now = performance.now();
+    const isRapidDoublePress = now - this.lastSlidePressTime < 460;
+    this.lastSlidePressTime = now;
+
+    if (isRapidDoublePress) {
+      // Pressed twice / rapidly -> Heavy Cut & Slide (knocks opponent down!)
+      this.executeSlideTackle(this.userActor, 'cut');
+    } else {
+      // Pressed once -> Normal clean Slide Tackle (hooks ball without cutting opponent down)
+      this.executeSlideTackle(this.userActor, 'normal');
+    }
+  }
+
+  public endTouchShot() {
+    if (this.isChargingShot) {
+      if (this.ballOwner === this.userActor && this.state.phase === 'playing') {
+        this.releaseUserShot(this.shotChargeValue);
+      }
+      this.isChargingShot = false;
+      this.shotChargeValue = 0;
+      this.aimArrowGroup.visible = false;
+      this.syncState({ shotCharge: 0 });
+    }
+  }
+
+  public triggerTouchSwitchOrSkill() {
+    if (this.state.phase !== 'playing') return;
+    if (this.ballOwner === this.userActor) {
+      this.executeSkillBurst(this.userActor);
+    } else {
+      this.switchActivePlayer();
+    }
+  }
+
+  private handleKeyDown = (e: KeyboardEvent) => {
+    const code = e.code;
+
+    if (code === 'Escape') {
+      if (this.state.phase === 'playing' || this.state.phase === 'paused') {
+        this.togglePause();
+      }
+      return;
+    }
+
+    if (code === 'KeyM') {
+      this.toggleMute();
+      return;
+    }
+
+    if (code === 'KeyV') {
+      const order: ('street_follow' | 'wide_pitch' | 'goal_line')[] = [
+        'street_follow',
+        'wide_pitch',
+        'goal_line',
+      ];
+      const next =
+        order[(order.indexOf(this.state.cameraPreset) + 1) % order.length];
+      this.setCameraPreset(next);
+      return;
+    }
+
+    if (this.state.phase === 'title') {
+      if (code === 'Enter' || code === 'Space') {
+        e.preventDefault();
+        this.startNewMatch();
+      }
+      return;
+    }
+
+    if (this.state.phase === 'victory' || this.state.phase === 'gameover') {
+      if (code === 'Enter' || code === 'Space') {
+        e.preventDefault();
+        this.startNewMatch();
+      }
+      return;
+    }
+
+    // Interactive Goal Celebration Controls (Perform Moves or Skip like FIFA / PES)
+    if (this.state.phase === 'goal_scored') {
+      if ((code === 'Enter' || code === 'Backspace') && !e.repeat) {
+        e.preventDefault();
+        this.skipGoalCelebration();
+      } else if ((code === 'Space' || code === 'KeyC') && !e.repeat) {
+        e.preventDefault();
+        this.triggerCelebrationMove('backflip');
+      } else if (code === 'KeyQ' && !e.repeat) {
+        e.preventDefault();
+        this.triggerCelebrationMove('knee_slide');
+      } else if ((code === 'KeyX' || code === 'KeyE') && !e.repeat) {
+        e.preventDefault();
+        this.triggerCelebrationMove('dance');
+      }
+      return;
+    }
+
+    if (this.state.phase !== 'playing') return;
+
+    this.keysHeld.add(code);
+
+    // Q or Tab: Switch Controlled Ghanaian Player
+    if ((code === 'KeyQ' || code === 'Tab') && !e.repeat) {
+      e.preventDefault();
+      this.switchActivePlayer();
+      return;
+    }
+
+    // ◯ Circle / Space / KeyC: Shoot (when attacking) OR Slide Tackle (1x = Normal Slide, 2x = Cut & Slide!)
+    if ((code === 'Space' || code === 'KeyC') && !e.repeat) {
+      e.preventDefault();
+      if (this.ballOwner === this.userActor && code === 'Space') {
+        this.isChargingShot = true;
+        this.shotChargeValue = 0.2;
+      } else {
+        this.handleUserSlideInput();
+      }
+      return;
+    }
+
+    // ✕ Button / KeyX / KeyE / KeyJ:
+    // - When attacking: Ground Pass to teammate
+    // - When defending: Normal Standing Tackle / Tag (no sliding unless you press Circle/Space!)
+    if ((code === 'KeyX' || code === 'KeyE' || code === 'KeyJ') && !e.repeat) {
+      e.preventDefault();
+      if (this.ballOwner === this.userActor) {
+        const targetMate = this.findBestTeammateForPass(this.userActor);
+        if (targetMate) {
+          this.executePass(this.userActor, targetMate, true);
+        } else {
+          this.executeSkillBurst(this.userActor);
+        }
+      } else if (this.ballOwner && this.ballOwner.team === 'player') {
+        this.executePass(this.ballOwner, this.userActor, true);
+      } else {
+        // Normal Standing Tackle / Tag!
+        this.executeStandingTackle(this.userActor);
+      }
+    }
+  };
+
+  private handleKeyUp = (e: KeyboardEvent) => {
+    const code = e.code;
+    this.keysHeld.delete(code);
+
+    if (code === 'Space' && this.isChargingShot) {
+      if (this.ballOwner === this.userActor && this.state.phase === 'playing') {
+        this.releaseUserShot(this.shotChargeValue);
+      }
+      this.isChargingShot = false;
+      this.shotChargeValue = 0;
+      this.aimArrowGroup.visible = false;
+      this.syncState({ shotCharge: 0 });
+    }
+  };
+
+  /**
+   * Touch Action Dispatcher:
+   * - 'pass' (✕ Button): Pass when your team has the ball; Normal Standing Tackle ("Tag") when defending!
+   * - 'shoot' (◯ Button): Shoot when your team has the ball; Slide (1x) or Cut-Slide (2x) when defending!
+   * - 'switch' (△ Button): Switch player when defending; Skill burst when attacking!
+   */
+  public triggerTouchAction(action: 'shoot' | 'pass' | 'tackle' | 'switch') {
+    if (this.state.phase !== 'playing') return;
+    if (action === 'switch') {
+      this.switchActivePlayer();
+      return;
+    }
+    if (action === 'shoot') {
+      if (this.ballOwner === this.userActor) {
+        this.releaseUserShot(0.75);
+      } else {
+        this.handleUserSlideInput();
+      }
+    } else if (action === 'pass') {
+      // ✕ Button: Pass when attacking, Normal Standing Tackle ("Tag") when defending!
+      if (this.ballOwner === this.userActor) {
+        const targetMate = this.findBestTeammateForPass(this.userActor);
+        if (targetMate) {
+          this.executePass(this.userActor, targetMate, true);
+        } else {
+          this.executeSkillBurst(this.userActor);
+        }
+      } else if (this.ballOwner && this.ballOwner.team === 'player') {
+        this.executePass(this.ballOwner, this.userActor, true);
+      } else {
+        this.executeStandingTackle(this.userActor);
+      }
+    } else if (action === 'tackle') {
+      this.executeStandingTackle(this.userActor);
+    }
+  }
+
+  private findBestTeammateForPass(passer: ActorEntity): ActorEntity | null {
+    const mates = this.actors.filter(
+      (a) =>
+        a.team === passer.team &&
+        a !== passer &&
+        a.role !== 'keeper' &&
+        a.fallTimer <= 0
+    );
+    if (mates.length === 0) return null;
+
+    mates.sort((a, b) => a.pos.z - b.pos.z);
+    return mates[0];
+  }
+
+  private executeSkillBurst(actor: ActorEntity) {
+    if (this.state.stamina < 18 || actor.fallTimer > 0) return;
+    this.state.stamina = Math.max(0, this.state.stamina - 20);
+    const dirX = -Math.sin(actor.facingAngle);
+    const dirZ = -Math.cos(actor.facingAngle);
+    actor.vel.x += dirX * 10.0;
+    actor.vel.z += dirZ * 10.0;
+    actor.kickTimer = 0.25;
+    soundEngine.playPass();
+    this.spawnParticleBurst(
+      actor.pos,
+      8,
+      [0xb06835, 0xd99b52, 0xf5d08a],
+      2.5
+    );
+  }
+
+  private executePass(
+    from: ActorEntity,
+    to: ActorEntity,
+    switchControlToReceiver: boolean = false
+  ) {
+    this.ballOwner = null;
+    this.ballPickupLockTimer = 0.18;
+    from.kickTimer = 0.3;
+
+    _vec3A.subVectors(to.pos, from.pos);
+    const dist = _vec3A.length();
+    _vec3A.normalize();
+
+    from.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+
+    const tuning = this.getLevelTuning();
+    const passSpeed =
+      Math.min(22, Math.max(12.5, dist * 1.6)) * tuning.userPassSpeedMult;
+    this.ballVel.set(
+      _vec3A.x * passSpeed,
+      1.35 + Math.min(1.9, dist * 0.09),
+      _vec3A.z * passSpeed
+    );
+    this.ballSpin = 0;
+
+    if (switchControlToReceiver && to.team === 'player' && to.role !== 'keeper') {
+      this.switchActivePlayer(to.profileId);
+    }
+
+    soundEngine.playPass();
+    this.spawnParticleBurst(this.ballPos, 6, [0xb06835, 0x9a5b32], 2.0);
+    this.syncState({ possessionTeam: 'loose', shotCharge: 0 });
+  }
+
+  private releaseUserShot(charge: number) {
+    if (this.ballOwner !== this.userActor) return;
+
+    const tuning = this.getLevelTuning();
+    this.ballOwner = null;
+    this.ballPickupLockTimer = 0.3;
+    this.userActor.kickTimer = 0.38;
+
+    // Smart Corner Goal-Assist: Aim away from the Rival Goalkeeper toward the open corner!
+    let aimX = 0;
+    if (
+      this.keysHeld.has('KeyA') ||
+      this.keysHeld.has('ArrowLeft') ||
+      this.touchMoveX < -0.25
+    ) {
+      aimX = -2.15;
+    } else if (
+      this.keysHeld.has('KeyD') ||
+      this.keysHeld.has('ArrowRight') ||
+      this.touchMoveX > 0.25
+    ) {
+      aimX = 2.15;
+    } else {
+      aimX = this.rivalKeeper.pos.x >= 0 ? -1.95 : 1.95;
+    }
+
+    _vec3A.set(aimX - this.ballPos.x, 0, -17.0 - this.ballPos.z).normalize();
+    this.userActor.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+
+    const pStat = this.userActor.powerStat;
+    const speed =
+      (17.8 + charge * 13.5) *
+      (0.86 + pStat * 0.2) *
+      tuning.userShotSpeedMult;
+    const loft = 1.9 + charge * 3.8;
+
+    this.ballVel.set(_vec3A.x * speed, loft, _vec3A.z * speed);
+    this.ballSpin =
+      aimX < 0 ? tuning.finesseCurveSpin : -tuning.finesseCurveSpin;
+
+    if (charge > 0.65) {
+      this.hitstopTimer = 0.04;
+      this.shakeIntensity = 0.22;
+    } else {
+      this.shakeIntensity = 0.1;
+    }
+
+    soundEngine.playKick(charge);
+    this.spawnParticleBurst(
+      this.ballPos,
+      12,
+      [0xb06835, 0xf5d08a, 0xd99b52],
+      3.4
+    );
+
+    this.syncState({
+      possessionTeam: 'loose',
+      shotCharge: 0,
+    });
+  }
+
+  /**
+   * 1. Normal Standing Tackle / Tag (Pressed via ✕ Button or X / E Key):
+   * Effortless Magnet-Assisted Standing Tackle — automatically uses whichever teammate
+   * is closest to the ball carrier and steps in cleanly to win possession!
+   */
+  public executeStandingTackle(tackler: ActorEntity) {
+    // Effortless Closest-Player Assist: if the user pressed Tackle and another teammate is closer to the ball, switch & tackle with them immediately!
+    if (tackler === this.userActor) {
+      const closestMate = this.actors
+        .filter(
+          (a) =>
+            a.team === 'player' &&
+            a.role !== 'keeper' &&
+            a.fallTimer <= 0 &&
+            a.tackleCooldown <= 0
+        )
+        .sort(
+          (a, b) => a.pos.distanceTo(this.ballPos) - b.pos.distanceTo(this.ballPos)
+        )[0];
+
+      if (
+        closestMate &&
+        closestMate !== this.userActor &&
+        closestMate.pos.distanceTo(this.ballPos) < 3.6 &&
+        closestMate.pos.distanceTo(this.ballPos) + 0.35 <
+          this.userActor.pos.distanceTo(this.ballPos)
+      ) {
+        this.switchActivePlayer(closestMate.profileId, true);
+        tackler = this.userActor;
+      }
+    }
+
+    if (tackler.tackleCooldown > 0 || tackler.fallTimer > 0) return;
+
+    const tuning = this.getLevelTuning();
+    tackler.kickTimer = 0.28;
+    tackler.tackleCooldown = 0.44;
+
+    const targetPos = this.ballOwner ? this.ballOwner.pos : this.ballPos;
+    _vec3A.subVectors(targetPos, tackler.pos);
+    _vec3A.y = 0;
+    const distToTarget = _vec3A.length();
+
+    if (distToTarget > 0.05) {
+      _vec3A.normalize();
+      tackler.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+    } else {
+      _vec3A.set(-Math.sin(tackler.facingAngle), 0, -Math.cos(tackler.facingAngle));
+    }
+
+    // Magnetic standing step-in toward the ball carrier
+    const stepSpeed = distToTarget < 3.2 ? 9.4 : 8.0;
+    tackler.vel.set(_vec3A.x * stepSpeed, 0, _vec3A.z * stepSpeed);
+    soundEngine.playKick(0.35);
+
+    const effectiveReach =
+      tackler.team === 'player' ? tuning.userStandingReach : 2.35;
+    if (distToTarget < effectiveReach && this.ballOwner !== tackler) {
+      const prevOwner = this.ballOwner;
+      if (prevOwner) {
+        prevOwner.tackleCooldown = 0.7;
+      }
+      this.ballOwner = tackler;
+      this.ballPickupLockTimer = 0.25;
+      soundEngine.playKick(0.5);
+
+      if (tackler.team === 'player') {
+        this.syncState({
+          possessionTeam: 'player',
+          playerTackles: this.state.playerTackles + 1,
+          statusBannerText: `STANDING TACKLE! ${tackler.name.split(' ')[1].toUpperCase()} TAGGED & WON THE BALL!`,
+          statusBannerType: 'neutral',
+        });
+      } else {
+        this.syncState({
+          possessionTeam: 'rival',
+          rivalTackles: this.state.rivalTackles + 1,
+          shotCharge: 0,
+          statusBannerText: `RIVAL WON THE STANDING CHALLENGE!`,
+          statusBannerType: 'rival_chance',
+        });
+      }
+    }
+  }
+
+  /**
+   * 2. Slide Tackle (Pressed via ◯ Circle Button or Space / C Key):
+   * - mode === 'normal' (1x Press): Clean slide tackle on the grass that hooks the ball away without knocking the opponent down.
+   * - mode === 'cut' (2x Rapid Press): Aggressive Cut & Slide that sweeps the opponent's legs and knocks them flat onto the pitch!
+   */
+  public executeSlideTackle(tackler: ActorEntity, mode: 'normal' | 'cut') {
+    // Effortless Closest-Player Slide Assist: if the user pressed Slide and another teammate is closer to the ball, switch & slide with them immediately!
+    if (tackler === this.userActor) {
+      const closestMate = this.actors
+        .filter(
+          (a) =>
+            a.team === 'player' &&
+            a.role !== 'keeper' &&
+            a.fallTimer <= 0 &&
+            (a.tackleCooldown <= 0 || mode === 'cut')
+        )
+        .sort(
+          (a, b) => a.pos.distanceTo(this.ballPos) - b.pos.distanceTo(this.ballPos)
+        )[0];
+
+      if (
+        closestMate &&
+        closestMate !== this.userActor &&
+        closestMate.pos.distanceTo(this.ballPos) < 3.8 &&
+        closestMate.pos.distanceTo(this.ballPos) + 0.45 <
+          this.userActor.pos.distanceTo(this.ballPos)
+      ) {
+        this.switchActivePlayer(closestMate.profileId, true);
+        tackler = this.userActor;
+      }
+    }
+
+    if (tackler.fallTimer > 0) return;
+    if (tackler.tackleCooldown > 0 && !(mode === 'cut' && tackler.tackleTimer > 0)) {
+      return;
+    }
+
+    const isCutSlide = mode === 'cut';
+    tackler.tackleTimer = isCutSlide ? 0.48 : 0.36;
+    tackler.tackleCooldown = isCutSlide ? 1.1 : 0.8;
+
+    const targetPos = this.ballOwner ? this.ballOwner.pos : this.ballPos;
+    _vec3A.subVectors(targetPos, tackler.pos);
+    _vec3A.y = 0;
+    const distToTarget = _vec3A.length();
+
+    if (distToTarget > 0.05) {
+      _vec3A.normalize();
+      tackler.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+    } else {
+      _vec3A.set(-Math.sin(tackler.facingAngle), 0, -Math.cos(tackler.facingAngle));
+    }
+
+    const slideSpeed = isCutSlide ? 14.2 : 11.6;
+    tackler.vel.set(_vec3A.x * slideSpeed, 0, _vec3A.z * slideSpeed);
+
+    soundEngine.playTackle();
+    this.spawnParticleBurst(
+      tackler.pos,
+      isCutSlide ? 14 : 8,
+      [0xb06835, 0x78350f, 0xd99b52],
+      isCutSlide ? 2.8 : 2.0
+    );
+
+    const strikeRange = isCutSlide ? 3.2 : 2.85;
+    if (distToTarget < strikeRange && this.ballOwner !== tackler) {
+      const victim = this.ballOwner;
+      if (victim && victim.team !== tackler.team) {
+        if (isCutSlide) {
+          // 2x Press ("Cut & Slide") knocks the opponent flat onto the turf!
+          this.knockDownActor(victim, _vec3A.x, _vec3A.z);
+        } else {
+          // 1x Press ("Normal Slide") cleanly dispossesses without knocking them down
+          victim.tackleCooldown = 0.75;
+        }
+      }
+
+      this.ballOwner = tackler;
+      this.ballPickupLockTimer = 0.28;
+      this.hitstopTimer = isCutSlide ? 0.045 : 0.025;
+      this.shakeIntensity = isCutSlide ? 0.22 : 0.12;
+      soundEngine.playKick(0.6);
+
+      if (tackler.team === 'player') {
+        const nextTackles = this.state.playerTackles + 1;
+        this.syncState({
+          possessionTeam: 'player',
+          playerTackles: nextTackles,
+          statusBannerText: isCutSlide
+            ? `HEAVY CUT & SLIDE! ${tackler.name.split(' ')[1].toUpperCase()} FLOORED ${victim ? victim.name.toUpperCase() : 'THE RIVAL'}!`
+            : `CLEAN SLIDE TACKLE BY ${tackler.name.split(' ')[1].toUpperCase()}!`,
+          statusBannerType: 'player_chance',
+        });
+      } else {
+        const nextRivalTackles = this.state.rivalTackles + 1;
+        this.syncState({
+          possessionTeam: 'rival',
+          rivalTackles: nextRivalTackles,
+          shotCharge: 0,
+          statusBannerText: isCutSlide
+            ? `RIVAL HEAVY CUT & SLIDE!`
+            : `RIVAL SLIDE TACKLE!`,
+          statusBannerType: 'rival_chance',
+        });
+      }
+    }
+  }
+
+  private knockDownActor(victim: ActorEntity, pushDirX: number, pushDirZ: number) {
+    victim.fallTimer = 1.5;
+    victim.tackleCooldown = 1.65;
+    victim.tackleTimer = 0;
+    victim.vel.set(pushDirX * 3.8, 0, pushDirZ * 3.8);
+    this.spawnParticleBurst(
+      victim.pos,
+      16,
+      [0xb06835, 0xf5d08a, 0x78350f],
+      3.5
+    );
+  }
+
+  private handleGoalScored(scoringTeam: 'player' | 'rival', goalZ: number) {
+    if (this.state.phase !== 'playing') return;
+
+    soundEngine.playGhanaGoalCelebration();
+    this.hitstopTimer = 0.065;
+    this.shakeIntensity = 0.45;
+
+    this.spawnParticleBurst(
+      new THREE.Vector3(0, 1.4, goalZ),
+      38,
+      [0xce1126, 0xfcd116, 0x006b3f, 0xf8fafc],
+      7.5
+    );
+
+    const nextPlayerScore =
+      scoringTeam === 'player'
+        ? this.state.playerScore + 1
+        : this.state.playerScore;
+    const nextRivalScore =
+      scoringTeam === 'rival'
+        ? this.state.rivalScore + 1
+        : this.state.rivalScore;
+
+    const cup =
+      CUP_STAKES.find((c) => c.id === this.state.selectedCupId) || CUP_STAKES[1];
+
+    // Identify the goal scorer so the celebration camera and teammates rally around them
+    if (scoringTeam === 'player') {
+      this.celebratingScorer = this.userActor;
+    } else {
+      const rivalScorer = this.actors
+        .filter((a) => a.team === 'rival' && a.role !== 'keeper')
+        .sort(
+          (a, b) => a.pos.distanceTo(this.ballPos) - b.pos.distanceTo(this.ballPos)
+        )[0];
+      this.celebratingScorer = rivalScorer || this.userActor;
+    }
+
+    this.celebrationAnimTimer = 0.9;
+    this.confettiSpawnTimer = 0;
+    this.spawnConfettiRain(this.celebratingScorer.pos, 28);
+
+    // If Golden Goal Overtime is active, this goal immediately decides the Cup winner!
+    if (this.state.isOvertime) {
+      soundEngine.playWhistle('victory');
+      this.syncState({
+        phase: scoringTeam === 'player' ? 'victory' : 'gameover',
+        playerScore: nextPlayerScore,
+        rivalScore: nextRivalScore,
+        lastScorerName: this.celebratingScorer.name,
+        lastScoringTeam: scoringTeam,
+        activeCameraZone: 'Champions Cup Cam',
+        statusBannerText:
+          scoringTeam === 'player'
+            ? `GOLDEN GOAL! YOU WON THE ${cup.name.toUpperCase()}!`
+            : `OVERTIME HEARTBREAK — RIVAL TAKES THE ${cup.name.toUpperCase()}`,
+        statusBannerType: scoringTeam === 'player' ? 'goal' : 'rival_chance',
+      });
+      return;
+    }
+
+    // 5.8s interactive celebration window (user can perform celebration moves OR press Skip at any time)
+    this.goalResetTimer = 5.8;
+    // Conceding team kicks off at center spot
+    this.nextKickoffTeam = scoringTeam === 'player' ? 'rival' : 'player';
+
+    this.syncState({
+      phase: 'goal_scored',
+      playerScore: nextPlayerScore,
+      rivalScore: nextRivalScore,
+      possessionTeam: this.nextKickoffTeam,
+      shotCharge: 0,
+      celebrationMove: 'run',
+      lastScorerName: this.celebratingScorer.name,
+      lastScoringTeam: scoringTeam,
+      activeCameraZone: 'Goal Celebration Cam',
+      statusBannerText:
+        scoringTeam === 'player'
+          ? `GOAL BY ${this.celebratingScorer.name.toUpperCase()}! (${nextPlayerScore} - ${nextRivalScore})`
+          : `RIVAL GOAL BY ${this.celebratingScorer.name.toUpperCase()}! (${nextPlayerScore} - ${nextRivalScore})`,
+      statusBannerType: scoringTeam === 'player' ? 'goal' : 'rival_chance',
+    });
+  }
+
+  private updateGoalCelebration(dt: number, elapsed: number) {
+    const scorer = this.celebratingScorer || this.userActor;
+    const scoringTeam = this.state.lastScoringTeam || 'player';
+    const move = this.state.celebrationMove;
+
+    if (this.celebrationAnimTimer > 0) {
+      this.celebrationAnimTimer = Math.max(0, this.celebrationAnimTimer - dt);
+    }
+
+    // Continuous celebratory confetti rain over the celebrating squad
+    this.confettiSpawnTimer -= dt;
+    if (this.confettiSpawnTimer <= 0) {
+      this.confettiSpawnTimer = 0.22;
+      this.spawnConfettiRain(scorer.pos, 10);
+    }
+
+    // 1. Scorer runs toward the front corner/touchline or executes the chosen signature celebration move
+    const targetCornerX = scorer.pos.x >= 0 ? 5.2 : -5.2;
+    const targetCornerZ = scoringTeam === 'player' ? -8.5 : 8.5;
+
+    _vec3A.set(targetCornerX - scorer.pos.x, 0, targetCornerZ - scorer.pos.z);
+    if (_vec3A.length() > 0.6 && move === 'run') {
+      _vec3A.normalize();
+      scorer.vel.x = THREE.MathUtils.damp(scorer.vel.x, _vec3A.x * 5.2, 8, dt);
+      scorer.vel.z = THREE.MathUtils.damp(scorer.vel.z, _vec3A.z * 5.2, 8, dt);
+      scorer.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+    } else {
+      scorer.vel.x = THREE.MathUtils.damp(scorer.vel.x, 0, 10, dt);
+      scorer.vel.z = THREE.MathUtils.damp(scorer.vel.z, 0, 10, dt);
+      // Face toward the celebration camera
+      scorer.facingAngle = THREE.MathUtils.damp(
+        scorer.facingAngle,
+        Math.PI,
+        8,
+        dt
+      );
+    }
+
+    scorer.pos.x = THREE.MathUtils.clamp(scorer.pos.x + scorer.vel.x * dt, -11.5, 11.5);
+    scorer.pos.z = THREE.MathUtils.clamp(scorer.pos.z + scorer.vel.z * dt, -14.5, 14.0);
+
+    // Pose the scorer based on active CelebrationMove ('run' | 'knee_slide' | 'backflip' | 'dance')
+    const { rig } = scorer;
+    scorer.animPhase += dt * 9.5;
+
+    if (move === 'backflip' && this.celebrationAnimTimer > 0) {
+      const progress = 1.0 - this.celebrationAnimTimer / 1.35;
+      rig.bodyPoseGroup.position.y = Math.sin(progress * Math.PI) * 1.65;
+      rig.bodyPoseGroup.rotation.x = progress * Math.PI * 2;
+      rig.leftArm.rotation.x = -2.4;
+      rig.rightArm.rotation.x = -2.4;
+      rig.leftLeg.rotation.x = 0.55;
+      rig.rightLeg.rotation.x = 0.55;
+    } else if (move === 'knee_slide') {
+      rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
+        rig.bodyPoseGroup.position.y,
+        -0.22,
+        12,
+        dt
+      );
+      rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
+        rig.bodyPoseGroup.rotation.x,
+        -0.38,
+        12,
+        dt
+      );
+      rig.leftLeg.rotation.x = 1.15;
+      rig.rightLeg.rotation.x = 1.15;
+      rig.leftArm.rotation.x = -2.2 + Math.sin(elapsed * 12) * 0.25;
+      rig.rightArm.rotation.x = -2.2 + Math.cos(elapsed * 12) * 0.25;
+      if (Math.random() < 0.35) {
+        this.spawnParticleBurst(scorer.pos, 2, [0xb06835, 0xf5d08a], 1.8);
+      }
+    } else if (move === 'dance') {
+      // Ghanaian Azonto rhythmic step & arm pump
+      rig.bodyPoseGroup.position.y = Math.abs(Math.sin(elapsed * 11)) * 0.22;
+      rig.bodyPoseGroup.rotation.x = Math.sin(elapsed * 5.5) * 0.12;
+      rig.torso.rotation.z = Math.sin(elapsed * 11) * 0.22;
+      rig.leftArm.rotation.x = -1.7 + Math.sin(elapsed * 11) * 0.75;
+      rig.rightArm.rotation.x = -1.7 - Math.sin(elapsed * 11) * 0.75;
+      rig.leftLeg.rotation.x = Math.sin(elapsed * 11) * 0.65;
+      rig.rightLeg.rotation.x = -Math.sin(elapsed * 11) * 0.65;
+    } else {
+      // Joyful celebration run & jumping fist pumps
+      rig.bodyPoseGroup.position.y = Math.abs(Math.sin(elapsed * 9)) * 0.28;
+      rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
+        rig.bodyPoseGroup.rotation.x,
+        0,
+        10,
+        dt
+      );
+      rig.leftArm.rotation.x = -2.35 + Math.sin(elapsed * 12) * 0.35;
+      rig.rightArm.rotation.x = -2.35 + Math.cos(elapsed * 12) * 0.35;
+      rig.leftLeg.rotation.x = Math.sin(scorer.animPhase) * 0.65;
+      rig.rightLeg.rotation.x = -Math.sin(scorer.animPhase) * 0.65;
+    }
+
+    scorer.rig.group.position.copy(scorer.pos);
+    scorer.rig.group.rotation.y = scorer.facingAngle;
+
+    // 2. Teammates sprint over to gather around the scorer and cheer together!
+    let mateIdx = 0;
+    for (const a of this.actors) {
+      if (a === scorer) continue;
+      if (a.team === scoringTeam && a.role !== 'keeper') {
+        const arcAngle = -0.9 + mateIdx * 0.6;
+        const radius = 1.85;
+        const gatherX = scorer.pos.x + Math.sin(arcAngle) * radius;
+        const gatherZ = scorer.pos.z - Math.cos(arcAngle) * radius;
+        mateIdx++;
+
+        _vec3B.set(gatherX - a.pos.x, 0, gatherZ - a.pos.z);
+        const dist = _vec3B.length();
+        if (dist > 0.35) {
+          _vec3B.normalize();
+          a.pos.x += _vec3B.x * 6.8 * dt;
+          a.pos.z += _vec3B.z * 6.8 * dt;
+          a.facingAngle = Math.atan2(-_vec3B.x, -_vec3B.z);
+          a.animPhase += dt * 11;
+          this.animatePlayerLimbs(a, 6.0, elapsed);
+        } else {
+          // Arrived next to scorer -> face scorer/camera and jump/dance with raised arms!
+          a.facingAngle = THREE.MathUtils.damp(a.facingAngle, Math.PI, 8, dt);
+          a.rig.bodyPoseGroup.position.y =
+            Math.abs(Math.sin(elapsed * 10 + mateIdx * 1.3)) * 0.32;
+          a.rig.bodyPoseGroup.rotation.x = 0;
+          a.rig.leftArm.rotation.x =
+            -2.3 + Math.sin(elapsed * 12 + mateIdx) * 0.4;
+          a.rig.rightArm.rotation.x =
+            -2.3 + Math.cos(elapsed * 12 + mateIdx) * 0.4;
+          a.rig.leftLeg.rotation.x = Math.sin(elapsed * 10 + mateIdx) * 0.35;
+          a.rig.rightLeg.rotation.x = -Math.sin(elapsed * 10 + mateIdx) * 0.35;
+        }
+        a.rig.group.position.copy(a.pos);
+        a.rig.group.rotation.y = a.facingAngle;
+      } else {
+        // Conceding team walks back toward their half
+        this.animatePlayerLimbs(a, 0.4, elapsed);
+        a.rig.group.position.copy(a.pos);
+        a.rig.group.rotation.y = a.facingAngle;
+      }
+    }
+  }
+
+  /**
+   * Full-Time Trophy Cup Victory Celebration:
+   * Places the gleaming 3D Trophy Cup pedestal at center circle (0, 0, 0),
+   * gathers all 5 winning squad members around the Cup cheering and jumping,
+   * and showers them in continuous multi-color confetti!
+   */
+  private updateVictoryCelebration(dt: number, elapsed: number) {
+    const winningTeam = this.state.phase === 'victory' ? 'player' : 'rival';
+
+    if (this.trophyPedestal) {
+      this.trophyPedestal.group.position.set(0, 0, 0);
+    }
+
+    this.confettiSpawnTimer -= dt;
+    if (this.confettiSpawnTimer <= 0) {
+      this.confettiSpawnTimer = 0.16;
+      this.spawnConfettiRain(new THREE.Vector3(0, 0, 0), 14);
+    }
+
+    const winners = this.actors.filter((a) => a.team === winningTeam);
+    const losers = this.actors.filter((a) => a.team !== winningTeam);
+
+    winners.forEach((a, idx) => {
+      const circleAngle = (idx / winners.length) * Math.PI * 2 + elapsed * 0.35;
+      const radius = 1.85;
+      const targetX = Math.cos(circleAngle) * radius;
+      const targetZ = Math.sin(circleAngle) * radius;
+
+      a.pos.x = THREE.MathUtils.damp(a.pos.x, targetX, 5.5, dt);
+      a.pos.z = THREE.MathUtils.damp(a.pos.z, targetZ, 5.5, dt);
+      // Face inward toward the gleaming Trophy Cup at (0, 0, 0)
+      a.facingAngle = Math.atan2(a.pos.x, a.pos.z);
+
+      const jumpBounce = Math.abs(Math.sin(elapsed * 9.5 + idx * 1.2)) * 0.36;
+      a.rig.bodyPoseGroup.position.y = jumpBounce;
+      a.rig.bodyPoseGroup.rotation.x = 0;
+      a.rig.leftArm.rotation.x = -2.45 + Math.sin(elapsed * 12 + idx) * 0.35;
+      a.rig.rightArm.rotation.x = -2.45 + Math.cos(elapsed * 12 + idx) * 0.35;
+      a.rig.leftLeg.rotation.x = Math.sin(elapsed * 9.5 + idx) * 0.4;
+      a.rig.rightLeg.rotation.x = -Math.sin(elapsed * 9.5 + idx) * 0.4;
+
+      a.rig.group.position.copy(a.pos);
+      a.rig.group.rotation.y = a.facingAngle;
+    });
+
+    losers.forEach((a, idx) => {
+      const sideX = -8.5 + idx * 1.6;
+      const sideZ = winningTeam === 'player' ? -10.5 : 10.5;
+      a.pos.x = THREE.MathUtils.damp(a.pos.x, sideX, 4.0, dt);
+      a.pos.z = THREE.MathUtils.damp(a.pos.z, sideZ, 4.0, dt);
+      a.rig.bodyPoseGroup.position.y = 0;
+      a.rig.bodyPoseGroup.rotation.x = 0.15;
+      a.rig.leftArm.rotation.x = 0.2;
+      a.rig.rightArm.rotation.x = 0.2;
+      a.rig.group.position.copy(a.pos);
+      a.rig.group.rotation.y = a.facingAngle;
+    });
+  }
+
+  private updateSimulation(dt: number, elapsed: number) {
+    this.animateFlagsAndEnvironment(elapsed);
+    this.updateParticles(dt);
+
+    if (this.state.phase === 'title') {
+      this.updateTitleDemo(dt, elapsed);
+      return;
+    }
+
+    if (this.state.phase === 'paused') {
+      this.updateCamera(dt, elapsed);
+      return;
+    }
+
+    if (this.state.phase === 'victory' || this.state.phase === 'gameover') {
+      this.updateVictoryCelebration(dt, elapsed);
+      this.updateCamera(dt, elapsed);
+      return;
+    }
+
+    if (this.state.phase === 'goal_scored') {
+      this.goalResetTimer -= dt;
+      this.updateGoalCelebration(dt, elapsed);
+      this.updateBallPhysics(dt * 0.35);
+      this.updateCamera(dt, elapsed);
+      if (this.goalResetTimer <= 0) {
+        this.skipGoalCelebration();
+      }
+      return;
+    }
+
+    // Active Playing Match Clock Countdown
+    if (!this.state.isOvertime) {
+      this.matchClockAccumulator += dt;
+      if (this.matchClockAccumulator >= 1.0) {
+        this.matchClockAccumulator -= 1.0;
+        const nextTime = Math.max(0, this.state.matchTimeRemaining - 1);
+        if (nextTime === 0) {
+          if (this.state.playerScore > this.state.rivalScore) {
+            soundEngine.playWhistle('victory');
+            soundEngine.playGhanaGoalCelebration();
+            this.spawnConfettiRain(new THREE.Vector3(0, 0, 0), 36);
+            this.syncState({
+              matchTimeRemaining: 0,
+              phase: 'victory',
+              activeCameraZone: 'Champions Cup Cam',
+              statusBannerText: 'FULL TIME! YOU WON THE CUP & STAKES!',
+              statusBannerType: 'goal',
+            });
+            return;
+          } else if (this.state.rivalScore > this.state.playerScore) {
+            soundEngine.playWhistle('victory');
+            this.spawnConfettiRain(new THREE.Vector3(0, 0, 0), 28);
+            this.syncState({
+              matchTimeRemaining: 0,
+              phase: 'gameover',
+              activeCameraZone: 'Champions Cup Cam',
+              statusBannerText: 'FULL TIME — RIVAL SQUAD TAKES THE CUP',
+              statusBannerType: 'rival_chance',
+            });
+            return;
+          } else {
+            // Tied at 0:00 -> Sudden Death Golden Goal Overtime!
+            soundEngine.playWhistle('short');
+            this.syncState({
+              matchTimeRemaining: 0,
+              isOvertime: true,
+              statusBannerText: 'SUDDEN DEATH GOLDEN GOAL — NEXT GOAL WINS THE CUP!',
+              statusBannerType: 'player_chance',
+            });
+          }
+        } else {
+          this.syncState({ matchTimeRemaining: nextTime });
+        }
+      }
+    }
+
+    if (this.ballPickupLockTimer > 0) {
+      this.ballPickupLockTimer -= dt;
+    }
+
+    this.updateSmartAutoSwitch(dt);
+    this.updateUserInput(dt);
+    this.updateAIActors(dt, elapsed);
+    this.updateActorKinematics(dt);
+    this.updateBallPhysics(dt);
+    this.updateCamera(dt, elapsed);
+  }
+
+  private updateTitleDemo(dt: number, elapsed: number) {
+    // Frame the sculpted 3D Ghanaian character up close with gentle studio sway, showing the 5v5 squad & Trophy Cup behind
+    this.titleOrbitAngle += dt * 0.35;
+    const swayX = Math.sin(this.titleOrbitAngle) * 1.3;
+    const swayY = 1.65 + Math.cos(this.titleOrbitAngle * 0.7) * 0.1;
+    const aspectExtra =
+      this.camera.aspect < 1.35 ? (1.35 - this.camera.aspect) * 3.6 : 0;
+
+    this.userActor.pos.set(0, 0, 5.2);
+    this.camera.position.set(swayX, swayY + aspectExtra * 0.15, 9.6 + aspectExtra);
+    this.camera.lookAt(0, 1.15, 2.5);
+
+    this.userActor.facingAngle = Math.PI + Math.sin(elapsed * 0.9) * 0.18;
+
+    for (const a of this.actors) {
+      a.animPhase += dt * 2.6;
+      if (a !== this.userActor && a.role !== 'keeper') {
+        // Background 5v5 players actively jogging in warmup circles so no one stands still
+        const orbit = elapsed * 0.9 + a.number;
+        a.pos.x = a.homePos.x + Math.sin(orbit) * 1.4;
+        a.pos.z = a.homePos.z + Math.cos(orbit) * 1.1;
+        a.facingAngle = Math.atan2(-Math.cos(orbit), Math.sin(orbit));
+        this.animatePlayerLimbs(a, 3.2, elapsed);
+      } else {
+        this.animatePlayerLimbs(a, 0.2, elapsed);
+      }
+      a.rig.group.position.copy(a.pos);
+      a.rig.group.rotation.y = a.facingAngle;
+    }
+  }
+
+  private updateUserInput(dt: number) {
+    const u = this.userActor;
+    if (u.fallTimer > 0 || u.tackleTimer > 0) {
+      return;
+    }
+
+    let moveX = this.touchMoveX;
+    let moveZ = this.touchMoveZ;
+    if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) moveZ -= 1;
+    if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) moveZ += 1;
+    if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) moveX -= 1;
+    if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) moveX += 1;
+
+    const mag = Math.hypot(moveX, moveZ);
+    const isMoving = mag > 0.08;
+    const wantsSprint =
+      (this.keysHeld.has('ShiftLeft') ||
+        this.keysHeld.has('ShiftRight') ||
+        this.touchSprintHeld) &&
+      isMoving &&
+      this.state.stamina > 5;
+
+    if (wantsSprint) {
+      this.state.stamina = Math.max(0, this.state.stamina - dt * 24);
+    } else {
+      this.state.stamina = Math.min(100, this.state.stamina + dt * 18);
+    }
+
+    const baseSpeed = 7.0 + u.speedStat * 1.8;
+    const maxSpeed = wantsSprint ? baseSpeed * 1.32 : baseSpeed;
+
+    if (isMoving) {
+      const clampedMag = Math.min(1, mag);
+      const nx = (moveX / mag) * clampedMag;
+      const nz = (moveZ / mag) * clampedMag;
+      u.vel.x = THREE.MathUtils.damp(u.vel.x, nx * maxSpeed, 12, dt);
+      u.vel.z = THREE.MathUtils.damp(u.vel.z, nz * maxSpeed, 12, dt);
+
+      const targetAngle = Math.atan2(-nx, -nz);
+      let diff = targetAngle - u.facingAngle;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      u.facingAngle += diff * Math.min(1, dt * 14);
+    } else {
+      // Even when the user isn't pressing keys, if the ball is elsewhere, gently jog toward the play so the controlled star never stands frozen!
+      if (this.ballOwner !== u) {
+        _vec3A.subVectors(this.ballPos, u.pos);
+        _vec3A.y = 0;
+        if (_vec3A.length() > 1.8) {
+          _vec3A.normalize();
+          u.vel.x = THREE.MathUtils.damp(u.vel.x, _vec3A.x * 3.4, 8, dt);
+          u.vel.z = THREE.MathUtils.damp(u.vel.z, _vec3A.z * 3.4, 8, dt);
+          u.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+        } else {
+          u.vel.x = THREE.MathUtils.damp(u.vel.x, 0, 10, dt);
+          u.vel.z = THREE.MathUtils.damp(u.vel.z, 0, 10, dt);
+        }
+      } else {
+        u.vel.x = THREE.MathUtils.damp(u.vel.x, 0, 10, dt);
+        u.vel.z = THREE.MathUtils.damp(u.vel.z, 0, 10, dt);
+      }
+    }
+
+    // Charging Shot
+    if (this.isChargingShot && this.ballOwner === u) {
+      this.shotChargeValue = Math.min(1.0, this.shotChargeValue + dt * 1.25);
+      this.aimArrowGroup.visible = true;
+      this.aimArrowGroup.position.set(u.pos.x, 0.05, u.pos.z);
+
+      let aimX = 0;
+      if (
+        this.keysHeld.has('KeyA') ||
+        this.keysHeld.has('ArrowLeft') ||
+        this.touchMoveX < -0.25
+      )
+        aimX = -2.1;
+      else if (
+        this.keysHeld.has('KeyD') ||
+        this.keysHeld.has('ArrowRight') ||
+        this.touchMoveX > 0.25
+      )
+        aimX = 2.1;
+      const angleToGoal = Math.atan2(-(aimX - u.pos.x), -(-17.0 - u.pos.z));
+      this.aimArrowGroup.rotation.y = angleToGoal;
+
+      this.syncState({
+        shotCharge: this.shotChargeValue,
+        stamina: Math.round(this.state.stamina),
+      });
+    } else {
+      this.aimArrowGroup.visible = false;
+    }
+  }
+
+  private updateAIActors(dt: number, elapsed: number) {
+    const tuning = this.getLevelTuning();
+    if (this.rivalTeamSlideCooldown > 0) {
+      this.rivalTeamSlideCooldown -= dt;
+    }
+
+    // 1. Both Goalkeepers (Rival GK at North z = -16.1, Player GK at South z = +15.1)
+    [
+      { gk: this.rivalKeeper, goalZ: -16.1, deflectDirZ: 1, isRivalGk: true },
+      { gk: this.playerKeeper, goalZ: 15.1, deflectDirZ: -1, isRivalGk: false },
+    ].forEach(({ gk, goalZ, deflectDirZ, isRivalGk }) => {
+      if (!gk) return;
+      // Rival GK agility scales with Cup Stake Level (Level 1 leaves wide-open goal lanes; Player GK is always solid!)
+      const trackFactor = isRivalGk ? tuning.rivalGkTrackFactor : 0.76;
+      const maxLateral = isRivalGk
+        ? tuning.level === 1
+          ? 1.35
+          : 2.05
+        : 2.3;
+      const gkReactSpeed = isRivalGk ? tuning.rivalGkSpeed : 6.8;
+      const saveRadius = isRivalGk ? tuning.rivalGkSaveRadius : 1.28;
+
+      const targetGkX = THREE.MathUtils.clamp(
+        this.ballPos.x * trackFactor + Math.sin(elapsed * 3.0) * 0.25,
+        -maxLateral,
+        maxLateral
+      );
+      gk.vel.x = (targetGkX - gk.pos.x) * gkReactSpeed;
+      gk.vel.z = (goalZ - gk.pos.z) * 5.0;
+      gk.facingAngle = Math.atan2(
+        -(this.ballPos.x - gk.pos.x),
+        -(this.ballPos.z - gk.pos.z)
+      );
+
+      const gkDist = gk.pos.distanceTo(this.ballPos);
+      const ballMovingTowardGoal =
+        deflectDirZ === 1 ? this.ballVel.z < -2.0 : this.ballVel.z > 2.0;
+
+      if (
+        gkDist < saveRadius &&
+        this.ballPos.y < 2.15 &&
+        this.ballOwner === null &&
+        ballMovingTowardGoal
+      ) {
+        this.ballVel.z = deflectDirZ * (Math.abs(this.ballVel.z) * 0.65 + 6.5);
+        this.ballVel.x += (Math.random() - 0.5) * 8.0;
+        this.ballVel.y = 3.2;
+        gk.kickTimer = 0.35;
+        this.shakeIntensity = 0.16;
+        soundEngine.playKick(0.75);
+        this.spawnParticleBurst(this.ballPos, 10, [0x38bdf8, 0xf8fafc], 3.0);
+      }
+    });
+
+    // 2. User's 3 Non-Controlled Outfield Teammates (Continuous Movement & Shadow Pressing)
+    const teammates = this.actors.filter(
+      (a) => a.team === 'player' && !a.isUserControlled && a.role !== 'keeper'
+    );
+
+    const sortedMatesByBall = [...teammates].sort(
+      (a, b) => a.pos.distanceTo(this.ballPos) - b.pos.distanceTo(this.ballPos)
+    );
+    const pressingMate = sortedMatesByBall[0];
+
+    teammates.forEach((mate, idx) => {
+      if (mate.fallTimer > 0 || mate.tackleTimer > 0) return;
+
+      if (this.ballOwner === mate) {
+        this.switchActivePlayer(mate.profileId);
+        return;
+      }
+
+      let targetX = mate.homePos.x;
+      let targetZ = mate.homePos.z;
+      let moveSpeed = 5.9 + tuning.level * 0.15;
+
+      if (this.ballOwner && this.ballOwner.team === 'player') {
+        // Attacking run toward North Goal (z = -17) with dynamic weaving so no one ever stands still
+        const laneOffset =
+          mate.role === 'left_wing'
+            ? -6.2
+            : mate.role === 'right_wing'
+            ? 6.2
+            : mate.role === 'defender'
+            ? 0
+            : (idx - 1) * 4.5;
+        const advanceZ =
+          mate.role === 'defender'
+            ? THREE.MathUtils.clamp(this.ballPos.z + 5.5, -4.0, 10.5)
+            : THREE.MathUtils.clamp(this.ballPos.z - 4.5, -14.2, 6.0);
+
+        targetX =
+          laneOffset + Math.sin(elapsed * 2.4 + mate.number) * 1.65;
+        targetZ =
+          advanceZ + Math.cos(elapsed * 2.1 + mate.number) * 1.35;
+        moveSpeed = 6.3 + tuning.level * 0.15;
+      } else {
+        // Defending: closest teammate shadows/jockeys near the ball carrier so the user can press ✕ to tackle or Q to switch
+        if (mate === pressingMate) {
+          targetX = this.ballPos.x;
+          targetZ = this.ballPos.z + 1.05;
+          moveSpeed = 6.1;
+        } else {
+          targetX =
+            mate.homePos.x * 0.75 +
+            this.ballPos.x * 0.25 +
+            Math.sin(elapsed * 2.2 + mate.number) * 1.4;
+          targetZ = THREE.MathUtils.clamp(
+            this.ballPos.z + (mate.role === 'defender' ? 5.5 : 2.5),
+            -6.0,
+            12.0
+          );
+          moveSpeed = 5.7;
+        }
+      }
+
+      _vec3A.set(targetX - mate.pos.x, 0, targetZ - mate.pos.z);
+      if (_vec3A.length() > 0.25) {
+        _vec3A.normalize();
+        mate.vel.x = THREE.MathUtils.damp(mate.vel.x, _vec3A.x * moveSpeed, 8, dt);
+        mate.vel.z = THREE.MathUtils.damp(mate.vel.z, _vec3A.z * moveSpeed, 8, dt);
+        mate.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+      }
+    });
+
+    // 3. Rival 4 Outfield Players AI — Scales by Cup Money Level (Level 1 Flexible Rookies -> Level 2 Pro -> Level 3 Tiki-Taka)
+    const rivals = this.actors.filter(
+      (a) => a.team === 'rival' && a.role !== 'keeper'
+    );
+    const sortedRivalsByBall = [...rivals].sort(
+      (a, b) => a.pos.distanceTo(this.ballPos) - b.pos.distanceTo(this.ballPos)
+    );
+    const primaryPresser = sortedRivalsByBall[0];
+
+    rivals.forEach((rival, idx) => {
+      if (rival.fallTimer > 0 || rival.tackleTimer > 0) return;
+
+      if (this.ballOwner === rival) {
+        // In Level 2 & Level 3, if a player defender presses close, the rival can play a Tiki-Taka pass to an open rival teammate!
+        const nearestPlayerDefenderDist = this.actors
+          .filter((a) => a.team === 'player' && a.role !== 'keeper' && a.fallTimer <= 0)
+          .reduce((minD, a) => Math.min(minD, a.pos.distanceTo(rival.pos)), 99);
+
+        if (
+          tuning.rivalPassChance > 0 &&
+          nearestPlayerDefenderDist < 3.4 &&
+          rival.tackleCooldown <= 0 &&
+          Math.random() < tuning.rivalPassChance * dt * 3.5
+        ) {
+          const openRivalMate = rivals
+            .filter((r) => r !== rival && r.fallTimer <= 0 && r.pos.z > rival.pos.z - 2.5)
+            .sort((a, b) => b.pos.z - a.pos.z)[0];
+
+          if (openRivalMate) {
+            rival.tackleCooldown = 1.4;
+            this.executePass(rival, openRivalMate, false);
+            return;
+          }
+        }
+
+        const weaveAmp = tuning.level === 3 ? 2.8 : tuning.level === 2 ? 2.1 : 1.1;
+        const weaveX = Math.sin(elapsed * 2.8 + idx) * weaveAmp;
+        const targetX = weaveX;
+        const targetZ = 16.0;
+        _vec3A.set(targetX - rival.pos.x, 0, targetZ - rival.pos.z);
+        const distToSouthGoal = _vec3A.length();
+        _vec3A.normalize();
+
+        const dribbleSpeed = tuning.rivalDribbleSpeed;
+        rival.vel.x = THREE.MathUtils.damp(
+          rival.vel.x,
+          _vec3A.x * dribbleSpeed,
+          8,
+          dt
+        );
+        rival.vel.z = THREE.MathUtils.damp(
+          rival.vel.z,
+          _vec3A.z * dribbleSpeed,
+          8,
+          dt
+        );
+        rival.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+
+        if (distToSouthGoal < 11.2) {
+          rival.aiWindupTimer += dt;
+          if (rival.aiWindupTimer > tuning.rivalWindupTime) {
+            rival.aiWindupTimer = 0;
+            this.ballOwner = null;
+            this.ballPickupLockTimer = 0.32;
+            rival.kickTimer = 0.38;
+
+            const aimSpotX = (Math.random() - 0.5) * 3.4;
+            _vec3B.set(aimSpotX - rival.pos.x, 0, 16.0 - rival.pos.z).normalize();
+            this.ballVel.set(
+              _vec3B.x * tuning.rivalShotSpeed,
+              2.8,
+              _vec3B.z * tuning.rivalShotSpeed
+            );
+            soundEngine.playKick(0.72);
+            this.syncState({ possessionTeam: 'loose' });
+          }
+        } else {
+          rival.aiWindupTimer = 0;
+        }
+      } else {
+        rival.aiWindupTimer = 0;
+        let targetX = rival.homePos.x;
+        let targetZ = rival.homePos.z;
+        let chaseSpeed = tuning.rivalChaseSpeed * 0.94;
+
+        if (rival === primaryPresser) {
+          targetX = this.ballPos.x;
+          targetZ = this.ballPos.z;
+          chaseSpeed = tuning.rivalChaseSpeed;
+
+          // Rival challenge scales with Cup Stake Level
+          if (
+            this.ballOwner &&
+            this.ballOwner.team === 'player' &&
+            rival.tackleCooldown <= 0 &&
+            rival.pos.distanceTo(this.ballOwner.pos) < tuning.rivalTackleRange &&
+            this.ballPickupLockTimer <= 0
+          ) {
+            if (
+              tuning.rivalCanSlide &&
+              this.rivalTeamSlideCooldown <= 0 &&
+              Math.random() < 0.18
+            ) {
+              this.rivalTeamSlideCooldown = 11.0;
+              this.executeSlideTackle(rival, 'normal');
+            } else {
+              this.executeStandingTackle(rival);
+              rival.tackleCooldown = tuning.rivalTackleCooldown;
+            }
+            return;
+          }
+        } else if (this.ballOwner && this.ballOwner.team === 'rival') {
+          targetX =
+            rival.homePos.x + Math.sin(elapsed * 2.5 + idx) * 1.9;
+          targetZ = THREE.MathUtils.clamp(
+            this.ballPos.z + (rival.role === 'defender' ? -4.2 : 4.6),
+            -12.0,
+            13.0
+          );
+          chaseSpeed = tuning.rivalChaseSpeed;
+        } else {
+          // Defensive marking + continuous footwork
+          targetX =
+            rival.homePos.x * 0.7 +
+            this.ballPos.x * 0.3 +
+            Math.cos(elapsed * 2.3 + idx) * 1.4;
+          targetZ = THREE.MathUtils.clamp(
+            this.ballPos.z - (rival.role === 'defender' ? 5.5 : 2.5),
+            -13.5,
+            8.0
+          );
+          chaseSpeed = tuning.rivalChaseSpeed * 0.9;
+        }
+
+        _vec3A.set(targetX - rival.pos.x, 0, targetZ - rival.pos.z);
+        if (_vec3A.length() > 0.25) {
+          _vec3A.normalize();
+          rival.vel.x = THREE.MathUtils.damp(
+            rival.vel.x,
+            _vec3A.x * chaseSpeed,
+            8,
+            dt
+          );
+          rival.vel.z = THREE.MathUtils.damp(
+            rival.vel.z,
+            _vec3A.z * chaseSpeed,
+            8,
+            dt
+          );
+          rival.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+        }
+      }
+    });
+  }
+
+  private updateActorKinematics(dt: number) {
+    const elapsed = this.clock.getElapsedTime();
+
+    for (const a of this.actors) {
+      if (a.fallTimer > 0) {
+        a.fallTimer -= dt;
+        a.vel.multiplyScalar(0.88);
+      }
+      if (a.tackleTimer > 0) {
+        a.tackleTimer -= dt;
+        a.vel.multiplyScalar(0.92);
+      }
+      if (a.tackleCooldown > 0) {
+        a.tackleCooldown -= dt;
+      }
+      if (a.kickTimer > 0) {
+        a.kickTimer -= dt;
+      }
+
+      a.pos.x += a.vel.x * dt;
+      a.pos.z += a.vel.z * dt;
+
+      // Keep players inside the park gutter perimeter
+      a.pos.x = THREE.MathUtils.clamp(a.pos.x, -12.8, 13.4);
+      a.pos.z = THREE.MathUtils.clamp(a.pos.z, -16.6, 15.6);
+
+      const speed = Math.hypot(a.vel.x, a.vel.z);
+      a.animPhase += dt * (2.8 + speed * 1.7);
+
+      this.animatePlayerLimbs(a, speed, elapsed);
+
+      a.rig.group.position.copy(a.pos);
+      a.rig.group.rotation.y = a.facingAngle;
+
+      if (a.rig.crownHalo.visible) {
+        a.rig.crownHalo.rotation.y = elapsed * 2.8;
+        a.rig.crownHalo.position.y = 2.16 + Math.sin(elapsed * 5.0) * 0.06;
+      }
+    }
+  }
+
+  private animatePlayerLimbs(
+    actor: ActorEntity,
+    speed: number,
+    elapsed: number
+  ) {
+    const { rig, animPhase, kickTimer, tackleTimer, fallTimer } = actor;
+    const stride = Math.min(1.0, speed / 5.5);
+
+    if (fallTimer > 0) {
+      // Knocked down flat onto the turf after being slide-tackled!
+      rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
+        rig.bodyPoseGroup.rotation.x,
+        Math.PI / 2.15,
+        14,
+        0.016
+      );
+      rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
+        rig.bodyPoseGroup.position.y,
+        0.26,
+        14,
+        0.016
+      );
+      rig.leftArm.rotation.x = -1.2;
+      rig.rightArm.rotation.x = -1.0;
+      rig.leftLeg.rotation.x = 0.25;
+      rig.rightLeg.rotation.x = -0.25;
+      return;
+    }
+
+    if (tackleTimer > 0) {
+      // Aggressive Low Slide-Tackle Lunge Pose ("Cut & Slide")
+      rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
+        rig.bodyPoseGroup.rotation.x,
+        -Math.PI / 3.1,
+        16,
+        0.016
+      );
+      rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
+        rig.bodyPoseGroup.position.y,
+        0.32,
+        16,
+        0.016
+      );
+      rig.rightLeg.rotation.x = -1.15;
+      rig.leftLeg.rotation.x = 0.65;
+      rig.leftArm.rotation.x = 0.7;
+      rig.rightArm.rotation.x = -0.5;
+      return;
+    }
+
+    // Smoothly recover upright posture
+    rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
+      rig.bodyPoseGroup.rotation.x,
+      0,
+      14,
+      0.016
+    );
+    rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
+      rig.bodyPoseGroup.position.y,
+      0,
+      14,
+      0.016
+    );
+
+    if (kickTimer > 0) {
+      rig.rightLeg.rotation.x = -1.15 * Math.sin((kickTimer / 0.38) * Math.PI);
+      rig.leftLeg.rotation.x = 0.35;
+      rig.leftArm.rotation.x = -0.6;
+      rig.rightArm.rotation.x = 0.6;
+    } else {
+      rig.torso.rotation.x = stride * 0.14;
+      const swing = Math.sin(animPhase) * 0.82 * Math.max(0.25, stride);
+      rig.leftLeg.rotation.x = swing;
+      rig.rightLeg.rotation.x = -swing;
+      rig.leftArm.rotation.x = -swing * 0.75;
+      rig.rightArm.rotation.x = swing * 0.75;
+    }
+
+    rig.torso.position.y =
+      1.06 +
+      Math.abs(Math.sin(animPhase)) * 0.045 * Math.max(0.25, stride) +
+      Math.sin(elapsed * 3) * 0.01;
+  }
+
+  private updateBallPhysics(dt: number) {
+    if (this.ballOwner) {
+      const owner = this.ballOwner;
+      if (owner.fallTimer > 0) {
+        this.ballOwner = null;
+      } else {
+        const forwardX = -Math.sin(owner.facingAngle);
+        const forwardZ = -Math.cos(owner.facingAngle);
+        const dribbleTap =
+          0.58 + Math.abs(Math.sin(owner.animPhase * 0.5)) * 0.16;
+
+        this.ballPos.set(
+          owner.pos.x + forwardX * dribbleTap,
+          0.24,
+          owner.pos.z + forwardZ * dribbleTap
+        );
+        this.ballVel.copy(owner.vel);
+        this.ballMesh.rotation.x += owner.vel.z * dt * 2.5;
+        this.ballMesh.rotation.z -= owner.vel.x * dt * 2.5;
+      }
+    }
+
+    if (!this.ballOwner) {
+      this.ballVel.y -= 17.5 * dt;
+
+      if (Math.abs(this.ballSpin) > 0.05 && this.ballPos.y > 0.26) {
+        this.ballVel.x += this.ballSpin * dt * 2.2;
+        this.ballSpin *= Math.pow(0.5, dt);
+      }
+
+      this.ballPos.x += this.ballVel.x * dt;
+      this.ballPos.y += this.ballVel.y * dt;
+      this.ballPos.z += this.ballVel.z * dt;
+
+      if (this.ballPos.y <= 0.24) {
+        this.ballPos.y = 0.24;
+        if (this.ballVel.y < -2.2) {
+          this.ballVel.y = -this.ballVel.y * 0.54;
+          soundEngine.playKick(Math.min(0.4, Math.abs(this.ballVel.y) * 0.05));
+        } else {
+          this.ballVel.y = 0;
+        }
+        const drag = Math.pow(0.24, dt);
+        this.ballVel.x *= drag;
+        this.ballVel.z *= drag;
+      }
+
+      this.ballMesh.rotation.x += this.ballVel.z * dt * 3.2;
+      this.ballMesh.rotation.z -= this.ballVel.x * dt * 3.2;
+
+      const halfW = this.northGoalRig.goalWidth / 2;
+      const goalH = this.northGoalRig.goalHeight;
+      const goalDepth = this.northGoalRig.goalDepth;
+
+      // Check Both Goals (North Goal at z = -17.0, South Goal at z = +16.0)
+      [
+        { goalZ: -17.0, scoringTeam: 'player' as const, sign: -1 },
+        { goalZ: 16.0, scoringTeam: 'rival' as const, sign: 1 },
+      ].forEach(({ goalZ, scoringTeam, sign }) => {
+        // Crossbar collision
+        if (
+          Math.abs(this.ballPos.z - goalZ) < 0.34 &&
+          Math.abs(this.ballPos.x) <= halfW + 0.15 &&
+          Math.abs(this.ballPos.y - goalH) < 0.28
+        ) {
+          this.ballVel.z = -sign * (Math.abs(this.ballVel.z) * 0.7 + 3.0);
+          this.ballVel.y = Math.abs(this.ballVel.y) * 0.6 + 2.0;
+          this.shakeIntensity = 0.28;
+          soundEngine.playPostHit();
+          this.spawnParticleBurst(this.ballPos, 14, [0xf8fafc, 0xfcd116], 3.5);
+        }
+
+        // Left & Right Goalposts
+        [-halfW, halfW].forEach((postX) => {
+          const distPost = Math.hypot(
+            this.ballPos.x - postX,
+            this.ballPos.z - goalZ
+          );
+          if (distPost < 0.34 && this.ballPos.y <= goalH + 0.1) {
+            const nx = (this.ballPos.x - postX) / (distPost || 1);
+            const nz = (this.ballPos.z - goalZ) / (distPost || 1);
+            const speed = Math.hypot(this.ballVel.x, this.ballVel.z);
+            this.ballVel.x = nx * Math.max(6, speed * 0.75);
+            this.ballVel.z = nz * Math.max(6, speed * 0.75);
+            this.shakeIntensity = 0.26;
+            soundEngine.playPostHit();
+            this.spawnParticleBurst(this.ballPos, 14, [0xf8fafc, 0xce1126], 3.2);
+          }
+        });
+
+        // Inside Goal Net Detection
+        const inDepth =
+          sign === -1
+            ? this.ballPos.z < goalZ - 0.12 &&
+              this.ballPos.z > goalZ - goalDepth - 0.55
+            : this.ballPos.z > goalZ + 0.12 &&
+              this.ballPos.z < goalZ + goalDepth + 0.55;
+
+        if (
+          this.state.phase === 'playing' &&
+          inDepth &&
+          Math.abs(this.ballPos.x) < halfW - 0.12 &&
+          this.ballPos.y < goalH - 0.05
+        ) {
+          this.ballVel.multiplyScalar(0.25);
+          this.handleGoalScored(scoringTeam, goalZ);
+        }
+      });
+
+      // Concrete Street Gutter Rebounds
+      if (Math.abs(this.ballPos.x) > 13.4) {
+        this.ballPos.x = Math.sign(this.ballPos.x) * 13.4;
+        this.ballVel.x = -this.ballVel.x * 0.68;
+        soundEngine.playGutterBounce();
+        this.spawnParticleBurst(this.ballPos, 8, [0x94a3b8, 0xb06835], 2.2);
+      }
+      if (this.ballPos.z < -18.8) {
+        this.ballPos.z = -18.8;
+        this.ballVel.z = Math.abs(this.ballVel.z) * 0.65;
+        soundEngine.playGutterBounce();
+      }
+      if (this.ballPos.z > 17.8) {
+        this.ballPos.z = 17.8;
+        this.ballVel.z = -Math.abs(this.ballVel.z) * 0.65;
+        soundEngine.playGutterBounce();
+      }
+
+      // Loose ball pickup by any standing outfield player
+      if (this.ballPickupLockTimer <= 0 && this.ballPos.y < 1.18) {
+        for (const a of this.actors) {
+          if (a.role === 'keeper' || a.fallTimer > 0) continue;
+          const d = a.pos.distanceTo(this.ballPos);
+          if (d < 0.92 && a.tackleCooldown <= 0) {
+            this.ballOwner = a;
+            soundEngine.playKick(0.25);
+            if (a.team === 'player' && !a.isUserControlled) {
+              this.switchActivePlayer(a.profileId);
+            }
+            this.updateActivePlayerVisuals();
+            this.syncState({
+              possessionTeam: a.team,
+            });
+            break;
+          }
+        }
+      }
+    }
+
+    this.ballMesh.position.copy(this.ballPos);
+    this.ballShadow.position.set(this.ballPos.x, 0.02, this.ballPos.z);
+    const shadowScale = Math.max(0.4, 1.0 - (this.ballPos.y - 0.24) * 0.14);
+    this.ballShadow.scale.setScalar(shadowScale);
+
+    for (let i = this.ballTrailPoints.length - 1; i > 0; i--) {
+      this.ballTrailPoints[i].copy(this.ballTrailPoints[i - 1]);
+    }
+    this.ballTrailPoints[0].copy(this.ballPos);
+    this.ballTrailLine.geometry.setFromPoints(this.ballTrailPoints);
+  }
+
+  /**
+   * Authentic Football Broadcast Live-Zoom & Multi-Camera Director:
+   * - Captures the pitch like EA FC / FIFA / eFootball with a continuous Live Zoom (`currentLiveZoom`):
+   *   - Zooms out smoothly during midfield build-up and long passes so all 5v5 teammates & passing lanes are clearly visible.
+   *   - Zooms in dynamically as play enters either Penalty Box, during tight 1v1 tackle duels, or when charging a shot!
+   * - Adapts automatically to mobile/tablet vs. desktop aspect ratios so the pitch stays framed cleanly.
+   */
+  private updateCamera(dt: number, elapsed: number) {
+    const u = this.userActor;
+    let targetFov = 45;
+    let targetRoll = 0;
+    let posDamp = 6.8;
+    let lookDamp = 8.8;
+    let nextZoneLabel = this.state.activeCameraZone;
+
+    // Aspect ratio compensation so portrait/mobile screens automatically zoom out slightly to show teammates
+    const aspectBoost = Math.max(0, (1.35 - this.camera.aspect) * 3.2);
+
+    // 1. FULL-TIME VICTORY / TROPHY CUP CELEBRATION ORBIT CAM
+    if (this.state.phase === 'victory' || this.state.phase === 'gameover') {
+      const orbitAngle = elapsed * 0.55;
+      _camTargetPos.set(
+        Math.sin(orbitAngle) * 6.4,
+        2.55 + Math.sin(elapsed * 1.5) * 0.25,
+        Math.cos(orbitAngle) * 6.4
+      );
+      _camLookAt.set(0, 1.15, 0);
+      targetFov = 45;
+      posDamp = 5.0;
+      lookDamp = 7.0;
+      nextZoneLabel = 'Champions Cup Cam';
+    }
+    // 2. GOAL SCORED INTERACTIVE CELEBRATION CAM (Low-angle FIFA/PES broadcast close-up)
+    else if (this.state.phase === 'goal_scored') {
+      const scorer = this.celebratingScorer || u;
+      const sway = Math.sin(elapsed * 1.8) * 1.35;
+      _camTargetPos.set(
+        scorer.pos.x + sway,
+        2.05,
+        THREE.MathUtils.clamp(scorer.pos.z + 4.6, -12.5, 19.5)
+      );
+      _camLookAt.set(scorer.pos.x, 1.18, scorer.pos.z);
+      targetFov = 44;
+      posDamp = 6.5;
+      lookDamp = 9.0;
+      nextZoneLabel = 'Goal Celebration Cam';
+    }
+    // 3. ACTIVE GAMEPLAY LIVE-ZOOM FOOTBALL BROADCAST CAMERA
+    else {
+      const headingX = -Math.sin(u.facingAngle);
+      const headingZ = -Math.cos(u.facingAngle);
+      const ballSpeed = Math.hypot(this.ballVel.x, this.ballVel.z);
+
+      // Smooth velocity & heading lead so the camera anticipates passes and sprints
+      const rawLeadX =
+        u.vel.x * 0.35 + headingX * 0.9 + this.ballVel.x * 0.18;
+      const rawLeadZ =
+        u.vel.z * 0.32 + headingZ * 1.0 + this.ballVel.z * 0.18;
+
+      this.camVelLead.x = THREE.MathUtils.damp(
+        this.camVelLead.x,
+        rawLeadX,
+        5.8,
+        dt
+      );
+      this.camVelLead.z = THREE.MathUtils.damp(
+        this.camVelLead.z,
+        rawLeadZ,
+        5.8,
+        dt
+      );
+
+      // Centroid weighted between the ball (62%) and the controlled star (38%) like normal football games
+      const focusX = THREE.MathUtils.lerp(u.pos.x, this.ballPos.x, 0.62);
+      const focusZ = THREE.MathUtils.lerp(u.pos.z, this.ballPos.z, 0.62);
+
+      // Compute continuous Live Zoom Factor (0.0 = Wide Tactical View -> 1.0 = Tight Penalty Box / Duel Zoom)
+      const boxProximity = THREE.MathUtils.smoothstep(
+        Math.abs(focusZ),
+        4.5,
+        14.0
+      );
+      const playerBallDist = u.pos.distanceTo(this.ballPos);
+      const tightDuelBoost =
+        playerBallDist < 2.2 && !this.ballOwner ? 0.18 : 0;
+      const shotOrTackleBoost =
+        (this.isChargingShot ? this.shotChargeValue * 0.28 : 0) +
+        (u.tackleTimer > 0 ? 0.22 : 0);
+      const longPassZoomOut =
+        !this.ballOwner && ballSpeed > 9.5 ? -0.25 : 0;
+
+      const targetLiveZoom = THREE.MathUtils.clamp(
+        boxProximity * 0.68 +
+          tightDuelBoost +
+          shotOrTackleBoost +
+          longPassZoomOut,
+        0.0,
+        1.0
+      );
+
+      this.currentLiveZoom = THREE.MathUtils.damp(
+        this.currentLiveZoom,
+        targetLiveZoom,
+        4.2,
+        dt
+      );
+
+      const preset = this.state.cameraPreset;
+
+      if (preset === 'wide_pitch') {
+        // Classic Stadium Tele-Broadcast Cam with subtle Live Zoom in the penalty area
+        const zoomH = THREE.MathUtils.lerp(13.8, 10.6, this.currentLiveZoom) + aspectBoost * 0.9;
+        const zoomZ = THREE.MathUtils.lerp(17.5, 13.8, this.currentLiveZoom) + aspectBoost * 1.1;
+        _camTargetPos.set(
+          focusX * 0.58 + this.camVelLead.x * 0.45,
+          zoomH,
+          focusZ * 0.52 + zoomZ
+        );
+        _camLookAt.set(
+          focusX * 0.72 + this.camVelLead.x * 0.75,
+          0.85,
+          focusZ * 0.78 + this.camVelLead.z * 0.65
+        );
+        targetFov = THREE.MathUtils.lerp(46.5, 41.5, this.currentLiveZoom);
+        nextZoneLabel = 'Tele Broadcast Zoom';
+      } else if (preset === 'goal_line') {
+        // End-to-End Pro Action Cam with dynamic live zoom
+        const zoomH = THREE.MathUtils.lerp(6.4, 4.8, this.currentLiveZoom) + aspectBoost * 0.6;
+        const zoomDist = THREE.MathUtils.lerp(10.2, 7.8, this.currentLiveZoom) + aspectBoost;
+        _camTargetPos.set(
+          focusX * 0.82 - this.camVelLead.x * 0.2,
+          zoomH,
+          u.pos.z + zoomDist
+        );
+        _camLookAt.set(
+          focusX + this.camVelLead.x * 0.75,
+          1.05,
+          focusZ - 7.5 + this.camVelLead.z * 0.75
+        );
+        targetFov = THREE.MathUtils.lerp(50, 44, this.currentLiveZoom);
+        nextZoneLabel = 'Pro Action Zoom';
+      } else {
+        // Default 'street_follow': Dynamic Football Live-Zoom Camera
+        // Wide & clear in midfield so switching/passing is effortless; zooms in smoothly inside the box & on 1v1 tackles!
+        const camHeight =
+          THREE.MathUtils.lerp(11.2, 7.3, this.currentLiveZoom) +
+          aspectBoost * 0.85;
+        const camBackDist =
+          THREE.MathUtils.lerp(13.8, 9.6, this.currentLiveZoom) +
+          aspectBoost * 1.1;
+
+        const wingAngleOffset =
+          Math.abs(focusX) > 5.5 ? Math.sign(focusX) * 1.15 : 0;
+
+        _camTargetPos.set(
+          focusX * 0.68 + wingAngleOffset + this.camVelLead.x * 0.45,
+          camHeight,
+          Math.min(24.2, focusZ * 0.78 + camBackDist - this.camVelLead.z * 0.2)
+        );
+
+        // When entering the North attacking box, subtly bias lookAt toward the North Goalmouth
+        const lookZ =
+          focusZ < -7.0
+            ? THREE.MathUtils.lerp(focusZ - 4.8, -15.8, 0.45)
+            : focusZ - 4.4 + this.camVelLead.z * 0.85;
+
+        _camLookAt.set(
+          focusX * 0.62 + this.camVelLead.x * 0.85,
+          0.95,
+          lookZ
+        );
+
+        targetFov = THREE.MathUtils.lerp(47.0, 41.5, this.currentLiveZoom);
+
+        if (focusZ < -7.2) {
+          nextZoneLabel = 'Box Live Zoom';
+        } else if (focusZ > 7.2) {
+          nextZoneLabel = 'Defense Live Zoom';
+        } else if (Math.abs(focusX) > 6.0) {
+          nextZoneLabel = 'Wing Live Zoom';
+        } else {
+          nextZoneLabel = 'Midfield Live Zoom';
+        }
+
+        targetRoll = THREE.MathUtils.clamp(-this.camVelLead.x * 0.0035, -0.016, 0.016);
+      }
+    }
+
+    if (nextZoneLabel !== this.state.activeCameraZone) {
+      this.state.activeCameraZone = nextZoneLabel;
+      this.onStateUpdate({ ...this.state });
+    }
+
+    // Smoothly damp camera position, lookAt target, FOV, and subtle banking roll
+    this.camera.position.x = THREE.MathUtils.damp(
+      this.camera.position.x,
+      _camTargetPos.x,
+      posDamp,
+      dt
+    );
+    this.camera.position.y = THREE.MathUtils.damp(
+      this.camera.position.y,
+      _camTargetPos.y,
+      posDamp,
+      dt
+    );
+    this.camera.position.z = THREE.MathUtils.damp(
+      this.camera.position.z,
+      _camTargetPos.z,
+      posDamp,
+      dt
+    );
+
+    this.currentLookAt.x = THREE.MathUtils.damp(
+      this.currentLookAt.x,
+      _camLookAt.x,
+      lookDamp,
+      dt
+    );
+    this.currentLookAt.y = THREE.MathUtils.damp(
+      this.currentLookAt.y,
+      _camLookAt.y,
+      lookDamp,
+      dt
+    );
+    this.currentLookAt.z = THREE.MathUtils.damp(
+      this.currentLookAt.z,
+      _camLookAt.z,
+      lookDamp,
+      dt
+    );
+
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov = THREE.MathUtils.damp(
+        this.camera.fov,
+        targetFov,
+        6.0,
+        dt
+      );
+      this.camera.updateProjectionMatrix();
+    }
+
+    if (this.shakeIntensity > 0.005) {
+      this.camera.position.x += Math.sin(elapsed * 55) * this.shakeIntensity;
+      this.camera.position.y +=
+        Math.cos(elapsed * 62) * this.shakeIntensity * 0.7;
+      this.shakeIntensity *= Math.pow(0.04, dt);
+    } else {
+      this.shakeIntensity = 0;
+    }
+
+    this.camera.lookAt(this.currentLookAt);
+    this.currentRoll = THREE.MathUtils.damp(this.currentRoll, targetRoll, 6.0, dt);
+    this.camera.rotation.z += this.currentRoll;
+  }
+
+  private animateFlagsAndEnvironment(elapsed: number) {
+    // Rotate the 3D Trophy Cup on the sideline pedestal so it gleams in the sun
+    if (this.trophyPedestal) {
+      this.trophyPedestal.cupGroup.rotation.y = elapsed * 1.4;
+      this.trophyPedestal.cupGroup.position.y =
+        0.95 + Math.sin(elapsed * 3.0) * 0.03;
+    }
+
+    [
+      this.northGoalRig.leftFlagMesh,
+      this.northGoalRig.rightFlagMesh,
+      this.southGoalRig.leftFlagMesh,
+      this.southGoalRig.rightFlagMesh,
+    ].forEach((flagMesh, idx) => {
+      const posAttr = flagMesh.geometry.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i);
+        const normalizedX = (x + 0.725) / 1.45;
+        const wave =
+          Math.sin(elapsed * 6.5 - normalizedX * 4.5 + idx) *
+          0.14 *
+          normalizedX;
+        posAttr.setZ(i, wave);
+      }
+      posAttr.needsUpdate = true;
+    });
+
+    this.palmCanopies.forEach((canopy, idx) => {
+      canopy.rotation.z = Math.sin(elapsed * 1.6 + idx) * 0.045;
+    });
+
+    const excitement =
+      this.state.phase === 'goal_scored' || this.state.phase === 'victory'
+        ? 3.4
+        : 1.0;
+    for (const fan of this.crowdFans) {
+      const bounce = Math.abs(
+        Math.sin(elapsed * 4.5 * excitement + fan.phase)
+      );
+      fan.group.position.y = fan.baseY + bounce * 0.14 * excitement;
+      if (fan.flagPole) {
+        fan.flagPole.rotation.z =
+          Math.sin(elapsed * 6.0 * excitement + fan.phase) * 0.35;
+      }
+    }
+  }
+
+  private updateParticles(dt: number) {
+    for (const p of this.particles) {
+      if (p.life > 0) {
+        p.life -= dt;
+        if (p.life <= 0) {
+          p.mesh.visible = false;
+        } else {
+          p.vel.y -= 9.8 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.rotation.x += dt * 6;
+          p.mesh.rotation.y += dt * 5;
+          const mat = p.mesh.material as THREE.MeshBasicMaterial;
+          mat.opacity = Math.max(0, p.life / p.maxLife);
+        }
+      }
+    }
+  }
+
+  private afterDraw = (cb: () => void) => {
+    if (this.isDisposed) return;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync
+      ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      : null;
+    gl.flush();
+    const poll = () => {
+      if (this.isDisposed) return;
+      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (sync && state === gl.UNSIGNALED) {
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        if (sync) gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+    this.frameId = window.setTimeout(poll, 5);
+  };
+
+  private tick = () => {
+    if (this.isDisposed) return;
+
+    const rawDt = this.clock.getDelta();
+    const dt = Math.min(rawDt, 0.05);
+    const elapsed = this.clock.getElapsedTime();
+
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer -= dt;
+    } else {
+      this.updateSimulation(dt, elapsed);
+    }
+
+    this.renderer.render(this.scene, this.camera);
+
+    if (this.isSoftwareGl) {
+      this.afterDraw(this.tick);
+    } else {
+      this.frameId = requestAnimationFrame(this.tick);
+    }
+  };
+
+  private startLoop() {
+    this.clock.start();
+    this.tick();
+  }
+
+  public dispose() {
+    this.isDisposed = true;
+    cancelAnimationFrame(this.frameId);
+    clearTimeout(this.frameId);
+
+    this.resizeObserver?.disconnect();
+    window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleBlur);
+
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}
