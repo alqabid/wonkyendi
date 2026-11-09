@@ -429,6 +429,9 @@ export default function App() {
     detectTouchDevice()
   );
   const [isHowToPlayOpen, setIsHowToPlayOpen] = useState<boolean>(false);
+  const [inEngineIconUrl, setInEngineIconUrl] = useState<string>(
+    '/wonkyendi-icon.svg'
+  );
 
   // Continuously detect exact screen width & height of the preview/device container
   useEffect(() => {
@@ -462,6 +465,7 @@ export default function App() {
       setGameState({ ...nextState });
     });
     sceneManagerRef.current = manager;
+    setInEngineIconUrl(manager.getIconDataUrl());
 
     const onFirstTouch = () => {
       setHasTouched(true);
@@ -531,7 +535,7 @@ export default function App() {
       <div
         ref={canvasMountRef}
         className="absolute inset-0 w-full h-full"
-        aria-label="Hyɛ na da 3D 5v5 Cup Park Viewport"
+        aria-label="Wonkyendi 3D 5v5 Cup Park Viewport"
       />
 
       {/* =====================================================================
@@ -554,10 +558,15 @@ export default function App() {
             >
               {/* 1. Top Mobile Header Bar */}
               <div className="flex items-center justify-between gap-1.5">
-                <div className="glass-panel rounded-full px-3 py-1.5 flex items-center gap-2">
-                  <GhanaFlagBadge className="w-4.5 h-3" />
+                <div className="glass-panel rounded-full pl-1.5 pr-3 py-1 flex items-center gap-2">
+                  <img
+                    src={inEngineIconUrl}
+                    alt="Wonkyendi 1v1 Logo"
+                    referrerPolicy="no-referrer"
+                    className="w-6 h-6 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
+                  />
                   <span className="font-display font-semibold text-xs text-white">
-                    Hyɛ na da
+                    Wonkyendi
                   </span>
                   <span className="text-[10px] text-stone-300">· 5v5 Cup</span>
                 </div>
@@ -798,10 +807,15 @@ export default function App() {
             >
               {/* 1. Top Tablet Spatial Bar */}
               <div className="flex items-center justify-between gap-3">
-                <div className="glass-panel rounded-full px-4 py-1.5 flex items-center gap-2.5">
-                  <GhanaFlagBadge className="w-5 h-3.5" />
+                <div className="glass-panel rounded-full pl-1.5 pr-4 py-1 flex items-center gap-2.5">
+                  <img
+                    src={inEngineIconUrl}
+                    alt="Wonkyendi 1v1 Logo"
+                    referrerPolicy="no-referrer"
+                    className="w-7 h-7 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
+                  />
                   <span className="font-display font-semibold text-sm text-white">
-                    Hyɛ na da
+                    Wonkyendi
                   </span>
                   <span className="text-white/30 text-xs">·</span>
                   <span className="text-xs text-stone-300">
@@ -1114,10 +1128,15 @@ export default function App() {
             >
               {/* 1. Top Desktop Spatial Bar */}
               <div className="flex items-center justify-between gap-3">
-                <div className="glass-panel rounded-full px-4 py-2 flex items-center gap-2.5">
-                  <GhanaFlagBadge className="w-5 h-3.5" />
+                <div className="glass-panel rounded-full pl-2 pr-4 py-1.5 flex items-center gap-2.5">
+                  <img
+                    src={inEngineIconUrl}
+                    alt="Wonkyendi 1v1 Logo"
+                    referrerPolicy="no-referrer"
+                    className="w-7.5 h-7.5 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
+                  />
                   <span className="font-display font-semibold text-base tracking-tight text-white">
-                    Hyɛ na da
+                    Wonkyendi
                   </span>
                   <span className="text-white/30 text-xs">·</span>
                   <span className="text-xs text-[#F5D08A] font-mono-num">

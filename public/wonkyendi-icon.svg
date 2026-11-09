@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- In-Game Dusk Horizon & Mowed Park Turf Pitch matching createPitchTexture() -->
+  <rect width="512" height="230" fill="#8C8278" />
+  <rect y="230" width="512" height="56" fill="#3A5F3B" />
+  <rect y="286" width="512" height="56" fill="#426A43" />
+  <rect y="342" width="512" height="56" fill="#3A5F3B" />
+  <rect y="398" width="512" height="56" fill="#426A43" />
+  <rect y="454" width="512" height="58" fill="#3A5F3B" />
+
+  <!-- White Chalk Pitch Lines & Center Circle -->
+  <line x1="0" y1="242" x2="512" y2="242" stroke="#F5F5F4" stroke-width="4" stroke-opacity="0.65" />
+  <ellipse cx="256" cy="402" rx="180" ry="52" fill="none" stroke="#F5F5F4" stroke-width="5" stroke-opacity="0.7" />
+  <line x1="256" y1="242" x2="256" y2="512" stroke="#F5F5F4" stroke-width="4" stroke-opacity="0.55" />
+
+  <!-- Background North Goalpost & Ghana Flag Banner -->
+  <g transform="translate(196, 138)">
+    <rect x="0" y="0" width="120" height="14" fill="#C92A2A" />
+    <rect x="0" y="14" width="120" height="14" fill="#F5C445" />
+    <rect x="0" y="28" width="120" height="14" fill="#1B6B45" />
+    <polygon points="60,15 63,22 70,22 64,26 66,33 60,29 54,33 56,26 50,22 57,22" fill="#181715" />
+    <path d="M-8,104 L-8,0 L128,0 L128,104" fill="none" stroke="#F5F5F4" stroke-width="8" stroke-linejoin="round" />
+  </g>
+
+  <!-- Left Character (#10 Ghana Gold Star Kit — Exact In-Game Proportions) -->
+  <g transform="translate(138, 224)">
+    <ellipse cx="0" cy="196" rx="48" ry="14" fill="#000000" fill-opacity="0.38" />
+    <!-- Legs & Chunky Cream Sneakers -->
+    <rect x="-26" y="128" width="22" height="48" rx="10" fill="#4A2C18" />
+    <rect x="8" y="124" width="22" height="48" rx="10" transform="rotate(-14 19 148)" fill="#4A2C18" />
+    <rect x="-32" y="168" width="34" height="22" rx="9" fill="#E6D5A7" stroke="#D6C496" stroke-width="3" />
+    <rect x="12" y="162" width="36" height="22" rx="9" transform="rotate(-10 30 173)" fill="#E6D5A7" stroke="#D6C496" stroke-width="3" />
+    <!-- Shorts (#2E5A36) -->
+    <rect x="-34" y="96" width="68" height="40" rx="12" fill="#2E5A36" />
+    <!-- Sculpted Torso (#E5B842 Gold Star Kit) -->
+    <rect x="-38" y="24" width="76" height="82" rx="26" fill="#E5B842" />
+    <rect x="-36" y="42" width="72" height="4" fill="#C92A2A" />
+    <rect x="-36" y="46" width="72" height="4" fill="#F5C445" />
+    <rect x="-36" y="50" width="72" height="4" fill="#1B6B45" />
+    <text x="2" y="84" text-anchor="middle" fill="#1C1917" font-family="sans-serif" font-weight="800" font-size="28">10</text>
+    <!-- Arms -->
+    <rect x="-54" y="34" width="20" height="54" rx="10" transform="rotate(16 -44 61)" fill="#4A2C18" />
+    <rect x="34" y="32" width="20" height="54" rx="10" transform="rotate(-24 44 59)" fill="#4A2C18" />
+    <!-- Sculpted Head, Ears, Button Nose, Glossy Bead Eyes & Curly Hair Puffs -->
+    <circle cx="-42" cy="-22" r="11" fill="#4A2C18" />
+    <circle cx="42" cy="-22" r="11" fill="#4A2C18" />
+    <circle cx="0" cy="-24" r="42" fill="#4A2C18" />
+    <!-- Curly Hair Puffs -->
+    <circle cx="-24" cy="-58" r="16" fill="#1C1613" />
+    <circle cx="-6" cy="-64" r="18" fill="#1C1613" />
+    <circle cx="14" cy="-62" r="17" fill="#1C1613" />
+    <circle cx="28" cy="-52" r="15" fill="#1C1613" />
+    <!-- Glossy Bead Eyes & Button Nose -->
+    <ellipse cx="-11" cy="-26" rx="4.5" ry="6" fill="#0F0E0D" />
+    <ellipse cx="15" cy="-26" rx="4.5" ry="6" fill="#0F0E0D" />
+    <circle cx="3" cy="-16" r="7" fill="#633622" />
+  </g>
+
+  <!-- Right Character (#7 Red Kumasi Kit — Exact In-Game Proportions) -->
+  <g transform="translate(374, 224)">
+    <ellipse cx="0" cy="196" rx="48" ry="14" fill="#000000" fill-opacity="0.38" />
+    <!-- Legs & Chunky Dark Sneakers -->
+    <rect x="-30" y="124" width="22" height="48" rx="10" transform="rotate(14 -19 148)" fill="#3D2314" />
+    <rect x="4" y="128" width="22" height="48" rx="10" fill="#3D2314" />
+    <rect x="-48" y="162" width="36" height="22" rx="9" transform="rotate(10 -30 173)" fill="#292524" stroke="#D6C496" stroke-width="3" />
+    <rect x="-2" y="168" width="34" height="22" rx="9" fill="#292524" stroke="#D6C496" stroke-width="3" />
+    <!-- Shorts -->
+    <rect x="-34" y="96" width="68" height="40" rx="12" fill="#2B2623" />
+    <!-- Sculpted Torso (#A8383B Red Kumasi Kit) -->
+    <rect x="-38" y="24" width="76" height="82" rx="26" fill="#A8383B" />
+    <rect x="-36" y="42" width="72" height="4" fill="#C92A2A" />
+    <rect x="-36" y="46" width="72" height="4" fill="#F5C445" />
+    <rect x="-36" y="50" width="72" height="4" fill="#1B6B45" />
+    <text x="-2" y="84" text-anchor="middle" fill="#F5D08A" font-family="sans-serif" font-weight="800" font-size="28">7</text>
+    <!-- Arms -->
+    <rect x="-54" y="32" width="20" height="54" rx="10" transform="rotate(24 -44 59)" fill="#3D2314" />
+    <rect x="34" y="34" width="20" height="54" rx="10" transform="rotate(-16 44 61)" fill="#3D2314" />
+    <!-- Sculpted Head, Ears, Button Nose, Glossy Bead Eyes & Curly Hair Puffs -->
+    <circle cx="-42" cy="-22" r="11" fill="#3D2314" />
+    <circle cx="42" cy="-22" r="11" fill="#3D2314" />
+    <circle cx="0" cy="-24" r="42" fill="#3D2314" />
+    <!-- Curly Hair Puffs -->
+    <circle cx="-28" cy="-52" r="15" fill="#1C1613" />
+    <circle cx="-14" cy="-62" r="17" fill="#1C1613" />
+    <circle cx="6" cy="-64" r="18" fill="#1C1613" />
+    <circle cx="24" cy="-58" r="16" fill="#1C1613" />
+    <!-- Glossy Bead Eyes & Button Nose -->
+    <ellipse cx="-15" cy="-26" rx="4.5" ry="6" fill="#0F0E0D" />
+    <ellipse cx="11" cy="-26" rx="4.5" ry="6" fill="#0F0E0D" />
+    <circle cx="-3" cy="-16" r="7" fill="#542C1B" />
+  </g>
+
+  <!-- Center 3D Soccer Ball Between Their Feet -->
+  <g transform="translate(256, 396)">
+    <ellipse cx="0" cy="34" rx="38" ry="11" fill="#000000" fill-opacity="0.45" />
+    <circle cx="0" cy="0" r="34" fill="#F5F5F4" stroke="#292524" stroke-width="3" />
+    <polygon points="0,-14 13,-4 8,11 -8,11 -13,-4" fill="#1C1917" />
+    <polygon points="0,-34 10,-26 -10,-26" fill="#1C1917" />
+    <polygon points="32,-8 24,-18 22,-2" fill="#1C1917" />
+    <polygon points="-32,-8 -22,-2 -24,-18" fill="#1C1917" />
+    <polygon points="20,27 12,18 26,15" fill="#1C1917" />
+    <polygon points="-20,27 -26,15 -12,18" fill="#1C1917" />
+  </g>
+</svg>

@@ -1,6 +1,6 @@
 {
-  "name": "Gutter to Gutter: Ghana Street Soccer",
-  "description": "3D Ghanaian street football game featuring the classic one-goal Gutter to Gutter rules where scoring earns a Chance to Win and keeps possession of the ball.",
+  "name": "Wonkyendi — 5v5 Ghana Street Soccer",
+  "description": "Play Wonkyendi, the 3D Ghanaian 5v5 street football game where you place cup stakes, battle in 1v1 & 5v5 duels, and win the trophy pot.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

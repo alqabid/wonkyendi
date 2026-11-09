@@ -213,8 +213,105 @@ export class SceneManager {
       this.renderer.compile(this.scene, this.camera);
     }
 
+    this.captureInEngineIcon();
+
     this.bindEvents();
     this.startLoop();
+  }
+
+  private iconDataUrl: string = '/wonkyendi-icon.svg';
+
+  public getIconDataUrl(): string {
+    return this.iconDataUrl;
+  }
+
+  /**
+   * Captures a genuine 3D in-engine icon directly from the live Three.js game scene:
+   * - The actual main character (userActor #10) and rival character (#7) in a 1v1 duel
+   * - The actual 3D soccer ball between their feet on the actual mowed 3D park pitch
+   * - The actual 3D North Goalpost, Ghana Flag banner, and 3D Trophy Cup pedestal behind them
+   */
+  private captureInEngineIcon() {
+    try {
+      const rivalMain =
+        this.actors.find((a) => a.team === 'rival' && a.role !== 'keeper') ||
+        this.actors[this.actors.length - 1];
+      if (!this.userActor || !rivalMain) return;
+
+      const prevSize = new THREE.Vector2();
+      this.renderer.getSize(prevSize);
+      const prevPixelRatio = this.renderer.getPixelRatio();
+
+      // Hide non-1v1 actors temporarily so the icon focuses cleanly on the 1v1 duel
+      for (const a of this.actors) {
+        a.rig.group.visible = a === this.userActor || a === rivalMain;
+      }
+
+      // Pose Main Character (#10) on the left stepping toward the ball
+      this.userActor.rig.group.position.set(-0.66, 0, 0.04);
+      this.userActor.rig.group.rotation.set(0, Math.PI - 0.52, 0);
+      this.userActor.rig.indicatorRing.visible = false;
+      this.userActor.rig.leftLeg.rotation.x = -0.32;
+      this.userActor.rig.rightLeg.rotation.x = 0.42;
+      this.userActor.rig.leftArm.rotation.x = 0.38;
+      this.userActor.rig.rightArm.rotation.x = -0.42;
+
+      // Pose Rival Character (#7) on the right in a 1v1 challenge stance
+      rivalMain.rig.group.position.set(0.66, 0, 0.04);
+      rivalMain.rig.group.rotation.set(0, Math.PI + 0.52, 0);
+      rivalMain.rig.indicatorRing.visible = false;
+      rivalMain.rig.leftLeg.rotation.x = 0.42;
+      rivalMain.rig.rightLeg.rotation.x = -0.32;
+      rivalMain.rig.leftArm.rotation.x = -0.42;
+      rivalMain.rig.rightArm.rotation.x = 0.38;
+
+      // Position the 3D Soccer Ball right between their feet on the pitch
+      this.ballMesh.position.set(0, 0.24, 0.32);
+      this.ballShadow.position.set(0, 0.02, 0.32);
+
+      // Frame the 3D Trophy Cup & Stakes Table on the pitch behind the 1v1 duel
+      const prevPedestalPos = this.trophyPedestal.group.position.clone();
+      const prevPedestalRotY = this.trophyPedestal.group.rotation.y;
+      this.trophyPedestal.group.position.set(1.52, 0, -2.45);
+      this.trophyPedestal.group.rotation.y = -0.35;
+
+      const iconCam = new THREE.PerspectiveCamera(34, 1, 0.1, 120);
+      iconCam.position.set(0, 1.28, 3.28);
+      iconCam.lookAt(0, 0.86, -0.2);
+
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(256, 256, false);
+      this.renderer.render(this.scene, iconCam);
+
+      const dataUrl = this.renderer.domElement.toDataURL('image/png');
+      if (dataUrl && dataUrl.startsWith('data:image/png')) {
+        this.iconDataUrl = dataUrl;
+        const iconLinks = document.querySelectorAll<HTMLLinkElement>(
+          'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
+        );
+        iconLinks.forEach((link) => {
+          link.type = 'image/png';
+          link.href = dataUrl;
+        });
+      }
+
+      // Restore all actors, Trophy Pedestal, and Renderer viewport
+      for (const a of this.actors) {
+        a.rig.group.visible = true;
+        a.rig.leftLeg.rotation.set(0, 0, 0);
+        a.rig.rightLeg.rotation.set(0, 0, 0);
+        a.rig.leftArm.rotation.set(0, 0, 0);
+        a.rig.rightArm.rotation.set(0, 0, 0);
+      }
+      this.trophyPedestal.group.position.copy(prevPedestalPos);
+      this.trophyPedestal.group.rotation.y = prevPedestalRotY;
+
+      this.renderer.setPixelRatio(prevPixelRatio);
+      this.renderer.setSize(prevSize.width, prevSize.height, false);
+      this.resetKickoffFormation('player', true);
+    } catch {
+      // Fallback to /wonkyendi-icon.svg if canvas snapshot is restricted
+    }
   }
 
   private initLighting() {
