@@ -1,5 +1,5 @@
 {
-  "name": "Wonkyendi — 5v5 Ghana Street Soccer",
+  "name": "Wonkyendi",
   "description": "Play Wonkyendi, the 3D Ghanaian 5v5 street football game where you place cup stakes, battle in 1v1 & 5v5 duels, and win the trophy pot.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

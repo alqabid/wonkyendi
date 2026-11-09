@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="appIconClip">
+      <rect width="512" height="512" rx="108" ry="108" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#appIconClip)">
+    <!-- Top Ghana Red-Gold-Green Sky & Stadium Header -->
+    <rect x="0" y="0" width="512" height="48" fill="#C92A2A" />
+    <rect x="0" y="48" width="512" height="48" fill="#F5C445" />
+    <rect x="0" y="96" width="512" height="48" fill="#1B6B45" />
+    <!-- Iconic Ghana Black Star in Top Center -->
+    <polygon
+      points="256,48 267,71 292,71 272,85 279,108 256,94 233,108 240,85 220,71 245,71"
+      fill="#181715"
+    />
+
+    <!-- In-Game Mowed Green Park Turf Pitch (Exact #3A5F3B & #426A43 Stripes) -->
+    <rect x="0" y="144" width="512" height="74" fill="#3A5F3B" />
+    <rect x="0" y="218" width="512" height="74" fill="#426A43" />
+    <rect x="0" y="292" width="512" height="74" fill="#3A5F3B" />
+    <rect x="0" y="366" width="512" height="74" fill="#426A43" />
+    <rect x="0" y="440" width="512" height="72" fill="#3A5F3B" />
+
+    <!-- White Pitch Chalk Touchline, Center Line & Center Circle -->
+    <line x1="0" y1="146" x2="512" y2="146" stroke="#F5F5F4" stroke-width="6" stroke-opacity="0.85" />
+    <line x1="256" y1="146" x2="256" y2="512" stroke="#F5F5F4" stroke-width="6" stroke-opacity="0.45" />
+    <ellipse cx="256" cy="410" rx="200" ry="68" fill="none" stroke="#F5F5F4" stroke-width="7" stroke-opacity="0.65" />
+
+    <!-- LEFT CHARACTER: Main In-Game Player (#10 Ghana Gold Star Kit) Facing Right in 1v1 -->
+    <g transform="translate(128, 232)">
+      <!-- Contact Shadow -->
+      <ellipse cx="4" cy="212" rx="64" ry="18" fill="#000000" fill-opacity="0.42" />
+      <!-- Legs -->
+      <rect x="-34" y="128" width="28" height="62" rx="13" fill="#4A2C18" />
+      <rect x="10" y="122" width="28" height="62" rx="13" transform="rotate(-18 24 153)" fill="#4A2C18" />
+      <!-- Chunky Two-Tone Sneakers -->
+      <rect x="-42" y="178" width="46" height="28" rx="12" fill="#E6D5A7" stroke="#1C1917" stroke-width="4" />
+      <rect x="16" y="170" width="48" height="28" rx="12" transform="rotate(-12 40 184)" fill="#E6D5A7" stroke="#1C1917" stroke-width="4" />
+      <!-- Green Kit Shorts -->
+      <rect x="-46" y="88" width="92" height="52" rx="16" fill="#2E5A36" />
+      <!-- Sculpted Rounded Torso (#E5B842 Gold Star Kit) -->
+      <rect x="-52" y="-6" width="104" height="108" rx="34" fill="#E5B842" stroke="#1C1917" stroke-width="4" />
+      <!-- Ghana Chest Stripe -->
+      <rect x="-48" y="18" width="96" height="6" fill="#C92A2A" />
+      <rect x="-48" y="24" width="96" height="6" fill="#F5C445" />
+      <rect x="-48" y="30" width="96" height="6" fill="#1B6B45" />
+      <text x="4" y="76" text-anchor="middle" fill="#1C1917" font-family="sans-serif" font-weight="900" font-size="38">10</text>
+      <!-- Left & Right Arms -->
+      <rect x="-72" y="8" width="26" height="68" rx="13" transform="rotate(18 -59 42)" fill="#4A2C18" />
+      <rect x="46" y="4" width="26" height="68" rx="13" transform="rotate(-28 59 38)" fill="#4A2C18" />
+      <!-- Sculpted 3D Head, Ears, Glossy Bead Eyes, Button Nose & Curly Hair -->
+      <circle cx="-56" cy="-64" r="15" fill="#4A2C18" />
+      <circle cx="56" cy="-64" r="15" fill="#4A2C18" />
+      <circle cx="0" cy="-66" r="56" fill="#4A2C18" stroke="#1C1917" stroke-width="4" />
+      <!-- Sculpted Curly Hair Puffs -->
+      <circle cx="-32" cy="-112" r="22" fill="#1C1613" />
+      <circle cx="-8" cy="-120" r="25" fill="#1C1613" />
+      <circle cx="18" cy="-118" r="24" fill="#1C1613" />
+      <circle cx="38" cy="-106" r="20" fill="#1C1613" />
+      <!-- Glossy Bead Eyes & Rounded Button Nose (Facing Right toward Ball) -->
+      <ellipse cx="-10" cy="-68" rx="6" ry="8" fill="#0F0E0D" />
+      <ellipse cx="22" cy="-68" rx="6" ry="8" fill="#0F0E0D" />
+      <circle cx="8" cy="-54" r="10" fill="#6E3B26" />
+    </g>
+
+    <!-- RIGHT CHARACTER: Rival In-Game Player (#7 Kumasi Red Kit) Facing Left in 1v1 -->
+    <g transform="translate(384, 232)">
+      <!-- Contact Shadow -->
+      <ellipse cx="-4" cy="212" rx="64" ry="18" fill="#000000" fill-opacity="0.42" />
+      <!-- Legs -->
+      <rect x="-38" y="122" width="28" height="62" rx="13" transform="rotate(18 -24 153)" fill="#3D2314" />
+      <rect x="6" y="128" width="28" height="62" rx="13" fill="#3D2314" />
+      <!-- Chunky Two-Tone Sneakers -->
+      <rect x="-64" y="170" width="48" height="28" rx="12" transform="rotate(12 -40 184)" fill="#292524" stroke="#D6C496" stroke-width="4" />
+      <rect x="-4" y="178" width="46" height="28" rx="12" fill="#292524" stroke="#D6C496" stroke-width="4" />
+      <!-- Dark Kit Shorts -->
+      <rect x="-46" y="88" width="92" height="52" rx="16" fill="#2B2623" />
+      <!-- Sculpted Rounded Torso (#A8383B Red Kumasi Kit) -->
+      <rect x="-52" y="-6" width="104" height="108" rx="34" fill="#A8383B" stroke="#1C1917" stroke-width="4" />
+      <!-- Ghana Chest Stripe -->
+      <rect x="-48" y="18" width="96" height="6" fill="#C92A2A" />
+      <rect x="-48" y="24" width="96" height="6" fill="#F5C445" />
+      <rect x="-48" y="30" width="96" height="6" fill="#1B6B45" />
+      <text x="-4" y="76" text-anchor="middle" fill="#F5D08A" font-family="sans-serif" font-weight="900" font-size="38">7</text>
+      <!-- Left & Right Arms -->
+      <rect x="-72" y="4" width="26" height="68" rx="13" transform="rotate(28 -59 38)" fill="#3D2314" />
+      <rect x="46" y="8" width="26" height="68" rx="13" transform="rotate(-18 59 42)" fill="#3D2314" />
+      <!-- Sculpted 3D Head, Ears, Glossy Bead Eyes, Button Nose & Curly Hair -->
+      <circle cx="-56" cy="-64" r="15" fill="#3D2314" />
+      <circle cx="56" cy="-64" r="15" fill="#3D2314" />
+      <circle cx="0" cy="-66" r="56" fill="#3D2314" stroke="#1C1917" stroke-width="4" />
+      <!-- Sculpted Curly Hair Puffs -->
+      <circle cx="-38" cy="-106" r="20" fill="#1C1613" />
+      <circle cx="-18" cy="-118" r="24" fill="#1C1613" />
+      <circle cx="8" cy="-120" r="25" fill="#1C1613" />
+      <circle cx="32" cy="-112" r="22" fill="#1C1613" />
+      <!-- Glossy Bead Eyes & Rounded Button Nose (Facing Left toward Ball) -->
+      <ellipse cx="-22" cy="-68" rx="6" ry="8" fill="#0F0E0D" />
+      <ellipse cx="10" cy="-68" rx="6" ry="8" fill="#0F0E0D" />
+      <circle cx="-8" cy="-54" r="10" fill="#592F1D" />
+    </g>
+
+    <!-- CENTER 1v1 SOCCER BALL BETWEEN THEIR FEET -->
+    <g transform="translate(256, 412)">
+      <ellipse cx="0" cy="48" rx="54" ry="16" fill="#000000" fill-opacity="0.48" />
+      <circle cx="0" cy="0" r="48" fill="#F5F5F4" stroke="#1C1917" stroke-width="5" />
+      <polygon points="0,-20 19,-6 12,16 -12,16 -19,-6" fill="#1C1917" />
+      <polygon points="0,-48 14,-36 -14,-36" fill="#1C1917" />
+      <polygon points="45,-12 33,-25 31,-3" fill="#1C1917" />
+      <polygon points="-45,-12 -31,-3 -33,-25" fill="#1C1917" />
+      <polygon points="28,38 16,25 36,21" fill="#1C1917" />
+      <polygon points="-28,38 -36,21 -16,25" fill="#1C1917" />
+    </g>
+
+    <!-- Subtle Golden App Icon Border -->
+    <rect width="512" height="512" rx="108" ry="108" fill="none" stroke="#F5D08A" stroke-width="10" stroke-opacity="0.55" />
+  </g>
+</svg>

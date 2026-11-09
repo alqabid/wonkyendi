@@ -286,13 +286,6 @@ export class SceneManager {
       const dataUrl = this.renderer.domElement.toDataURL('image/png');
       if (dataUrl && dataUrl.startsWith('data:image/png')) {
         this.iconDataUrl = dataUrl;
-        const iconLinks = document.querySelectorAll<HTMLLinkElement>(
-          'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
-        );
-        iconLinks.forEach((link) => {
-          link.type = 'image/png';
-          link.href = dataUrl;
-        });
       }
 
       // Restore all actors, Trophy Pedestal, and Renderer viewport

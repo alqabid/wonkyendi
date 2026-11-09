@@ -458,6 +458,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    document.title = 'Wonkyendi';
     const container = canvasMountRef.current;
     if (!container) return;
 
@@ -465,7 +466,7 @@ export default function App() {
       setGameState({ ...nextState });
     });
     sceneManagerRef.current = manager;
-    setInEngineIconUrl(manager.getIconDataUrl());
+    setInEngineIconUrl('/wonkyendi-icon.svg');
 
     const onFirstTouch = () => {
       setHasTouched(true);
