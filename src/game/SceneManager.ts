@@ -1213,6 +1213,15 @@ export class SceneManager {
     this.renderer.setSize(w, h);
   };
 
+  public syncViewportSize(width: number, height: number) {
+    if (this.isDisposed) return;
+    const w = Math.max(1, Math.round(width));
+    const h = Math.max(1, Math.round(height));
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  }
+
   private handleBlur = () => {
     this.keysHeld.clear();
     this.touchMoveX = 0;

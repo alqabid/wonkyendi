@@ -243,7 +243,10 @@ type ScreenLayoutMode = 'mobile' | 'tablet' | 'desktop';
 interface ViewportInfo {
   width: number;
   height: number;
+  rawWidth: number;
+  rawHeight: number;
   layoutMode: ScreenLayoutMode;
+  isRotatedLandscape: boolean;
   showTouchControls: boolean;
 }
 
@@ -252,14 +255,44 @@ function readViewportInfo(el?: HTMLElement | null): ViewportInfo {
     return {
       width: 1280,
       height: 720,
+      rawWidth: 1280,
+      rawHeight: 720,
       layoutMode: 'desktop',
+      isRotatedLandscape: false,
       showTouchControls: false,
     };
   }
-  const width = el?.clientWidth || window.innerWidth;
-  const height = el?.clientHeight || window.innerHeight;
-  const layoutMode: ScreenLayoutMode =
-    width < 640 ? 'mobile' : width < 1024 ? 'tablet' : 'desktop';
+  const rawWidth = el?.clientWidth || window.innerWidth;
+  const rawHeight = el?.clientHeight || window.innerHeight;
+  const shortSide = Math.min(rawWidth, rawHeight);
+  const longSide = Math.max(rawWidth, rawHeight);
+
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isPhoneUa =
+    /iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry|IEMobile|Opera Mini/i.test(
+      ua
+    );
+  const isTabletUa = /iPad|Android(?!.*Mobile)|Tablet/i.test(ua);
+
+  // Detect device category: Phone ('mobile'), Tablet ('tablet'), or Desktop ('desktop')
+  const isPhone = shortSide < 560 || rawWidth < 640 || isPhoneUa;
+  const isTablet =
+    !isPhone &&
+    (isTabletUa ||
+      rawWidth < 1024 ||
+      (shortSide <= 900 && longSide <= 1366 && detectTouchDevice()));
+
+  const layoutMode: ScreenLayoutMode = isPhone
+    ? 'mobile'
+    : isTablet
+    ? 'tablet'
+    : 'desktop';
+
+  // Once it's a phone, automatically turn portrait screens into landscape size
+  const isRotatedLandscape = isPhone && rawWidth < rawHeight;
+  const width = isRotatedLandscape ? rawHeight : rawWidth;
+  const height = isRotatedLandscape ? rawWidth : rawHeight;
+
   const isCoarsePointer =
     'ontouchstart' in window ||
     navigator.maxTouchPoints > 0 ||
@@ -268,8 +301,10 @@ function readViewportInfo(el?: HTMLElement | null): ViewportInfo {
   return {
     width,
     height,
+    rawWidth,
+    rawHeight,
     layoutMode,
-    // Automatically show virtual joystick & action buttons on mobile/tablet viewports or touch screens
+    isRotatedLandscape,
     showTouchControls: layoutMode !== 'desktop' || isCoarsePointer,
   };
 }
@@ -331,8 +366,10 @@ function FitStageBox({
  */
 function GlassVirtualJoystick({
   onMove,
+  isRotatedLandscape = false,
 }: {
   onMove: (dx: number, dz: number) => void;
+  isRotatedLandscape?: boolean;
 }) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({
@@ -348,8 +385,11 @@ function GlassVirtualJoystick({
     const rect = el.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const rawX = clientX - cx;
-    const rawY = clientY - cy;
+    const dScreenX = clientX - cx;
+    const dScreenY = clientY - cy;
+    // Map screen touch coordinates to stage coordinates (accounting for +90deg clockwise landscape rotation on portrait phones)
+    const rawX = isRotatedLandscape ? dScreenY : dScreenX;
+    const rawY = isRotatedLandscape ? -dScreenX : dScreenY;
     const dist = Math.hypot(rawX, rawY);
     const clampedDist = Math.min(maxRadius, dist);
     const angle = Math.atan2(rawY, rawX);
@@ -520,280 +560,341 @@ export default function App() {
     handleSelectCup(next.id);
   };
 
-  const { width: vw, height: vh, layoutMode } = viewport;
+  const { width: vw, height: vh, layoutMode, isRotatedLandscape } = viewport;
   const showVirtualGamepad = viewport.showTouchControls || hasTouched;
 
+  // Keep Three.js WebGL camera & renderer synced with the effective landscape stage dimensions
+  useEffect(() => {
+    sceneManagerRef.current?.syncViewportSize(vw, vh);
+  }, [vw, vh, isRotatedLandscape]);
+
+  const handleStartMatchWithLandscape = () => {
+    try {
+      const scr = window.screen as Screen & {
+        orientation?: { lock?: (mode: string) => Promise<void> };
+      };
+      scr?.orientation?.lock?.('landscape')?.catch(() => {});
+    } catch {
+      // Ignore if browser does not allow orientation lock without fullscreen
+    }
+    sceneManagerRef.current?.startNewMatch();
+  };
+
   // Safe inner dimensions for the FitStageBox so nothing ever clips or overflows on any screen
-  const safeW = Math.max(280, vw - (layoutMode === 'mobile' ? 16 : 28));
-  const safeH = Math.max(280, vh - (layoutMode === 'mobile' ? 16 : 24));
+  const safeW = Math.max(280, vw - (layoutMode === 'mobile' ? 14 : 28));
+  const safeH = Math.max(240, vh - (layoutMode === 'mobile' ? 12 : 24));
 
   return (
     <div
       ref={rootRef}
       className="fixed inset-0 w-full h-full overflow-hidden bg-[#181715] select-none touch-none"
     >
-      {/* Isolated Live 3D Park & Sculpted Character WebGL Canvas */}
+      {/* Automatic Device-Aware Stage Container:
+          On any phone held in portrait, automatically turns the entire 3D pitch & UI into Landscape size */}
       <div
-        ref={canvasMountRef}
-        className="absolute inset-0 w-full h-full"
-        aria-label="Wonkyendi 3D 5v5 Cup Park Viewport"
-      />
+        className="overflow-hidden"
+        style={
+          isRotatedLandscape
+            ? {
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                width: `${vw}px`,
+                height: `${vh}px`,
+                transform: 'translate(-50%, -50%) rotate(90deg)',
+                transformOrigin: 'center center',
+              }
+            : {
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+              }
+        }
+      >
+        {/* Isolated Live 3D Park & Sculpted Character WebGL Canvas */}
+        <div
+          ref={canvasMountRef}
+          className="absolute inset-0 w-full h-full"
+          aria-label="Wonkyendi 3D 5v5 Cup Park Viewport"
+        />
 
-      {/* =====================================================================
-          1. FRONT UI — AUTOMATIC SCREEN-SIZE STRUCTURING (MOBILE, TABLET, DESKTOP)
-             Uses FitStageBox so the Top Bar, Center Cards, and Bottom "Play for Cup"
-             Button are 100% visible inside the viewport on every screen size!
-         ===================================================================== */}
-      {gameState.phase === 'title' && (
-        <div className="relative z-10 w-full h-full flex items-center justify-center pointer-events-none overflow-hidden">
-          {layoutMode === 'mobile' && (
-            /* -----------------------------------------------------------------
-               MOBILE VIEW STRUCTURE (Fits any mobile screen, portrait or landscape)
-               ----------------------------------------------------------------- */
-            <FitStageBox
-              designWidth={356}
-              designHeight={468}
-              availableWidth={safeW}
-              availableHeight={safeH}
-              className="flex flex-col justify-between pointer-events-auto"
-            >
-              {/* 1. Top Mobile Header Bar */}
-              <div className="flex items-center justify-between gap-1.5">
-                <div className="glass-panel rounded-full pl-1.5 pr-3 py-1 flex items-center gap-2">
-                  <img
-                    src={inEngineIconUrl}
-                    alt="Wonkyendi 1v1 Logo"
-                    referrerPolicy="no-referrer"
-                    className="w-6 h-6 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
-                  />
-                  <span className="font-display font-semibold text-xs text-white">
-                    Wonkyendi
-                  </span>
-                  <span className="text-[10px] text-stone-300">· 5v5 Cup</span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setIsHowToPlayOpen(true)}
-                    className="glass-panel rounded-full px-3 py-1.5 text-[11px] font-medium text-[#F5D08A] hover:text-white flex items-center gap-1 cursor-pointer"
-                  >
-                    <HowToPlayIconSvg className="w-3.5 h-3.5" />
-                    <span>How to Play</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => sceneManagerRef.current?.toggleMute()}
-                    className="glass-panel rounded-full px-2.5 py-1.5 text-[11px] font-medium text-stone-200 hover:text-white cursor-pointer"
-                  >
-                    {gameState.isMuted ? 'Mute' : 'Sound'}
-                  </button>
-                </div>
-              </div>
-
-              {/* 2. Main Mobile Captain & 5v5 Stats Card */}
-              <div className="glass-panel rounded-[26px] p-3 flex flex-col gap-2.5">
-                <div className="flex items-center gap-3">
-                  {/* Sculpted Kit & Character Portal */}
-                  <div className="w-22 h-22 rounded-full glass-warm-ring flex items-center justify-center bg-black/25 shrink-0 overflow-hidden">
-                    <SculptedKitPortalSvg
-                      kit={currentKit}
-                      number={currentProfile.number}
-                      className="w-20 h-20"
+        {/* =====================================================================
+            1. FRONT UI — AUTOMATIC SCREEN-SIZE STRUCTURING (MOBILE LANDSCAPE, TABLET, DESKTOP)
+               Uses FitStageBox so the Top Bar, Center Cards, and Bottom "Play for Cup"
+               Button are 100% visible inside the viewport on every screen size!
+           ===================================================================== */}
+        {gameState.phase === 'title' && (
+          <div className="relative z-10 w-full h-full flex items-center justify-center pointer-events-none overflow-hidden">
+            {layoutMode === 'mobile' && (
+              /* -----------------------------------------------------------------
+                 PHONE LANDSCAPE VIEW STRUCTURE (656x332 Landscape Stage for All Phones)
+                 ----------------------------------------------------------------- */
+              <FitStageBox
+                designWidth={656}
+                designHeight={332}
+                availableWidth={safeW}
+                availableHeight={safeH}
+                className="flex flex-col justify-between pointer-events-auto"
+              >
+                {/* 1. Top Phone Landscape Header Bar */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="glass-panel rounded-full pl-1.5 pr-3.5 py-1 flex items-center gap-2">
+                    <img
+                      src={inEngineIconUrl}
+                      alt="Wonkyendi 1v1 Logo"
+                      referrerPolicy="no-referrer"
+                      className="w-6 h-6 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
                     />
+                    <span className="font-display font-semibold text-xs text-white">
+                      Wonkyendi
+                    </span>
+                    <span className="text-white/30 text-[10px]">·</span>
+                    <span className="text-[11px] text-[#F5D08A] font-mono-num">
+                      {currentCup.levelBadge} · {currentCup.difficultyTag}
+                    </span>
                   </div>
 
-                  {/* Captain Info + 3 Stat Badges */}
-                  <div className="flex-1 min-w-0 text-left">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-[#F5D08A] font-mono-num flex items-center gap-1 truncate">
-                        <TrophyCupSvg color="#F5D08A" className="w-3 h-3 shrink-0" />
-                        <span>
-                          {currentCup.levelBadge} · {currentCup.difficultyTag}
-                        </span>
-                      </span>
-                      <span className="text-[10px] text-stone-300 font-mono-num shrink-0">
-                        #{currentProfile.number}
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsHowToPlayOpen(true)}
+                      className="glass-panel rounded-full px-3 py-1 text-[11px] font-medium text-[#F5D08A] hover:text-white flex items-center gap-1 cursor-pointer"
+                    >
+                      <HowToPlayIconSvg className="w-3.5 h-3.5" />
+                      <span>How to Play</span>
+                    </button>
 
-                    <div className="text-base font-display font-semibold text-white truncate">
-                      {currentProfile.name}
-                    </div>
-                    <div className="text-[10px] text-stone-300 truncate">
-                      {currentCup.playstyleLabel} · vs {currentCup.rivalSquadName}
-                    </div>
-
-                    {/* 3 Compact Stat Pills */}
-                    <div className="grid grid-cols-3 gap-1.5 mt-2">
-                      <div className="glass-well rounded-xl py-1 px-1.5 text-center">
-                        <div className="text-[9px] text-stone-400">Pace</div>
-                        <div className="text-[11px] font-semibold text-white font-mono-num">
-                          {currentProfile.pac}
-                        </div>
-                      </div>
-                      <div className="glass-well rounded-xl py-1 px-1.5 text-center">
-                        <div className="text-[9px] text-stone-400">Shoot</div>
-                        <div className="text-[11px] font-semibold text-white font-mono-num">
-                          {currentProfile.sho}
-                        </div>
-                      </div>
-                      <div className="glass-well rounded-xl py-1 px-1.5 text-center">
-                        <div className="text-[9px] text-stone-400">Defend</div>
-                        <div className="text-[11px] font-semibold text-[#F5D08A] font-mono-num">
-                          {currentProfile.def}%
-                        </div>
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => sceneManagerRef.current?.toggleMute()}
+                      className="glass-panel rounded-full px-3 py-1 text-[11px] font-medium text-stone-200 hover:text-white cursor-pointer"
+                    >
+                      {gameState.isMuted ? 'Sound: Off' : 'Sound: On'}
+                    </button>
                   </div>
                 </div>
 
-                {/* 4-Star Squad Switcher Row */}
-                <div className="glass-well rounded-full p-1 grid grid-cols-4 gap-1">
-                  {outfieldSquad.map((p) => {
-                    const active = p.id === gameState.activePlayerId;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => handleSelectPlayer(p.id)}
-                        className={`py-1 rounded-full text-[10px] font-medium transition-all cursor-pointer ${
-                          active
-                            ? 'bg-[#F5D08A] text-[#1C1917] font-semibold shadow-sm'
-                            : 'text-stone-300 hover:text-white'
-                        }`}
-                      >
-                        #{p.number} {p.name.split(' ')[1].slice(0, 5)}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 3. Side-by-Side Cup Stakes & Team Jersey Selector Row */}
-              <div className="grid grid-cols-2 gap-2.5">
-                {/* Cup Stakes & Level Selector Card */}
-                <div className="glass-panel rounded-[22px] p-2.5 flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <div className="text-left min-w-0">
-                      <div className="text-[10px] text-[#F5D08A] font-mono-num truncate">
-                        {currentCup.levelBadge} · {currentCup.difficultyTag}
+                {/* 2. Center Phone Landscape 12-Col Grid (Left: Cup Level + Jersey, Right: Captain + 5v5 Stats + Squad) */}
+                <div className="grid grid-cols-12 gap-2.5 items-center">
+                  {/* Left 5 Cols: Cup Stakes Level Card + Team Jersey Card */}
+                  <div className="col-span-5 flex flex-col gap-2">
+                    {/* Cup Stakes & Level Card */}
+                    <div className="glass-panel rounded-[22px] p-2.5 flex flex-col justify-between">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <div className="text-left min-w-0">
+                          <div className="text-[9px] text-[#F5D08A] font-mono-num truncate">
+                            {currentCup.levelBadge} · {currentCup.difficultyTag}
+                          </div>
+                          <div className="text-xs font-display font-medium text-white truncate">
+                            {currentCup.name}
+                          </div>
+                        </div>
+                        <div className="w-9 h-9 rounded-full glass-warm-ring flex flex-col items-center justify-center bg-white/5 shrink-0">
+                          <TrophyCupSvg
+                            color={currentCup.accentColor}
+                            className="w-3.5 h-3.5"
+                          />
+                          <span className="text-[8px] font-semibold text-white font-mono-num">
+                            ₵{currentCup.stakeAmountGhc}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-xs font-display font-medium text-white truncate">
-                        {currentCup.name}
+
+                      <div className="w-full glass-well rounded-full p-0.5 flex items-center justify-between gap-1">
+                        {CUP_STAKES.map((cup) => {
+                          const active = gameState.selectedCupId === cup.id;
+                          return (
+                            <button
+                              key={cup.id}
+                              type="button"
+                              onClick={() => handleSelectCup(cup.id)}
+                              className={`flex-1 py-1 rounded-full text-[9px] font-mono-num cursor-pointer ${
+                                active
+                                  ? 'bg-[#F5D08A] text-[#1C1917] font-semibold shadow-sm'
+                                  : 'text-stone-300 hover:text-white'
+                              }`}
+                            >
+                              Lv.{cup.level} ₵{cup.stakeAmountGhc}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
-                    <TrophyCupSvg
-                      color={currentCup.accentColor}
-                      className="w-4.5 h-4.5 shrink-0"
-                    />
-                  </div>
 
-                  <div className="glass-well rounded-full p-1 grid grid-cols-3 gap-1 mt-2">
-                    {CUP_STAKES.map((cup) => {
-                      const active = gameState.selectedCupId === cup.id;
-                      return (
+                    {/* Team Jersey Card (Uses Jersey Logo!) */}
+                    <div className="glass-panel rounded-[22px] p-2.5 flex flex-col justify-between">
+                      <div className="flex items-center justify-between">
+                        <div className="text-left min-w-0">
+                          <div className="text-[9px] text-stone-400">
+                            Team Jersey
+                          </div>
+                          <div className="text-xs font-display font-medium text-white truncate">
+                            {currentKit.name}
+                          </div>
+                        </div>
                         <button
-                          key={cup.id}
                           type="button"
-                          onClick={() => handleSelectCup(cup.id)}
-                          className={`py-1 rounded-full text-[9px] font-mono-num cursor-pointer ${
-                            active
-                              ? 'bg-[#F5D08A] text-[#1C1917] font-semibold'
-                              : 'text-stone-300 hover:text-white'
-                          }`}
-                          title={`${cup.levelBadge}: ${cup.difficultyTag}`}
-                        >
-                          Lv.{cup.level} ₵{cup.stakeAmountGhc}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Team Jersey Selector Card (Uses Jersey Logo!) */}
-                <div className="glass-panel rounded-[22px] p-2.5 flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <div className="text-left">
-                      <div className="text-[10px] text-stone-400">
-                        Team Jersey
-                      </div>
-                      <div className="text-xs font-display font-medium text-white truncate">
-                        {currentKit.name}
-                      </div>
-                    </div>
-                    <JerseyLogoSvg
-                      fillColor={currentKit.primaryColor}
-                      trimColor="#F5D08A"
-                      className="w-4.5 h-4.5"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-4 gap-1 mt-2">
-                    {JERSEY_PRESETS.map((kit) => {
-                      const active = kit.id === gameState.selectedJersey;
-                      return (
-                        <button
-                          key={kit.id}
-                          type="button"
-                          onClick={() => handleSelectJersey(kit.id)}
-                          className={`py-1.5 rounded-xl flex items-center justify-center cursor-pointer ${
-                            active
-                              ? 'bg-white/15 border border-[#F5D08A]'
-                              : 'glass-well opacity-75'
-                          }`}
-                          title={kit.name}
+                          onClick={handleCycleKit}
+                          className="px-2.5 py-0.5 rounded-full glass-well text-[10px] text-[#F5D08A] hover:text-white flex items-center gap-1 cursor-pointer"
                         >
                           <JerseyLogoSvg
-                            fillColor={kit.primaryColor}
-                            trimColor={active ? '#F5D08A' : '#E7E5E4'}
-                            className="w-4 h-4"
+                            fillColor={currentKit.primaryColor}
+                            trimColor="#F5D08A"
+                            className="w-3 h-3"
                           />
+                          <span>Change</span>
                         </button>
-                      );
-                    })}
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1 mt-1.5">
+                        {JERSEY_PRESETS.map((kit) => {
+                          const active = kit.id === gameState.selectedJersey;
+                          return (
+                            <button
+                              key={kit.id}
+                              type="button"
+                              onClick={() => handleSelectJersey(kit.id)}
+                              className={`py-1.5 rounded-xl flex items-center justify-center cursor-pointer ${
+                                active
+                                  ? 'bg-white/15 border border-[#F5D08A]'
+                                  : 'glass-well opacity-75'
+                              }`}
+                              title={kit.name}
+                            >
+                              <JerseyLogoSvg
+                                fillColor={kit.primaryColor}
+                                trimColor={active ? '#F5D08A' : '#E7E5E4'}
+                                className="w-4 h-4"
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right 7 Cols: Captain Portal + 5v5 Squad Stats + 4-Star Switcher */}
+                  <div className="col-span-7 glass-panel rounded-[24px] p-3 flex flex-col justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-21 h-21 rounded-full glass-warm-ring flex items-center justify-center bg-black/25 shrink-0 overflow-hidden">
+                        <SculptedKitPortalSvg
+                          kit={currentKit}
+                          number={currentProfile.number}
+                          className="w-19 h-19"
+                        />
+                      </div>
+
+                      <div className="flex-1 min-w-0 text-left">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] text-[#F5D08A] font-mono-num truncate">
+                            vs {currentCup.rivalSquadName} (
+                            {currentCup.rivalOvr} OVR)
+                          </span>
+                          <span className="text-[10px] text-stone-300 font-mono-num shrink-0">
+                            #{currentProfile.number}
+                          </span>
+                        </div>
+
+                        <div className="text-sm font-display font-semibold text-white truncate">
+                          {currentProfile.name}
+                        </div>
+                        <div className="text-[10px] text-stone-300 truncate">
+                          {currentCup.playstyleLabel}
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-1.5 mt-1.5">
+                          <div className="glass-well rounded-xl py-1 px-1.5 text-center">
+                            <div className="text-[8px] text-stone-400">
+                              Pace
+                            </div>
+                            <div className="text-[11px] font-semibold text-white font-mono-num">
+                              {currentProfile.pac}
+                            </div>
+                          </div>
+                          <div className="glass-well rounded-xl py-1 px-1.5 text-center">
+                            <div className="text-[8px] text-stone-400">
+                              Shoot
+                            </div>
+                            <div className="text-[11px] font-semibold text-white font-mono-num">
+                              {currentProfile.sho}
+                            </div>
+                          </div>
+                          <div className="glass-well rounded-xl py-1 px-1.5 text-center">
+                            <div className="text-[8px] text-stone-400">
+                              Defend
+                            </div>
+                            <div className="text-[11px] font-semibold text-[#F5D08A] font-mono-num">
+                              {currentProfile.def}%
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 4-Star Squad Switcher Row */}
+                    <div className="glass-well rounded-full p-1 grid grid-cols-4 gap-1 mt-2">
+                      {outfieldSquad.map((p) => {
+                        const active = p.id === gameState.activePlayerId;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => handleSelectPlayer(p.id)}
+                            className={`py-1 rounded-full text-[10px] font-medium transition-all cursor-pointer ${
+                              active
+                                ? 'bg-[#F5D08A] text-[#1C1917] font-semibold shadow-sm'
+                                : 'text-stone-300 hover:text-white'
+                            }`}
+                          >
+                            #{p.number} {p.name.split(' ')[1].slice(0, 5)}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* 4. Bottom Primary Action Dock — Prominent "Play for Cup" Button Always in Place */}
-              <div className="glass-panel rounded-full p-1.5 flex items-center justify-between gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleCycleKit}
-                  className="glass-well rounded-full px-3 py-2.5 text-[11px] font-medium text-white hover:bg-white/10 flex items-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <JerseyLogoSvg
-                    fillColor={currentKit.primaryColor}
-                    trimColor="#F5D08A"
-                    className="w-3.5 h-3.5"
-                  />
-                  <span>Jersey</span>
-                </button>
+                {/* 3. Bottom Phone Landscape Action Dock — "Play for Cup" Always Visible */}
+                <div className="flex items-center justify-center">
+                  <div className="glass-panel rounded-full p-1 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCycleKit}
+                      className="glass-well rounded-full px-3.5 py-2 text-[11px] font-medium text-white hover:bg-white/10 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <JerseyLogoSvg
+                        fillColor={currentKit.primaryColor}
+                        trimColor="#F5D08A"
+                        className="w-3.5 h-3.5"
+                      />
+                      <span>Change Jersey</span>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => sceneManagerRef.current?.startNewMatch()}
-                  className="flex-1 py-2.5 px-4 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-semibold text-xs shadow-lg flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <TrophyCupSvg color="#1C1917" className="w-4 h-4" />
-                  <span>
-                    Play Lv.{currentCup.level} Cup (₵{currentCup.stakeAmountGhc})
-                  </span>
-                </button>
+                    <button
+                      type="button"
+                      onClick={handleStartMatchWithLandscape}
+                      className="px-6 py-2 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-semibold text-xs shadow-lg flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <TrophyCupSvg color="#1C1917" className="w-4 h-4" />
+                      <span>
+                        Play Lv.{currentCup.level} Cup (₵
+                        {currentCup.stakeAmountGhc} · {currentCup.difficultyTag})
+                      </span>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => setIsHowToPlayOpen(true)}
-                  className="glass-well rounded-full px-3 py-2.5 text-[11px] font-medium text-stone-200 hover:text-white flex items-center gap-1 cursor-pointer shrink-0"
-                >
-                  <HowToPlayIconSvg className="w-3.5 h-3.5 text-[#F5D08A]" />
-                  <span>Help</span>
-                </button>
-              </div>
-            </FitStageBox>
-          )}
+                    <button
+                      type="button"
+                      onClick={() => setIsHowToPlayOpen(true)}
+                      className="glass-well rounded-full px-3.5 py-2 text-[11px] font-medium text-stone-200 hover:text-white flex items-center gap-1 cursor-pointer"
+                    >
+                      <HowToPlayIconSvg className="w-3.5 h-3.5 text-[#F5D08A]" />
+                      <span>How to Play</span>
+                    </button>
+                  </div>
+                </div>
+              </FitStageBox>
+            )}
 
           {layoutMode === 'tablet' && (
             /* -----------------------------------------------------------------
@@ -1698,6 +1799,7 @@ export default function App() {
                 </div>
 
                 <GlassVirtualJoystick
+                  isRotatedLandscape={isRotatedLandscape}
                   onMove={(dx, dz) =>
                     sceneManagerRef.current?.setTouchJoystick(dx, dz)
                   }
@@ -1933,16 +2035,16 @@ export default function App() {
          ===================================================================== */}
       {isHowToPlayOpen && (
         <div
-          className="fixed inset-0 z-30 flex items-center justify-center p-3 bg-black/65 pointer-events-auto"
+          className="absolute inset-0 z-30 flex items-center justify-center p-2.5 sm:p-3 bg-black/65 pointer-events-auto"
           onClick={() => setIsHowToPlayOpen(false)}
         >
           <div onClick={(e) => e.stopPropagation()}>
             <FitStageBox
               designWidth={570}
-              designHeight={340}
+              designHeight={328}
               availableWidth={safeW}
               availableHeight={safeH}
-              className="glass-panel rounded-[30px] p-5 flex flex-col justify-between text-left"
+              className="glass-panel rounded-[30px] p-4.5 flex flex-col justify-between text-left"
             >
               {/* Header */}
               <div className="flex items-center justify-between gap-3">
@@ -1972,7 +2074,7 @@ export default function App() {
               {/* 4 VISUAL DIAGRAM CARDS (Minimal Words, High Visual Clarity) */}
               <div className="grid grid-cols-2 gap-2.5">
                 {/* 1. MOVE & SPRINT VISUAL CARD */}
-                <div className="glass-well rounded-2xl p-3 flex flex-col justify-between gap-2">
+                <div className="glass-well rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-white">
                       1. Move &amp; Sprint
@@ -1982,8 +2084,8 @@ export default function App() {
                     </span>
                   </div>
 
-                  <div className="h-15 rounded-xl bg-black/25 border border-white/8 flex items-center justify-around px-2">
-                    <svg viewBox="0 0 80 56" className="w-18 h-13">
+                  <div className="h-14 rounded-xl bg-black/25 border border-white/8 flex items-center justify-around px-2">
+                    <svg viewBox="0 0 80 56" className="w-18 h-12">
                       <circle
                         cx="28"
                         cy="28"
@@ -2017,7 +2119,7 @@ export default function App() {
                 </div>
 
                 {/* 2. TAG TACKLE & PASS VISUAL CARD */}
-                <div className="glass-well rounded-2xl p-3 flex flex-col justify-between gap-2">
+                <div className="glass-well rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-white">
                       2. Tag Tackle &amp; Pass
@@ -2027,7 +2129,7 @@ export default function App() {
                     </span>
                   </div>
 
-                  <div className="h-15 rounded-xl bg-black/25 border border-white/8 flex items-center justify-around px-2">
+                  <div className="h-14 rounded-xl bg-black/25 border border-white/8 flex items-center justify-around px-2">
                     <div className="w-10 h-10 rounded-full bg-white/10 border border-white/30 flex flex-col items-center justify-center shrink-0">
                       <span className="text-sm font-bold text-white leading-none">
                         ✕
@@ -2051,7 +2153,7 @@ export default function App() {
                 </div>
 
                 {/* 3. 1x SLIDE vs 2x CUT-SLIDE VISUAL CARD */}
-                <div className="glass-well rounded-2xl p-3 flex flex-col justify-between gap-2">
+                <div className="glass-well rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-white">
                       3. Slide vs. Cut-Slide
@@ -2061,7 +2163,7 @@ export default function App() {
                     </span>
                   </div>
 
-                  <div className="h-15 rounded-xl bg-black/25 border border-white/8 grid grid-cols-2 gap-1.5 p-1.5 items-center">
+                  <div className="h-14 rounded-xl bg-black/25 border border-white/8 grid grid-cols-2 gap-1.5 p-1.5 items-center">
                     <div className="h-full rounded-lg bg-white/6 flex flex-col items-center justify-center text-center px-1">
                       <div className="flex items-center gap-1">
                         <span className="w-4.5 h-4.5 rounded-full border border-white/50 text-[9px] font-bold text-white flex items-center justify-center">
@@ -2096,7 +2198,7 @@ export default function App() {
                 </div>
 
                 {/* 4. POWER SHOT & AUTO-SWITCH VISUAL CARD */}
-                <div className="glass-well rounded-2xl p-3 flex flex-col justify-between gap-2">
+                <div className="glass-well rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-white">
                       4. Shoot &amp; Auto-Switch
@@ -2106,7 +2208,7 @@ export default function App() {
                     </span>
                   </div>
 
-                  <div className="h-15 rounded-xl bg-black/25 border border-white/8 flex flex-col justify-center gap-1.5 px-2.5">
+                  <div className="h-14 rounded-xl bg-black/25 border border-white/8 flex flex-col justify-center gap-1.5 px-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] text-white font-mono-num">
                         Hold ◯ / Space
@@ -2157,6 +2259,7 @@ export default function App() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
