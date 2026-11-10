@@ -210,40 +210,91 @@ export function createPitchTexture(maxAnisotropy: number = 4): THREE.CanvasTextu
 
 export function createSoccerBallTexture(maxAnisotropy: number = 4): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = 1024;
+  canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#F5F5F4';
-  ctx.fillRect(0, 0, 512, 256);
+  // Warm ivory leather base with subtle 3D panel pillowing
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, 512);
+  baseGrad.addColorStop(0, '#FAFAF9');
+  baseGrad.addColorStop(0.5, '#F5F5F4');
+  baseGrad.addColorStop(1, '#E7E5E4');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, 1024, 512);
 
-  ctx.fillStyle = '#C92A2A';
-  ctx.fillRect(0, 58, 512, 10);
-  ctx.fillStyle = '#F5C445';
-  ctx.fillRect(0, 68, 512, 10);
-  ctx.fillStyle = '#1B6B45';
-  ctx.fillRect(0, 78, 512, 10);
+  const drawPentagon = (cx: number, cy: number, radius: number, rot: number = -Math.PI / 2) => {
+    ctx.save();
+    // Subtle recessed seam shadow around pentagon
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = rot + (i * Math.PI * 2) / 5;
+      const px = cx + Math.cos(a) * (radius + 4);
+      const py = cy + Math.sin(a) * (radius + 4);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(28, 25, 23, 0.22)';
+    ctx.fill();
 
-  const spots = [
-    [64, 128],
-    [192, 64],
-    [192, 192],
-    [320, 128],
-    [448, 64],
-    [448, 192],
+    // Main dark leather pentagon panel
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = rot + (i * Math.PI * 2) / 5;
+      const px = cx + Math.cos(a) * radius;
+      const py = cy + Math.sin(a) * radius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const pGrad = ctx.createRadialGradient(cx - radius * 0.25, cy - radius * 0.25, 4, cx, cy, radius);
+    pGrad.addColorStop(0, '#36322E');
+    pGrad.addColorStop(0.45, '#1C1917');
+    pGrad.addColorStop(1, '#0C0A09');
+    ctx.fillStyle = pGrad;
+    ctx.fill();
+
+    // radiate hexagon seam lines from pentagon vertices
+    ctx.strokeStyle = '#44403C';
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const a = rot + (i * Math.PI * 2) / 5;
+      const x1 = cx + Math.cos(a) * (radius - 1);
+      const y1 = cy + Math.sin(a) * (radius - 1);
+      const x2 = cx + Math.cos(a) * (radius * 1.95);
+      const y2 = cy + Math.sin(a) * (radius * 1.95);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const pentagonCenters: [number, number, number][] = [
+    [128, 136, -Math.PI / 2],
+    [384, 136, -Math.PI / 2],
+    [640, 136, -Math.PI / 2],
+    [896, 136, -Math.PI / 2],
+    [256, 376, Math.PI / 2],
+    [512, 376, Math.PI / 2],
+    [768, 376, Math.PI / 2],
+    [0, 376, Math.PI / 2],
+    [1024, 376, Math.PI / 2],
   ];
-  spots.forEach(([x, y]) => {
-    drawFivePointStar(ctx, x, y, 5, 26, 12, '#1C1917');
+
+  pentagonCenters.forEach(([x, y, rot]) => {
+    drawPentagon(x, y, 56, rot);
   });
 
-  ctx.strokeStyle = '#57534E';
-  ctx.lineWidth = 3.5;
-  for (let x = 0; x < 512; x += 64) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x + 32, 256);
-    ctx.stroke();
-  }
+  // Subtle gold championship ring accent
+  ctx.strokeStyle = 'rgba(217, 167, 74, 0.55)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, 256);
+  ctx.lineTo(1024, 256);
+  ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

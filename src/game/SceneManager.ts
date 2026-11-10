@@ -1060,8 +1060,8 @@ export class SceneManager {
       possessionTeam: 'player',
       stamina: 100,
       shotCharge: 0,
-      statusBannerText: `Level ${cup.level} (${cup.name}) · GH₵ ${cup.stakeAmountGhc.toLocaleString()} Stakes · ${cup.difficultyTag}`,
-      statusBannerSubtext: `${cup.playstyleLabel}`,
+      statusBannerText: '',
+      statusBannerSubtext: '',
       statusBannerType: 'neutral',
     };
 
@@ -2155,19 +2155,83 @@ export class SceneManager {
     this.updateCamera(dt, elapsed);
   }
 
+  private introBallProgress: number | null = 0;
+
+  public setIntroBallProgress(progress: number | null) {
+    this.introBallProgress = progress;
+    if (progress === null) {
+      this.ballMesh.scale.setScalar(1.0);
+      if (this.state.phase === 'title') {
+        this.ballPos.set(0.52, 0.24, 5.75);
+        this.ballMesh.position.copy(this.ballPos);
+        this.ballShadow.position.set(this.ballPos.x, 0.02, this.ballPos.z);
+        this.ballShadow.scale.set(1, 1, 1);
+      }
+    }
+  }
+
   private updateTitleDemo(dt: number, elapsed: number) {
-    // Frame the sculpted 3D Ghanaian character up close with gentle studio sway, showing the 5v5 squad & Trophy Cup behind
     this.titleOrbitAngle += dt * 0.35;
-    const swayX = Math.sin(this.titleOrbitAngle) * 1.3;
-    const swayY = 1.65 + Math.cos(this.titleOrbitAngle * 0.7) * 0.1;
     const aspectExtra =
       this.camera.aspect < 1.35 ? (1.35 - this.camera.aspect) * 3.6 : 0;
 
-    this.userActor.pos.set(0, 0, 5.2);
-    this.camera.position.set(swayX, swayY + aspectExtra * 0.15, 9.6 + aspectExtra);
-    this.camera.lookAt(0, 1.15, 2.5);
+    if (this.introBallProgress !== null) {
+      // Frame the live 3D pitch cleanly while the real 3D WebGL soccer ball rolls & bounces
+      // from left to right directly across the W - O - N - K - Y - E - N - D - I letters!
+      const p = THREE.MathUtils.clamp(this.introBallProgress, 0, 1);
+      this.userActor.pos.set(0, 0, -3.2);
+      this.userActor.facingAngle = Math.PI;
 
-    this.userActor.facingAngle = Math.PI + Math.sin(elapsed * 0.9) * 0.18;
+      this.camera.position.set(
+        (p - 0.5) * 0.85,
+        3.25 + aspectExtra * 0.15,
+        10.4 + aspectExtra * 0.65
+      );
+      this.camera.lookAt(0, 0.65, -1.5);
+      this.camera.updateMatrixWorld();
+
+      // Exact screen coordinates (ndcX: -0.60 -> +0.60, matching 20% -> 80% viewport width)
+      const ndcX = -0.6 + p * 1.2;
+      const bounceArc = Math.abs(Math.sin(p * Math.PI * 8));
+      const ndcY = 0.01 + bounceArc * 0.15;
+
+      _vec3A.set(ndcX, ndcY, 0.5).unproject(this.camera);
+      _vec3A.sub(this.camera.position).normalize();
+      this.ballPos.copy(this.camera.position).addScaledVector(_vec3A, 3.05);
+      this.ballMesh.position.copy(this.ballPos);
+      this.ballMesh.scale.setScalar(1.48);
+      this.ballMesh.rotation.set(
+        p * Math.PI * 5 + elapsed * 1.8,
+        p * Math.PI * 4,
+        -p * Math.PI * 10
+      );
+
+      // Project contact shadow onto the 3D turf directly below the 3D ball
+      _vec3B.set(ndcX, -0.09, 0.5).unproject(this.camera);
+      _vec3B.sub(this.camera.position).normalize();
+      const tGround = (0.02 - this.camera.position.y) / _vec3B.y;
+      if (tGround > 0) {
+        this.ballShadow.position
+          .copy(this.camera.position)
+          .addScaledVector(_vec3B, tGround);
+        const shadowScale = Math.max(0.55, 1.35 - bounceArc * 0.55);
+        this.ballShadow.scale.set(shadowScale, shadowScale, 1);
+      }
+    } else {
+      this.ballMesh.scale.setScalar(1.0);
+      // Frame the sculpted 3D Ghanaian character up close with gentle studio sway, showing the 5v5 squad & Trophy Cup behind
+      const swayX = Math.sin(this.titleOrbitAngle) * 1.3;
+      const swayY = 1.65 + Math.cos(this.titleOrbitAngle * 0.7) * 0.1;
+
+      this.userActor.pos.set(0, 0, 5.2);
+      this.camera.position.set(
+        swayX,
+        swayY + aspectExtra * 0.15,
+        9.6 + aspectExtra
+      );
+      this.camera.lookAt(0, 1.15, 2.5);
+      this.userActor.facingAngle = Math.PI + Math.sin(elapsed * 0.9) * 0.18;
+    }
 
     for (const a of this.actors) {
       a.animPhase += dt * 2.6;
@@ -2969,7 +3033,7 @@ export class SceneManager {
           focusZ * 0.78 + this.camVelLead.z * 0.65
         );
         targetFov = THREE.MathUtils.lerp(46.5, 41.5, this.currentLiveZoom);
-        nextZoneLabel = 'Tele Broadcast Zoom';
+        nextZoneLabel = 'Wide';
       } else if (preset === 'goal_line') {
         // End-to-End Pro Action Cam with dynamic live zoom
         const zoomH = THREE.MathUtils.lerp(6.4, 4.8, this.currentLiveZoom) + aspectBoost * 0.6;
@@ -2985,10 +3049,9 @@ export class SceneManager {
           focusZ - 7.5 + this.camVelLead.z * 0.75
         );
         targetFov = THREE.MathUtils.lerp(50, 44, this.currentLiveZoom);
-        nextZoneLabel = 'Pro Action Zoom';
+        nextZoneLabel = 'Pro';
       } else {
         // Default 'street_follow': Dynamic Football Live-Zoom Camera
-        // Wide & clear in midfield so switching/passing is effortless; zooms in smoothly inside the box & on 1v1 tackles!
         const camHeight =
           THREE.MathUtils.lerp(11.2, 7.3, this.currentLiveZoom) +
           aspectBoost * 0.85;
@@ -3005,7 +3068,6 @@ export class SceneManager {
           Math.min(24.2, focusZ * 0.78 + camBackDist - this.camVelLead.z * 0.2)
         );
 
-        // When entering the North attacking box, subtly bias lookAt toward the North Goalmouth
         const lookZ =
           focusZ < -7.0
             ? THREE.MathUtils.lerp(focusZ - 4.8, -15.8, 0.45)
@@ -3018,16 +3080,7 @@ export class SceneManager {
         );
 
         targetFov = THREE.MathUtils.lerp(47.0, 41.5, this.currentLiveZoom);
-
-        if (focusZ < -7.2) {
-          nextZoneLabel = 'Box Live Zoom';
-        } else if (focusZ > 7.2) {
-          nextZoneLabel = 'Defense Live Zoom';
-        } else if (Math.abs(focusX) > 6.0) {
-          nextZoneLabel = 'Wing Live Zoom';
-        } else {
-          nextZoneLabel = 'Midfield Live Zoom';
-        }
+        nextZoneLabel = 'Broadcast';
 
         targetRoll = THREE.MathUtils.clamp(-this.camVelLead.x * 0.0035, -0.016, 0.016);
       }

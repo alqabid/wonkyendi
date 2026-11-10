@@ -25,15 +25,13 @@ const INITIAL_GAME_STATE: GutterMatchState = {
   autoTackleEnabled: true,
   stamina: 100,
   shotCharge: 0,
-  statusBannerText:
-    'Place the Cup on the table — 5v5 high-stakes match with coordinated multi-camera & celebrations!',
-  statusBannerSubtext:
-    'Press ✕ to Tackle/Pass · Press ◯ once to Slide, twice to Cut & Slide',
+  statusBannerText: '',
+  statusBannerSubtext: '',
   statusBannerType: 'neutral',
   selectedJersey: 'green_accra',
   isMuted: false,
   cameraPreset: 'street_follow',
-  activeCameraZone: 'Midfield Live Zoom',
+  activeCameraZone: 'Broadcast',
   celebrationMove: 'run',
   lastScorerName: 'Nii Kudus',
   lastScoringTeam: 'player',
@@ -472,6 +470,10 @@ export default function App() {
   const [inEngineIconUrl, setInEngineIconUrl] = useState<string>(
     '/wonkyendi-icon.svg'
   );
+  const [introLoader, setIntroLoader] = useState<{
+    mode: 'initial' | 'kickoff' | null;
+    progress: number;
+  }>({ mode: 'initial', progress: 0 });
 
   // Continuously detect exact screen width & height of the preview/device container
   useEffect(() => {
@@ -519,6 +521,50 @@ export default function App() {
       sceneManagerRef.current = null;
     };
   }, []);
+
+  // Animate the WONKYENDI Ball-Spelling Loader from left (0) to right (1) over the live 3D pitch
+  useEffect(() => {
+    if (!introLoader.mode) {
+      sceneManagerRef.current?.setIntroBallProgress(null);
+      return;
+    }
+
+    const durationMs = introLoader.mode === 'initial' ? 2850 : 1950;
+    const holdAfterCompleteMs = 340;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const rawP = Math.min(1, elapsed / durationMs);
+      // Smooth ease-in-out so the ball rolls steadily across all 9 letters W-O-N-K-Y-E-N-D-I
+      const easedP =
+        rawP < 0.5
+          ? 2 * rawP * rawP
+          : 1 - Math.pow(-2 * rawP + 2, 2) / 2;
+
+      setIntroLoader((prev) =>
+        prev.mode ? { ...prev, progress: easedP } : prev
+      );
+      sceneManagerRef.current?.setIntroBallProgress(easedP);
+
+      if (elapsed < durationMs + holdAfterCompleteMs) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        const finishedMode = introLoader.mode;
+        sceneManagerRef.current?.setIntroBallProgress(null);
+        setIntroLoader({ mode: null, progress: 1 });
+        if (finishedMode === 'kickoff') {
+          sceneManagerRef.current?.startNewMatch();
+        }
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+    };
+  }, [introLoader.mode]);
 
   // Outfield switchable stars (first 4 of the 5-man squad)
   const outfieldSquad = GHANA_PLAYERS.slice(0, 4);
@@ -577,12 +623,13 @@ export default function App() {
     } catch {
       // Ignore if browser does not allow orientation lock without fullscreen
     }
-    sceneManagerRef.current?.startNewMatch();
+    setIntroLoader({ mode: 'kickoff', progress: 0 });
   };
 
   // Safe inner dimensions for the FitStageBox so nothing ever clips or overflows on any screen
   const safeW = Math.max(280, vw - (layoutMode === 'mobile' ? 14 : 28));
   const safeH = Math.max(240, vh - (layoutMode === 'mobile' ? 12 : 24));
+  const wonkyendiLetters = ['W', 'O', 'N', 'K', 'Y', 'E', 'N', 'D', 'I'];
 
   return (
     <div
@@ -612,7 +659,7 @@ export default function App() {
               }
         }
       >
-        {/* Isolated Live 3D Park & Sculpted Character WebGL Canvas */}
+        {/* Isolated Live 3D Park & Sculpted Character WebGL Canvas (Same 3D Pitch in the Game!) */}
         <div
           ref={canvasMountRef}
           className="absolute inset-0 w-full h-full"
@@ -620,11 +667,119 @@ export default function App() {
         />
 
         {/* =====================================================================
+            0. STARTING 3D BALL-SPELLING LOADING ANIMATION OVER THE LIVE 3D PITCH
+               The real 3D WebGL soccer ball rolls & bounces from left to right across
+               the live 3D pitch while the letters W - O - N - K - Y - E - N - D - I spell out!
+           ===================================================================== */}
+        {introLoader.mode !== null && (
+          <div className="relative z-30 w-full h-full flex flex-col justify-between py-4 px-4 pointer-events-auto overflow-hidden">
+            {/* Top Welcome Pill */}
+            <div className="flex justify-center">
+              <div className="glass-panel rounded-full px-4 py-1.5 flex items-center gap-2.5">
+                <GhanaFlagBadge className="w-5 h-3.5" />
+                <span className="text-xs sm:text-sm font-display font-medium text-white">
+                  Welcome to Ghanaian Game
+                </span>
+              </div>
+            </div>
+
+            {/* Center W-O-N-K-Y-E-N-D-I Letters Spelled Directly Over the Live 3D Pitch as the 3D Ball Passes */}
+            <div className="relative w-full h-32 pointer-events-none">
+              {wonkyendiLetters.map((letter, idx) => {
+                const threshold = idx / (wonkyendiLetters.length - 1);
+                const isSpelled = introLoader.progress >= threshold - 0.02;
+                const distFromBall = Math.abs(introLoader.progress - threshold);
+                const isBallTouching = distFromBall < 0.085;
+                const leftPct = 20 + threshold * 60;
+                const popLift = isBallTouching ? -8 : isSpelled ? 0 : 18;
+                const scaleVal = isBallTouching
+                  ? 1.24
+                  : isSpelled
+                  ? 1.0
+                  : 0.4;
+
+                return (
+                  <div
+                    key={`${letter}-${idx}`}
+                    className="absolute top-[58%] flex flex-col items-center justify-center"
+                    style={{
+                      left: `${leftPct}%`,
+                      transform: 'translate(-50%, -50%)',
+                    }}
+                  >
+                    <span
+                      className={`font-display font-bold text-3xl sm:text-5xl tracking-tight transition-all duration-150 ${
+                        isBallTouching
+                          ? 'text-[#F5D08A] drop-shadow-[0_4px_16px_rgba(245,208,138,0.85)]'
+                          : isSpelled
+                          ? 'text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]'
+                          : 'text-white/0'
+                      }`}
+                      style={{
+                        opacity: isSpelled ? 1 : 0,
+                        transform: `translateY(${popLift}px) scale(${scaleVal})`,
+                      }}
+                    >
+                      {letter}
+                    </span>
+
+                    <span
+                      className={`w-5 sm:w-6 h-1 rounded-full mt-1.5 transition-all duration-150 ${
+                        isBallTouching
+                          ? 'bg-[#F5D08A] scale-x-125'
+                          : isSpelled
+                          ? idx < 3
+                            ? 'bg-[#C92A2A]'
+                            : idx < 6
+                            ? 'bg-[#F5C445]'
+                            : 'bg-[#1B6B45]'
+                          : 'bg-transparent'
+                      }`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Bottom Clean Loading Bar & Skip Button */}
+            <div className="flex justify-center">
+              <div className="glass-panel rounded-full px-4 py-1.5 w-full max-w-md flex items-center gap-3">
+                <div className="flex-1 h-2 rounded-full glass-well overflow-hidden p-0.5">
+                  <div
+                    className="h-full rounded-full bg-[#F5D08A] transition-all duration-75"
+                    style={{
+                      width: `${Math.round(introLoader.progress * 100)}%`,
+                    }}
+                  />
+                </div>
+                <span className="text-xs font-mono-num text-[#F5D08A] w-9 text-right">
+                  {Math.round(introLoader.progress * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const finishedMode = introLoader.mode;
+                    sceneManagerRef.current?.setIntroBallProgress(null);
+                    setIntroLoader({ mode: null, progress: 1 });
+                    if (finishedMode === 'kickoff') {
+                      sceneManagerRef.current?.startNewMatch();
+                    }
+                  }}
+                  className="glass-well rounded-full px-3 py-0.5 text-[11px] font-medium text-stone-200 hover:text-white cursor-pointer"
+                >
+                  Skip
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =====================================================================
             1. FRONT UI — AUTOMATIC SCREEN-SIZE STRUCTURING (MOBILE LANDSCAPE, TABLET, DESKTOP)
                Uses FitStageBox so the Top Bar, Center Cards, and Bottom "Play for Cup"
                Button are 100% visible inside the viewport on every screen size!
            ===================================================================== */}
-        {gameState.phase === 'title' && (
+        {gameState.phase === 'title' && introLoader.mode === null && (
           <div className="relative z-10 w-full h-full flex items-center justify-center pointer-events-none overflow-hidden">
             {layoutMode === 'mobile' && (
               /* -----------------------------------------------------------------
@@ -650,8 +805,8 @@ export default function App() {
                       Wonkyendi
                     </span>
                     <span className="text-white/30 text-[10px]">·</span>
-                    <span className="text-[11px] text-[#F5D08A] font-mono-num">
-                      {currentCup.levelBadge} · {currentCup.difficultyTag}
+                    <span className="text-[11px] text-[#F5D08A]">
+                      Welcome to Ghanaian Game
                     </span>
                   </div>
 
@@ -799,8 +954,8 @@ export default function App() {
                         <div className="text-sm font-display font-semibold text-white truncate">
                           {currentProfile.name}
                         </div>
-                        <div className="text-[10px] text-stone-300 truncate">
-                          {currentCup.playstyleLabel}
+                        <div className="text-[10px] text-stone-300 truncate font-mono-num">
+                          {currentProfile.position} · {currentProfile.ovr} OVR
                         </div>
 
                         <div className="grid grid-cols-3 gap-1.5 mt-1.5">
@@ -878,8 +1033,7 @@ export default function App() {
                     >
                       <TrophyCupSvg color="#1C1917" className="w-4 h-4" />
                       <span>
-                        Play Lv.{currentCup.level} Cup (₵
-                        {currentCup.stakeAmountGhc} · {currentCup.difficultyTag})
+                        Play Match · ₵{currentCup.stakeAmountGhc}
                       </span>
                     </button>
 
@@ -920,8 +1074,8 @@ export default function App() {
                     Wonkyendi
                   </span>
                   <span className="text-white/30 text-xs">·</span>
-                  <span className="text-xs text-stone-300">
-                    {currentCup.levelBadge} · {currentCup.difficultyTag}
+                  <span className="text-xs text-[#F5D08A]">
+                    Welcome to Ghanaian Game
                   </span>
                 </div>
 
@@ -1078,8 +1232,8 @@ export default function App() {
                         <div className="text-lg font-display font-medium text-white leading-tight">
                           {currentProfile.name}
                         </div>
-                        <div className="text-[11px] text-stone-300 mb-2.5">
-                          {currentProfile.hometown} · {currentCup.difficultyTag}
+                        <div className="text-[11px] text-stone-300 mb-2.5 font-mono-num">
+                          {currentProfile.position} · {currentProfile.ovr} OVR
                         </div>
 
                         <div className="grid grid-cols-3 gap-1.5">
@@ -1194,13 +1348,12 @@ export default function App() {
 
                   <button
                     type="button"
-                    onClick={() => sceneManagerRef.current?.startNewMatch()}
+                    onClick={handleStartMatchWithLandscape}
                     className="px-6 py-2.5 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-semibold text-sm shadow-lg flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <TrophyCupSvg color="#1C1917" className="w-4 h-4" />
                     <span>
-                      Play Lv.{currentCup.level} Cup (₵
-                      {currentCup.stakeAmountGhc})
+                      Play Match · ₵{currentCup.stakeAmountGhc}
                     </span>
                   </button>
 
@@ -1241,12 +1394,8 @@ export default function App() {
                     Wonkyendi
                   </span>
                   <span className="text-white/30 text-xs">·</span>
-                  <span className="text-xs text-[#F5D08A] font-mono-num">
-                    {currentCup.levelBadge}
-                  </span>
-                  <span className="text-white/30 text-xs">·</span>
-                  <span className="text-xs text-stone-300">
-                    {currentCup.difficultyTag}
+                  <span className="text-xs text-[#F5D08A]">
+                    Welcome to Ghanaian Game
                   </span>
                 </div>
 
@@ -1393,10 +1542,10 @@ export default function App() {
                 <div className="col-span-4 flex justify-center">
                   <div className="glass-panel rounded-[999px] px-6 py-5 w-full max-w-[285px] flex flex-col items-center text-center">
                     <div className="text-base font-display font-medium text-white">
-                      5v5 Squad Stats
+                      Player Stats
                     </div>
-                    <div className="text-xs text-stone-400 mt-0.5">
-                      {currentProfile.nickname} · #{currentProfile.number}
+                    <div className="text-xs text-stone-400 mt-0.5 font-mono-num">
+                      #{currentProfile.number} · {currentProfile.position}
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 w-full my-3">
@@ -1465,8 +1614,8 @@ export default function App() {
                     <div className="text-xl font-display font-medium text-white tracking-tight">
                       {currentProfile.name}
                     </div>
-                    <div className="text-xs text-stone-300 mt-0.5">
-                      {currentProfile.hometown} · {currentCup.playstyleLabel}
+                    <div className="text-xs text-stone-300 mt-0.5 font-mono-num">
+                      {currentProfile.position} · {currentProfile.ovr} OVR
                     </div>
 
                     <div className="flex items-center justify-center gap-3 mt-3.5">
@@ -1551,13 +1700,12 @@ export default function App() {
 
                   <button
                     type="button"
-                    onClick={() => sceneManagerRef.current?.startNewMatch()}
+                    onClick={handleStartMatchWithLandscape}
                     className="px-7 py-2.5 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-semibold text-sm shadow-lg flex items-center gap-2 transition-colors cursor-pointer"
                   >
                     <TrophyCupSvg color="#1C1917" className="w-4 h-4" />
                     <span>
-                      Play Lv.{currentCup.level} Cup (₵
-                      {currentCup.stakeAmountGhc} · {currentCup.difficultyTag})
+                      Play Match · ₵{currentCup.stakeAmountGhc}
                     </span>
                   </button>
 
@@ -1676,7 +1824,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Interactive 5-Man Squad Quick-Switch Strip + Live Status Callout */}
+            {/* Interactive 5-Man Squad Quick-Switch Strip */}
             <div className="flex flex-wrap items-center justify-center gap-1.5 pointer-events-auto">
               <div className="glass-panel rounded-full px-1.5 py-0.5 flex items-center gap-1">
                 {outfieldSquad.map((p) => {
@@ -1699,10 +1847,6 @@ export default function App() {
                   );
                 })}
               </div>
-
-              <div className="glass-panel rounded-full px-3 py-0.5 text-[11px] text-stone-200 hidden md:block">
-                {gameState.statusBannerText}
-              </div>
             </div>
           </div>
 
@@ -1711,12 +1855,12 @@ export default function App() {
             <div className="w-full flex flex-col items-center gap-2 pb-1 pointer-events-auto">
               <div className="glass-panel rounded-[26px] px-4 py-3 max-w-xl w-full flex flex-col sm:flex-row items-center justify-between gap-2.5">
                 <div className="text-center sm:text-left">
-                  <div className="text-[10px] text-[#F5D08A] font-medium">
-                    Goal Celebration · Teammates Gathering
+                  <div className="text-[10px] text-[#F5D08A] font-semibold">
+                    GOAL!
                   </div>
                   <div className="text-sm sm:text-base font-display font-medium text-white">
-                    {gameState.lastScorerName} Scored! ({gameState.playerScore}{' '}
-                    - {gameState.rivalScore})
+                    {gameState.lastScorerName} ({gameState.playerScore} -{' '}
+                    {gameState.rivalScore})
                   </div>
                 </div>
 
