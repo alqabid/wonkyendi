@@ -1,10 +1,24 @@
 export type GamePhase =
   | 'title'
   | 'playing'
+  | 'var_review'
   | 'goal_scored'
   | 'paused'
   | 'victory'
   | 'gameover';
+
+export interface VarReviewInfo {
+  checkType: 'offside' | 'penalty' | 'goal_line';
+  stage: 'checking' | 'decision';
+  headline: string;
+  detail: string;
+  verdict:
+    | 'goal_stands'
+    | 'no_goal_offside'
+    | 'penalty_awarded'
+    | 'clean_tackle';
+  beneficiaryTeam: 'player' | 'rival';
+}
 
 export type CupStakeId = 'brass_cup' | 'gold_cup' | 'supreme_cup';
 
@@ -84,6 +98,7 @@ export interface GutterMatchState {
   lastScorerName: string;
   lastScoringTeam: 'player' | 'rival';
   hudCollapsed: boolean;
+  varReview?: VarReviewInfo | null;
 }
 
 export const CUP_STAKES: CupStakeOption[] = [

@@ -398,8 +398,15 @@ function GlassVirtualJoystick({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerId.current !== null && activePointerId.current !== e.pointerId) {
+      return;
+    }
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture errors on synthetic events
+    }
     activePointerId.current = e.pointerId;
     updateVectorFromClient(e.clientX, e.clientY);
   };
@@ -413,6 +420,13 @@ function GlassVirtualJoystick({
   const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
     if (activePointerId.current !== e.pointerId) return;
     e.stopPropagation();
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
     activePointerId.current = null;
     setKnobOffset({ x: 0, y: 0 });
     onMove(0, 0);
@@ -425,7 +439,12 @@ function GlassVirtualJoystick({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUpOrCancel}
       onPointerCancel={handlePointerUpOrCancel}
-      className="relative w-26 h-26 sm:w-28 sm:h-28 rounded-full glass-panel flex items-center justify-center touch-none cursor-pointer"
+      onLostPointerCapture={() => {
+        activePointerId.current = null;
+        setKnobOffset({ x: 0, y: 0 });
+        onMove(0, 0);
+      }}
+      className="relative w-26 h-26 sm:w-28 sm:h-28 rounded-full glass-panel flex items-center justify-center touch-none select-none cursor-pointer"
       aria-label="Movement Joystick"
     >
       <span className="absolute top-1.5 text-[9px] text-white/45 pointer-events-none">
@@ -467,6 +486,7 @@ export default function App() {
     detectTouchDevice()
   );
   const [isHowToPlayOpen, setIsHowToPlayOpen] = useState<boolean>(false);
+  const [isHoldingTackleBtn, setIsHoldingTackleBtn] = useState<boolean>(false);
   const [inEngineIconUrl, setInEngineIconUrl] = useState<string>(
     '/wonkyendi-icon.svg'
   );
@@ -522,22 +542,21 @@ export default function App() {
     };
   }, []);
 
-  // Animate the WONKYENDI Ball-Spelling Loader from left (0) to right (1) over the live 3D pitch
+  // Animate the WONKYENDI 3D Ball-Spelling Animation only on initial app open
   useEffect(() => {
     if (!introLoader.mode) {
       sceneManagerRef.current?.setIntroBallProgress(null);
       return;
     }
 
-    const durationMs = introLoader.mode === 'initial' ? 2850 : 1950;
-    const holdAfterCompleteMs = 340;
+    const durationMs = 2650;
+    const holdAfterCompleteMs = 320;
     const startTime = performance.now();
     let rafId = 0;
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
       const rawP = Math.min(1, elapsed / durationMs);
-      // Smooth ease-in-out so the ball rolls steadily across all 9 letters W-O-N-K-Y-E-N-D-I
       const easedP =
         rawP < 0.5
           ? 2 * rawP * rawP
@@ -551,12 +570,8 @@ export default function App() {
       if (elapsed < durationMs + holdAfterCompleteMs) {
         rafId = requestAnimationFrame(tick);
       } else {
-        const finishedMode = introLoader.mode;
         sceneManagerRef.current?.setIntroBallProgress(null);
         setIntroLoader({ mode: null, progress: 1 });
-        if (finishedMode === 'kickoff') {
-          sceneManagerRef.current?.startNewMatch();
-        }
       }
     };
 
@@ -623,7 +638,7 @@ export default function App() {
     } catch {
       // Ignore if browser does not allow orientation lock without fullscreen
     }
-    setIntroLoader({ mode: 'kickoff', progress: 0 });
+    sceneManagerRef.current?.startNewMatch();
   };
 
   // Safe inner dimensions for the FitStageBox so nothing ever clips or overflows on any screen
@@ -667,23 +682,13 @@ export default function App() {
         />
 
         {/* =====================================================================
-            0. STARTING 3D BALL-SPELLING LOADING ANIMATION OVER THE LIVE 3D PITCH
-               The real 3D WebGL soccer ball rolls & bounces from left to right across
-               the live 3D pitch while the letters W - O - N - K - Y - E - N - D - I spell out!
+            0. INITIAL STARTUP 3D BALL-SPELLING ANIMATION OVER THE LIVE 3D PITCH
+               Plays only when first opening the game — pure 3D ball rolling &
+               bouncing across the live 3D pitch while W - O - N - K - Y - E - N - D - I
+               spells out in big, bold, 3D white letters!
            ===================================================================== */}
         {introLoader.mode !== null && (
-          <div className="relative z-30 w-full h-full flex flex-col justify-between py-4 px-4 pointer-events-auto overflow-hidden">
-            {/* Top Welcome Pill */}
-            <div className="flex justify-center">
-              <div className="glass-panel rounded-full px-4 py-1.5 flex items-center gap-2.5">
-                <GhanaFlagBadge className="w-5 h-3.5" />
-                <span className="text-xs sm:text-sm font-display font-medium text-white">
-                  Welcome to Ghanaian Game
-                </span>
-              </div>
-            </div>
-
-            {/* Center Big, Bold, 3D White W-O-N-K-Y-E-N-D-I Letters Spelled Over the Live 3D Pitch */}
+          <div className="relative z-30 w-full h-full flex items-center justify-center pointer-events-none overflow-hidden">
             <div className="relative w-full h-40 pointer-events-none">
               {wonkyendiLetters.map((letter, idx) => {
                 const threshold = idx / (wonkyendiLetters.length - 1);
@@ -733,37 +738,6 @@ export default function App() {
                   </div>
                 );
               })}
-            </div>
-
-            {/* Bottom Clean Loading Bar & Skip Button */}
-            <div className="flex justify-center">
-              <div className="glass-panel rounded-full px-4 py-1.5 w-full max-w-md flex items-center gap-3">
-                <div className="flex-1 h-2 rounded-full glass-well overflow-hidden p-0.5">
-                  <div
-                    className="h-full rounded-full bg-[#F5D08A] transition-all duration-75"
-                    style={{
-                      width: `${Math.round(introLoader.progress * 100)}%`,
-                    }}
-                  />
-                </div>
-                <span className="text-xs font-mono-num text-[#F5D08A] w-9 text-right">
-                  {Math.round(introLoader.progress * 100)}%
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const finishedMode = introLoader.mode;
-                    sceneManagerRef.current?.setIntroBallProgress(null);
-                    setIntroLoader({ mode: null, progress: 1 });
-                    if (finishedMode === 'kickoff') {
-                      sceneManagerRef.current?.startNewMatch();
-                    }
-                  }}
-                  className="glass-well rounded-full px-3 py-0.5 text-[11px] font-medium text-stone-200 hover:text-white cursor-pointer"
-                >
-                  Skip
-                </button>
-              </div>
             </div>
           </div>
         )}
@@ -1944,16 +1918,34 @@ export default function App() {
                 />
               </div>
 
-              {/* RIGHT: Colorless Glass Diamond Action Cluster */}
-              <div className="relative w-32 h-32 sm:w-36 sm:h-36 pointer-events-auto touch-none">
+              {/* RIGHT: Multi-Touch Colorless Glass Diamond Action Cluster */}
+              <div className="relative w-32 h-32 sm:w-36 sm:h-36 pointer-events-auto touch-none select-none">
                 {/* TOP: △ Switch Player (or Skill Burst when holding ball) */}
                 <button
                   type="button"
                   onPointerDown={(e) => {
                     e.stopPropagation();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore
+                    }
                     sceneManagerRef.current?.triggerTouchSwitchOrSkill();
                   }}
-                  className="absolute top-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex flex-col items-center justify-center cursor-pointer"
+                  onPointerUp={(e) => {
+                    e.stopPropagation();
+                    try {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    } catch {
+                      // Ignore
+                    }
+                  }}
+                  onPointerCancel={(e) => {
+                    e.stopPropagation();
+                  }}
+                  className="absolute top-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex flex-col items-center justify-center touch-none select-none cursor-pointer"
                 >
                   <span className="text-xs font-semibold leading-none">△</span>
                   <span className="text-[8px] text-stone-300 mt-0.5">
@@ -1966,20 +1958,32 @@ export default function App() {
                   type="button"
                   onPointerDown={(e) => {
                     e.stopPropagation();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore
+                    }
                     sceneManagerRef.current?.setTouchSprint(true);
                   }}
                   onPointerUp={(e) => {
                     e.stopPropagation();
+                    try {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    } catch {
+                      // Ignore
+                    }
                     sceneManagerRef.current?.setTouchSprint(false);
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
                     sceneManagerRef.current?.setTouchSprint(false);
                   }}
-                  onPointerLeave={() => {
+                  onLostPointerCapture={() => {
                     sceneManagerRef.current?.setTouchSprint(false);
                   }}
-                  className="absolute left-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex flex-col items-center justify-center cursor-pointer"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex flex-col items-center justify-center touch-none select-none cursor-pointer"
                 >
                   <FourPointStarSvg className="w-3 h-3 text-white" />
                   <span className="text-[8px] text-stone-300 mt-0.5">
@@ -1987,22 +1991,37 @@ export default function App() {
                   </span>
                 </button>
 
-                {/* RIGHT: ◯ Shoot (when attacking) OR Slide / 2x Cut-Slide (when defending) */}
+                {/* RIGHT: ◯ Dedicated Shoot Button (when attacking) OR Slide (when defending) */}
                 <button
                   type="button"
                   onPointerDown={(e) => {
                     e.stopPropagation();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore
+                    }
                     sceneManagerRef.current?.startTouchShotOrTackle();
                   }}
                   onPointerUp={(e) => {
                     e.stopPropagation();
+                    try {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    } catch {
+                      // Ignore
+                    }
                     sceneManagerRef.current?.endTouchShot();
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
                     sceneManagerRef.current?.endTouchShot();
                   }}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 w-12 h-12 sm:w-13 sm:h-13 rounded-full glass-panel glass-warm-ring active:scale-92 text-[#F5D08A] flex flex-col items-center justify-center cursor-pointer"
+                  onLostPointerCapture={() => {
+                    sceneManagerRef.current?.endTouchShot();
+                  }}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 w-12 h-12 sm:w-13 sm:h-13 rounded-full glass-panel glass-warm-ring active:scale-92 text-[#F5D08A] flex flex-col items-center justify-center touch-none select-none cursor-pointer"
                 >
                   <span className="text-xs font-semibold leading-none">◯</span>
                   <span className="text-[8px] text-white mt-0.5">
@@ -2010,17 +2029,48 @@ export default function App() {
                   </span>
                 </button>
 
-                {/* BOTTOM: ✕ Pass (when attacking) OR Normal Standing Tackle / Tag (when defending) */}
+                {/* BOTTOM: ✕ Tap once = Pass (when attacking) | Hold down = Force Tackle (when defending) */}
                 <button
                   type="button"
                   onPointerDown={(e) => {
                     e.stopPropagation();
-                    sceneManagerRef.current?.triggerTouchAction('pass');
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore
+                    }
+                    setIsHoldingTackleBtn(true);
+                    sceneManagerRef.current?.startTouchPassOrHoldTackle();
                   }}
-                  className="absolute bottom-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex flex-col items-center justify-center cursor-pointer"
+                  onPointerUp={(e) => {
+                    e.stopPropagation();
+                    try {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    } catch {
+                      // Ignore
+                    }
+                    setIsHoldingTackleBtn(false);
+                    sceneManagerRef.current?.endTouchPassOrHoldTackle();
+                  }}
+                  onPointerCancel={(e) => {
+                    e.stopPropagation();
+                    setIsHoldingTackleBtn(false);
+                    sceneManagerRef.current?.endTouchPassOrHoldTackle();
+                  }}
+                  onLostPointerCapture={() => {
+                    setIsHoldingTackleBtn(false);
+                    sceneManagerRef.current?.endTouchPassOrHoldTackle();
+                  }}
+                  className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 flex flex-col items-center justify-center touch-none select-none cursor-pointer transition-transform ${
+                    isHoldingTackleBtn && gameState.possessionTeam !== 'player'
+                      ? 'glass-warm-ring text-[#F5D08A] scale-95'
+                      : 'text-white'
+                  }`}
                 >
                   <span className="text-xs font-semibold leading-none">✕</span>
-                  <span className="text-[8px] text-stone-300 mt-0.5">
+                  <span className="text-[8px] text-stone-200 mt-0.5">
                     {gameState.possessionTeam === 'player' ? 'Pass' : 'Tackle'}
                   </span>
                 </button>
@@ -2256,11 +2306,11 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 2. TAG TACKLE & PASS VISUAL CARD */}
+                {/* 2. HOLD TACKLE & TAP PASS VISUAL CARD */}
                 <div className="glass-well rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-white">
-                      2. Tag Tackle &amp; Pass
+                      2. Hold Tackle &amp; Pass
                     </span>
                     <span className="text-[10px] font-mono-num text-[#F5D08A] px-2 py-0.5 rounded-full bg-white/5">
                       ✕ · X / E
@@ -2279,12 +2329,12 @@ export default function App() {
 
                     <div className="flex flex-col gap-1 text-[10px]">
                       <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/8 text-white">
-                        <span className="text-[#F5D08A]">Defend:</span>
-                        <span>Tag Ball</span>
+                        <span className="text-[#F5D08A]">Hold:</span>
+                        <span>Force Tackle</span>
                       </div>
                       <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/8 text-stone-200">
-                        <span className="text-[#F5D08A]">Attack:</span>
-                        <span>Quick Pass</span>
+                        <span className="text-[#F5D08A]">Tap:</span>
+                        <span>Pass to Mates</span>
                       </div>
                     </div>
                   </div>
