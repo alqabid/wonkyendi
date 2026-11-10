@@ -2190,16 +2190,16 @@ export class SceneManager {
       this.camera.lookAt(0, 0.65, -1.5);
       this.camera.updateMatrixWorld();
 
-      // Exact screen coordinates (ndcX: -0.60 -> +0.60, matching 20% -> 80% viewport width)
-      const ndcX = -0.6 + p * 1.2;
+      // Exact screen coordinates (ndcX: -0.72 -> +0.72, matching 14% -> 86% viewport width)
+      const ndcX = -0.72 + p * 1.44;
       const bounceArc = Math.abs(Math.sin(p * Math.PI * 8));
-      const ndcY = 0.01 + bounceArc * 0.15;
+      const ndcY = 0.04 + bounceArc * 0.17;
 
       _vec3A.set(ndcX, ndcY, 0.5).unproject(this.camera);
       _vec3A.sub(this.camera.position).normalize();
-      this.ballPos.copy(this.camera.position).addScaledVector(_vec3A, 3.05);
+      this.ballPos.copy(this.camera.position).addScaledVector(_vec3A, 3.0);
       this.ballMesh.position.copy(this.ballPos);
-      this.ballMesh.scale.setScalar(1.48);
+      this.ballMesh.scale.setScalar(1.52);
       this.ballMesh.rotation.set(
         p * Math.PI * 5 + elapsed * 1.8,
         p * Math.PI * 4,
@@ -2207,7 +2207,7 @@ export class SceneManager {
       );
 
       // Project contact shadow onto the 3D turf directly below the 3D ball
-      _vec3B.set(ndcX, -0.09, 0.5).unproject(this.camera);
+      _vec3B.set(ndcX, -0.1, 0.5).unproject(this.camera);
       _vec3B.sub(this.camera.position).normalize();
       const tGround = (0.02 - this.camera.position.y) / _vec3B.y;
       if (tGround > 0) {

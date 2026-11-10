@@ -683,17 +683,17 @@ export default function App() {
               </div>
             </div>
 
-            {/* Center W-O-N-K-Y-E-N-D-I Letters Spelled Directly Over the Live 3D Pitch as the 3D Ball Passes */}
-            <div className="relative w-full h-32 pointer-events-none">
+            {/* Center Big, Bold, 3D White W-O-N-K-Y-E-N-D-I Letters Spelled Over the Live 3D Pitch */}
+            <div className="relative w-full h-40 pointer-events-none">
               {wonkyendiLetters.map((letter, idx) => {
                 const threshold = idx / (wonkyendiLetters.length - 1);
                 const isSpelled = introLoader.progress >= threshold - 0.02;
                 const distFromBall = Math.abs(introLoader.progress - threshold);
                 const isBallTouching = distFromBall < 0.085;
-                const leftPct = 20 + threshold * 60;
-                const popLift = isBallTouching ? -8 : isSpelled ? 0 : 18;
+                const leftPct = 14 + threshold * 72;
+                const popLift = isBallTouching ? -14 : isSpelled ? 0 : 22;
                 const scaleVal = isBallTouching
-                  ? 1.24
+                  ? 1.22
                   : isSpelled
                   ? 1.0
                   : 0.4;
@@ -708,25 +708,19 @@ export default function App() {
                     }}
                   >
                     <span
-                      className={`font-display font-bold text-3xl sm:text-5xl tracking-tight transition-all duration-150 ${
-                        isBallTouching
-                          ? 'text-[#F5D08A] drop-shadow-[0_4px_16px_rgba(245,208,138,0.85)]'
-                          : isSpelled
-                          ? 'text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]'
-                          : 'text-white/0'
-                      }`}
+                      className="wonkyendi-3d-letter text-5xl sm:text-7xl md:text-[5.4rem] select-none transition-all duration-150"
                       style={{
                         opacity: isSpelled ? 1 : 0,
-                        transform: `translateY(${popLift}px) scale(${scaleVal})`,
+                        transform: `perspective(520px) rotateX(8deg) translateY(${popLift}px) scale(${scaleVal})`,
                       }}
                     >
                       {letter}
                     </span>
 
                     <span
-                      className={`w-5 sm:w-6 h-1 rounded-full mt-1.5 transition-all duration-150 ${
+                      className={`w-6 sm:w-8 h-1.5 rounded-full mt-3 shadow-md transition-all duration-150 ${
                         isBallTouching
-                          ? 'bg-[#F5D08A] scale-x-125'
+                          ? 'bg-white scale-x-125'
                           : isSpelled
                           ? idx < 3
                             ? 'bg-[#C92A2A]'
@@ -801,8 +795,8 @@ export default function App() {
                       referrerPolicy="no-referrer"
                       className="w-6 h-6 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
                     />
-                    <span className="font-display font-semibold text-xs text-white">
-                      Wonkyendi
+                    <span className="wonkyendi-3d-title text-sm text-white">
+                      WONKYENDI
                     </span>
                     <span className="text-white/30 text-[10px]">·</span>
                     <span className="text-[11px] text-[#F5D08A]">
@@ -1070,8 +1064,8 @@ export default function App() {
                     referrerPolicy="no-referrer"
                     className="w-7 h-7 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
                   />
-                  <span className="font-display font-semibold text-sm text-white">
-                    Wonkyendi
+                  <span className="wonkyendi-3d-title text-base text-white">
+                    WONKYENDI
                   </span>
                   <span className="text-white/30 text-xs">·</span>
                   <span className="text-xs text-[#F5D08A]">
@@ -1390,8 +1384,8 @@ export default function App() {
                     referrerPolicy="no-referrer"
                     className="w-7.5 h-7.5 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
                   />
-                  <span className="font-display font-semibold text-base tracking-tight text-white">
-                    Wonkyendi
+                  <span className="wonkyendi-3d-title text-lg text-white">
+                    WONKYENDI
                   </span>
                   <span className="text-white/30 text-xs">·</span>
                   <span className="text-xs text-[#F5D08A]">

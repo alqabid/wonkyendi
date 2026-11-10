@@ -67,3 +67,38 @@
     inset 0 0 14px rgba(251, 191, 114, 0.25);
   border: 1.5px solid rgba(253, 224, 165, 0.65);
 }
+
+/* Big, bold, sculpted 3D white block lettering for WONKYENDI */
+.wonkyendi-3d-letter {
+  font-family: 'Archivo Black', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 900;
+  color: #FFFFFF;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  -webkit-text-stroke: 1.5px rgba(24, 23, 21, 0.65);
+  text-shadow:
+    0 1px 0 #F5F5F4,
+    0 2px 0 #E7E5E4,
+    0 3px 0 #D6D3D1,
+    0 4px 0 #A8A29E,
+    0 5px 0 #78716C,
+    0 6px 0 #57534E,
+    0 7px 0 #44403C,
+    0 8px 0 #292524,
+    0 9px 0 #1C1917,
+    0 14px 22px rgba(0, 0, 0, 0.78),
+    0 4px 8px rgba(0, 0, 0, 0.6);
+}
+
+.wonkyendi-3d-title {
+  font-family: 'Archivo Black', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 900;
+  color: #FFFFFF;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 1px 0 #E7E5E4,
+    0 2px 0 #A8A29E,
+    0 3px 0 #44403C,
+    0 5px 10px rgba(0, 0, 0, 0.65);
+}
+
