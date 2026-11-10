@@ -1285,8 +1285,8 @@ export class SceneManager {
 
   /**
    * ✕ Button (or X / E / J Key):
-   * - When attacking (team has ball): Tap once to pass cleanly from teammate to teammate!
-   * - When defending: Hold down your finger/hand on Tackle to forcefully press, charge in, and win the ball!
+   * - Attacking: Tap once to pass cleanly from teammate to teammate!
+   * - Defending: Hold down your finger/hand on Tackle to forcefully press, charge in, and win the ball!
    */
   public startTouchPassOrHoldTackle() {
     if (this.state.phase !== 'playing') return;
@@ -1312,45 +1312,7 @@ export class SceneManager {
     this.tackleForceContactTimer = 0;
   }
 
-  private triggerPassFromUser() {
-    // If a pass to a teammate is already in flight and the user taps Pass again, trap & relay immediately (one-touch passing!)
-    if (
-      !this.ballOwner &&
-      this.pendingPassTarget &&
-      this.pendingPassTarget.team === 'player'
-    ) {
-      const receiver = this.pendingPassTarget;
-      this.pendingPassTarget = null;
-      this.pendingPassTimer = 0;
-      this.ballOwner = receiver;
-      this.ballPos.set(receiver.pos.x, 0.24, receiver.pos.z);
-      if (this.userActor !== receiver && receiver.role !== 'keeper') {
-        this.switchActivePlayer(receiver.profileId, true);
-      }
-    }
-
-    const passer =
-      this.ballOwner && this.ballOwner.team === 'player'
-        ? this.ballOwner
-        : this.userActor;
-
-    if (this.ballOwner === passer) {
-      const targetMate = this.findBestTeammateForPass(passer);
-      if (targetMate) {
-        this.executePass(passer, targetMate, true);
-      }
-    }
-  }
-
-  /**
-   * ◯ Shoot Button (or Space / C Key):
-   * - Dedicated to shooting at the goalpost when your team has possession (or receiving a pass)
-   * - When defending: Slide tackle (1x Normal Slide, 2x Rapid Cut & Slide)
-   */
-  public startTouchShotOrTackle() {
-    if (this.state.phase !== 'playing') return;
-
-    // If a teammate pass is on the way, let the receiver trap it immediately to shoot!
+  private snapInFlightPassToReceiver() {
     if (
       !this.ballOwner &&
       this.pendingPassTarget &&
@@ -1372,14 +1334,271 @@ export class SceneManager {
     ) {
       this.switchActivePlayer(this.ballOwner.profileId, true);
     }
+  }
+
+  private triggerPassFromUser() {
+    this.snapInFlightPassToReceiver();
+
+    const passer =
+      this.ballOwner && this.ballOwner.team === 'player'
+        ? this.ballOwner
+        : this.userActor;
+
+    if (this.ballOwner === passer) {
+      const targetMate = this.findBestTeammateForPass(passer);
+      if (targetMate) {
+        this.executePass(passer, targetMate, true);
+      }
+    }
+  }
+
+  /**
+   * □ Square / Box Button (or Space / KeyK):
+   * - FC 24 Shot on Target (the scoring shot aimed accurately inside the goalposts!)
+   * - When defending: Holds sprint/press while held.
+   */
+  public startTouchSquareShot() {
+    if (this.state.phase !== 'playing') return;
+
+    this.snapInFlightPassToReceiver();
 
     if (this.ballOwner === this.userActor) {
       this.isChargingShot = true;
-      this.shotChargeValue = 0.32;
+      this.shotChargeValue = 0.35;
       this.syncState({ shotCharge: this.shotChargeValue });
+    } else {
+      this.touchSprintHeld = true;
+    }
+  }
+
+  public endTouchSquareShot() {
+    this.touchSprintHeld = false;
+    if (this.isChargingShot) {
+      if (this.ballOwner === this.userActor && this.state.phase === 'playing') {
+        this.releaseUserShot(Math.max(0.48, this.shotChargeValue));
+      }
+      this.isChargingShot = false;
+      this.shotChargeValue = 0;
+      this.aimArrowGroup.visible = false;
+      this.syncState({ shotCharge: 0 });
+    }
+  }
+
+  /**
+   * ◯ Circle Button (or KeyC):
+   * - Defending: Cut / Slide Tackle (1x Slide, 2x Heavy Cut & Knockdown)
+   * - Attacking: Plays a wide / lofted off-target shot or throw/clearance (not on target)
+   */
+  public triggerTouchCircleCutOrLob() {
+    if (this.state.phase !== 'playing') return;
+
+    const teamHasBall =
+      (this.ballOwner && this.ballOwner.team === 'player') ||
+      (this.pendingPassTarget && this.pendingPassTarget.team === 'player');
+
+    if (teamHasBall) {
+      this.snapInFlightPassToReceiver();
+      if (this.ballOwner === this.userActor) {
+        this.executeCircleOffTargetLob();
+      }
     } else {
       this.handleUserSlideInput();
     }
+  }
+
+  private executeCircleOffTargetLob() {
+    if (this.ballOwner !== this.userActor) return;
+
+    this.pendingPassTarget = null;
+    this.pendingPassTimer = 0;
+    this.ballOwner = null;
+    this.ballPickupLockTimer = 0.3;
+    this.userActor.kickTimer = 0.36;
+
+    // Aim wide / high outside the goalposts (±3.6m to ±4.8m, outside the ±2.4m posts) so Circle is an off-target lob/clearance
+    let sideSign = this.userActor.pos.x >= 0 ? 1 : -1;
+    if (this.touchMoveX < -0.2 || this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) {
+      sideSign = -1;
+    } else if (this.touchMoveX > 0.2 || this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) {
+      sideSign = 1;
+    }
+    const wideAimX = sideSign * (3.65 + Math.random() * 1.15);
+
+    _vec3A.set(wideAimX - this.ballPos.x, 0, -17.0 - this.ballPos.z).normalize();
+    this.userActor.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+
+    const speed = 19.2;
+    const loft = 5.2;
+    this.ballVel.set(_vec3A.x * speed, loft, _vec3A.z * speed);
+    this.ballSpin = sideSign * 2.5;
+    this.shakeIntensity = 0.12;
+
+    soundEngine.playKick(0.65);
+    this.spawnParticleBurst(this.ballPos, 9, [0xb06835, 0xd99b52], 2.6);
+    this.syncState({
+      possessionTeam: 'loose',
+      shotCharge: 0,
+    });
+  }
+
+  /**
+   * △ Triangle Button (or KeyQ / Tab):
+   * - Attacking: Long Through Pass straight to a forward-running onside teammate!
+   * - Defending (or when not in possession): Switches active player to the closest standing teammate!
+   */
+  public triggerTouchTriangleThroughOrSwitch() {
+    if (this.state.phase !== 'playing') return;
+
+    const teamHasBall =
+      (this.ballOwner && this.ballOwner.team === 'player') ||
+      (this.pendingPassTarget && this.pendingPassTarget.team === 'player');
+
+    if (teamHasBall) {
+      this.snapInFlightPassToReceiver();
+      if (this.ballOwner === this.userActor) {
+        this.executeThroughPass(this.userActor);
+      } else {
+        this.switchActivePlayer();
+      }
+    } else {
+      this.switchActivePlayer();
+    }
+  }
+
+  private executeThroughPass(passer: ActorEntity) {
+    const mates = this.actors.filter(
+      (a) =>
+        a.team === passer.team &&
+        a !== passer &&
+        a.role !== 'keeper' &&
+        a.fallTimer <= 0
+    );
+    if (mates.length === 0) return;
+
+    // Determine the offside line (most northern rival outfield defender Z) so the through pass stays onside
+    const rivalOutfield = this.actors.filter(
+      (a) => a.team === 'rival' && a.role !== 'keeper'
+    );
+    const offsideLineZ =
+      rivalOutfield.length > 0
+        ? Math.min(...rivalOutfield.map((r) => r.pos.z)) - 0.8
+        : -14.0;
+
+    let aimX = this.touchMoveX;
+    let aimZ = this.touchMoveZ;
+    if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) aimZ -= 1;
+    if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) aimZ += 1;
+    if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) aimX -= 1;
+    if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) aimX += 1;
+    const aimMag = Math.hypot(aimX, aimZ);
+    if (aimMag > 0.01) {
+      aimX /= aimMag;
+      aimZ /= aimMag;
+    }
+
+    // Pick the best forward-running teammate who is onside (or furthest upfield in the aimed lane)
+    let bestMate = mates[0];
+    let bestScore = -999;
+
+    for (const mate of mates) {
+      const dx = mate.pos.x - passer.pos.x;
+      const dz = mate.pos.z - passer.pos.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const nx = dx / dist;
+      const nz = dz / dist;
+
+      let score = 0;
+      // Reward forward position toward the North Goal (-Z)
+      score += (passer.pos.z - mate.pos.z) * 1.15;
+
+      // Prefer long passes (6m to 16m)
+      if (dist >= 5.0) {
+        score += 3.5;
+      }
+
+      // Reward onside positioning
+      if (mate.pos.z >= offsideLineZ) {
+        score += 3.0;
+      } else {
+        score -= 2.5;
+      }
+
+      // Respect joystick direction if tilted
+      if (aimMag > 0.2) {
+        score += (nx * aimX + nz * aimZ) * 5.5;
+      }
+
+      if (this.recentPassReceivers[this.recentPassReceivers.length - 1] === mate.profileId) {
+        score -= 4.5;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestMate = mate;
+      }
+    }
+
+    // Keep the target receiver onside and sprinting forward onto the long through ball!
+    if (bestMate.pos.z < offsideLineZ) {
+      bestMate.pos.z = Math.max(-13.2, offsideLineZ + 0.35);
+    }
+    bestMate.vel.z = Math.min(bestMate.vel.z, -7.8);
+    bestMate.facingAngle = 0;
+
+    this.ballOwner = null;
+    this.ballPickupLockTimer = 0.08;
+    passer.kickTimer = 0.32;
+
+    if (
+      this.recentPassReceivers[this.recentPassReceivers.length - 1] !==
+      passer.profileId
+    ) {
+      this.recentPassReceivers.push(passer.profileId);
+    }
+    this.recentPassReceivers.push(bestMate.profileId);
+    if (this.recentPassReceivers.length > 4) {
+      this.recentPassReceivers.splice(0, this.recentPassReceivers.length - 4);
+    }
+
+    _vec3A.subVectors(bestMate.pos, passer.pos);
+    _vec3A.y = 0;
+    const dist = Math.max(0.5, _vec3A.length());
+    _vec3A.normalize();
+
+    passer.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+
+    // Fast, long, direct through pass straight to the teammate!
+    const throughSpeed = 20.5;
+    this.pendingPassTarget = bestMate;
+    this.pendingPassTimer = Math.min(0.95, Math.max(0.24, dist / throughSpeed + 0.16));
+
+    this.ballVel.set(
+      _vec3A.x * throughSpeed,
+      0.38,
+      _vec3A.z * throughSpeed
+    );
+    this.ballSpin = 0;
+
+    // Switch control to the receiving player so you immediately run onto the through ball
+    if (bestMate.team === 'player' && bestMate.role !== 'keeper') {
+      this.switchActivePlayer(bestMate.profileId, true);
+    }
+
+    soundEngine.playPass();
+    this.spawnParticleBurst(
+      this.ballPos,
+      9,
+      [0xf5d08a, 0xb06835, 0xd99b52],
+      2.6
+    );
+    this.syncState({
+      possessionTeam: 'player',
+      shotCharge: 0,
+    });
+  }
+
+  public startTouchShotOrTackle() {
+    this.startTouchSquareShot();
   }
 
   private handleUserSlideInput() {
@@ -1397,24 +1616,11 @@ export class SceneManager {
   }
 
   public endTouchShot() {
-    if (this.isChargingShot) {
-      if (this.ballOwner === this.userActor && this.state.phase === 'playing') {
-        this.releaseUserShot(Math.max(0.45, this.shotChargeValue));
-      }
-      this.isChargingShot = false;
-      this.shotChargeValue = 0;
-      this.aimArrowGroup.visible = false;
-      this.syncState({ shotCharge: 0 });
-    }
+    this.endTouchSquareShot();
   }
 
   public triggerTouchSwitchOrSkill() {
-    if (this.state.phase !== 'playing') return;
-    if (this.ballOwner === this.userActor) {
-      this.executeSkillBurst(this.userActor);
-    } else {
-      this.switchActivePlayer();
-    }
+    this.triggerTouchTriangleThroughOrSwitch();
   }
 
   private handleKeyDown = (e: KeyboardEvent) => {
@@ -1482,23 +1688,30 @@ export class SceneManager {
 
     this.keysHeld.add(code);
 
-    // Q or Tab: Switch Controlled Ghanaian Player
+    // △ Triangle / Q or Tab: Long Through Pass (when attacking) OR Switch Player (when defending)
     if ((code === 'KeyQ' || code === 'Tab') && !e.repeat) {
       e.preventDefault();
-      this.switchActivePlayer();
+      this.triggerTouchTriangleThroughOrSwitch();
       return;
     }
 
-    // ◯ Circle / Space / KeyC: Shoot (when attacking) OR Slide Tackle (1x = Normal Slide, 2x = Cut & Slide!)
-    if ((code === 'Space' || code === 'KeyC') && !e.repeat) {
+    // □ Square / Space / KeyK: Shot on Target for scoring!
+    if ((code === 'Space' || code === 'KeyK') && !e.repeat) {
       e.preventDefault();
-      this.startTouchShotOrTackle();
+      this.startTouchSquareShot();
+      return;
+    }
+
+    // ◯ Circle / KeyC: Cut / Slide Tackle (defending) OR Off-Target Shot / Lob (attacking)
+    if (code === 'KeyC' && !e.repeat) {
+      e.preventDefault();
+      this.triggerTouchCircleCutOrLob();
       return;
     }
 
     // ✕ Button / KeyX / KeyE / KeyJ:
-    // - When attacking: Tap once to Pass between different teammates
-    // - When defending: Hold down to forcefully press & tackle the ball carrier!
+    // - Attacking: Tap once to Pass between different teammates
+    // - Defending: Hold down to forcefully press & tackle the ball carrier!
     if ((code === 'KeyX' || code === 'KeyE' || code === 'KeyJ') && !e.repeat) {
       e.preventDefault();
       this.startTouchPassOrHoldTackle();
@@ -1513,30 +1726,31 @@ export class SceneManager {
       this.endTouchPassOrHoldTackle();
     }
 
-    if ((code === 'Space' || code === 'KeyC') && this.isChargingShot) {
-      this.endTouchShot();
+    if (code === 'Space' || code === 'KeyK') {
+      this.endTouchSquareShot();
     }
   };
 
   /**
    * Touch Action Dispatcher:
    * - 'pass' (✕ Button): Pass when your team has the ball; Hold to Tackle when defending!
-   * - 'shoot' (◯ Button): Shoot at the goalpost when attacking; Slide when defending!
-   * - 'switch' (△ Button): Switch player when defending; Skill burst when attacking!
+   * - 'shoot' (□ Button): Shot on target for scoring!
+   * - 'tackle' (◯ Button): Cut / Slide when defending; Off-target lob/shot when attacking!
+   * - 'switch' (△ Button): Through Pass when attacking; Switch player when defending!
    */
   public triggerTouchAction(action: 'shoot' | 'pass' | 'tackle' | 'switch') {
     if (this.state.phase !== 'playing') return;
     if (action === 'switch') {
-      this.switchActivePlayer();
+      this.triggerTouchTriangleThroughOrSwitch();
       return;
     }
     if (action === 'shoot') {
-      this.startTouchShotOrTackle();
-      this.endTouchShot();
+      this.startTouchSquareShot();
+      this.endTouchSquareShot();
     } else if (action === 'pass') {
       this.startTouchPassOrHoldTackle();
     } else if (action === 'tackle') {
-      this.executeStandingTackle(this.userActor);
+      this.triggerTouchCircleCutOrLob();
     }
   }
 
@@ -1699,6 +1913,10 @@ export class SceneManager {
     });
   }
 
+  /**
+   * □ Square Button — Shot on Target (Scoring Shot):
+   * Aims accurately inside the goalposts away from the goalkeeper so □ is the primary scoring button!
+   */
   private releaseUserShot(charge: number) {
     if (this.ballOwner !== this.userActor) return;
 
@@ -1709,22 +1927,22 @@ export class SceneManager {
     this.ballPickupLockTimer = 0.3;
     this.userActor.kickTimer = 0.38;
 
-    // Smart Corner Goal-Assist: Aim away from the Rival Goalkeeper toward the open corner!
+    // Smart Corner Goal-Assist: Aim inside the posts away from the Rival Goalkeeper toward the open corner!
     let aimX = 0;
     if (
       this.keysHeld.has('KeyA') ||
       this.keysHeld.has('ArrowLeft') ||
       this.touchMoveX < -0.25
     ) {
-      aimX = -2.15;
+      aimX = -1.95;
     } else if (
       this.keysHeld.has('KeyD') ||
       this.keysHeld.has('ArrowRight') ||
       this.touchMoveX > 0.25
     ) {
-      aimX = 2.15;
+      aimX = 1.95;
     } else {
-      aimX = this.rivalKeeper.pos.x >= 0 ? -1.95 : 1.95;
+      aimX = this.rivalKeeper.pos.x >= 0 ? -1.85 : 1.85;
     }
 
     _vec3A.set(aimX - this.ballPos.x, 0, -17.0 - this.ballPos.z).normalize();
@@ -1732,10 +1950,10 @@ export class SceneManager {
 
     const pStat = this.userActor.powerStat;
     const speed =
-      (17.8 + charge * 13.5) *
-      (0.86 + pStat * 0.2) *
+      (18.5 + charge * 13.0) *
+      (0.88 + pStat * 0.2) *
       tuning.userShotSpeedMult;
-    const loft = 1.9 + charge * 3.8;
+    const loft = 1.55 + charge * 2.2;
 
     this.ballVel.set(_vec3A.x * speed, loft, _vec3A.z * speed);
     this.ballSpin =

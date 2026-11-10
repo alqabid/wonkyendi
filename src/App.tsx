@@ -1918,11 +1918,12 @@ export default function App() {
                 />
               </div>
 
-              {/* RIGHT: Multi-Touch Colorless Glass Diamond Action Cluster */}
+              {/* RIGHT: Multi-Touch Geometric Console Action Pad (△ Top, □ Left, ◯ Right, ✕ Bottom — Symbols Only) */}
               <div className="relative w-32 h-32 sm:w-36 sm:h-36 pointer-events-auto touch-none select-none">
-                {/* TOP: △ Switch Player (or Skill Burst when holding ball) */}
+                {/* TOP: △ Triangle (Long Through Pass when attacking | Switch Player when defending) */}
                 <button
                   type="button"
+                  aria-label="Triangle Button"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     try {
@@ -1930,7 +1931,7 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
-                    sceneManagerRef.current?.triggerTouchSwitchOrSkill();
+                    sceneManagerRef.current?.triggerTouchTriangleThroughOrSwitch();
                   }}
                   onPointerUp={(e) => {
                     e.stopPropagation();
@@ -1945,17 +1946,25 @@ export default function App() {
                   onPointerCancel={(e) => {
                     e.stopPropagation();
                   }}
-                  className="absolute top-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex flex-col items-center justify-center touch-none select-none cursor-pointer"
+                  className="absolute top-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex items-center justify-center touch-none select-none cursor-pointer"
                 >
-                  <span className="text-xs font-semibold leading-none">△</span>
-                  <span className="text-[8px] text-stone-300 mt-0.5">
-                    {gameState.possessionTeam === 'player' ? 'Skill' : 'Switch'}
-                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-5 h-5 pointer-events-none"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polygon points="12 4.5 20 18.5 4 18.5" />
+                  </svg>
                 </button>
 
-                {/* LEFT: ✦ Sprint Hold */}
+                {/* LEFT: □ Box / Square (Shot on Target for Scoring!) */}
                 <button
                   type="button"
+                  aria-label="Square Button"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     try {
@@ -1963,7 +1972,7 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
-                    sceneManagerRef.current?.setTouchSprint(true);
+                    sceneManagerRef.current?.startTouchSquareShot();
                   }}
                   onPointerUp={(e) => {
                     e.stopPropagation();
@@ -1974,26 +1983,34 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
-                    sceneManagerRef.current?.setTouchSprint(false);
+                    sceneManagerRef.current?.endTouchSquareShot();
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
-                    sceneManagerRef.current?.setTouchSprint(false);
+                    sceneManagerRef.current?.endTouchSquareShot();
                   }}
                   onLostPointerCapture={() => {
-                    sceneManagerRef.current?.setTouchSprint(false);
+                    sceneManagerRef.current?.endTouchSquareShot();
                   }}
-                  className="absolute left-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex flex-col items-center justify-center touch-none select-none cursor-pointer"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel glass-warm-ring active:scale-92 text-[#F5D08A] flex items-center justify-center touch-none select-none cursor-pointer"
                 >
-                  <FourPointStarSvg className="w-3 h-3 text-white" />
-                  <span className="text-[8px] text-stone-300 mt-0.5">
-                    Sprint
-                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-4.5 h-4.5 pointer-events-none"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <rect x="5.5" y="5.5" width="13" height="13" rx="1.5" />
+                  </svg>
                 </button>
 
-                {/* RIGHT: ◯ Dedicated Shoot Button (when attacking) OR Slide (when defending) */}
+                {/* RIGHT: ◯ Circle (Cut / Slide when defending | Lob / Off-Target Shot when attacking) */}
                 <button
                   type="button"
+                  aria-label="Circle Button"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     try {
@@ -2001,7 +2018,7 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
-                    sceneManagerRef.current?.startTouchShotOrTackle();
+                    sceneManagerRef.current?.triggerTouchCircleCutOrLob();
                   }}
                   onPointerUp={(e) => {
                     e.stopPropagation();
@@ -2012,26 +2029,27 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
-                    sceneManagerRef.current?.endTouchShot();
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
-                    sceneManagerRef.current?.endTouchShot();
                   }}
-                  onLostPointerCapture={() => {
-                    sceneManagerRef.current?.endTouchShot();
-                  }}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 w-12 h-12 sm:w-13 sm:h-13 rounded-full glass-panel glass-warm-ring active:scale-92 text-[#F5D08A] flex flex-col items-center justify-center touch-none select-none cursor-pointer"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex items-center justify-center touch-none select-none cursor-pointer"
                 >
-                  <span className="text-xs font-semibold leading-none">◯</span>
-                  <span className="text-[8px] text-white mt-0.5">
-                    {gameState.possessionTeam === 'player' ? 'Shoot' : 'Slide'}
-                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-5 h-5 pointer-events-none"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                  >
+                    <circle cx="12" cy="12" r="7" />
+                  </svg>
                 </button>
 
-                {/* BOTTOM: ✕ Tap once = Pass (when attacking) | Hold down = Force Tackle (when defending) */}
+                {/* BOTTOM: ✕ Cross / X (Tap = Pass to Teammates | Hold = Force Tackle) */}
                 <button
                   type="button"
+                  aria-label="X Button"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     try {
@@ -2063,16 +2081,23 @@ export default function App() {
                     setIsHoldingTackleBtn(false);
                     sceneManagerRef.current?.endTouchPassOrHoldTackle();
                   }}
-                  className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 flex flex-col items-center justify-center touch-none select-none cursor-pointer transition-transform ${
-                    isHoldingTackleBtn && gameState.possessionTeam !== 'player'
+                  className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 flex items-center justify-center touch-none select-none cursor-pointer transition-transform ${
+                    isHoldingTackleBtn
                       ? 'glass-warm-ring text-[#F5D08A] scale-95'
                       : 'text-white'
                   }`}
                 >
-                  <span className="text-xs font-semibold leading-none">✕</span>
-                  <span className="text-[8px] text-stone-200 mt-0.5">
-                    {gameState.possessionTeam === 'player' ? 'Pass' : 'Tackle'}
-                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-5 h-5 pointer-events-none"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  >
+                    <line x1="6.5" y1="6.5" x2="17.5" y2="17.5" />
+                    <line x1="17.5" y1="6.5" x2="6.5" y2="17.5" />
+                  </svg>
                 </button>
               </div>
             </div>
@@ -2242,10 +2267,10 @@ export default function App() {
                   </div>
                   <div>
                     <h2 className="text-base font-display font-medium text-white leading-tight">
-                      How to Play · Visual Controls
+                      How to Play · FC 24 Controls
                     </h2>
                     <span className="text-[11px] text-stone-400">
-                      5v5 Cup Stakes · Auto-Switch · 1x Slide / 2x Cut
+                      □ Shot on Target · ✕ Pass &amp; Tackle · △ Through &amp; Switch · ◯ Cut &amp; Lob
                     </span>
                   </div>
                 </div>
@@ -2259,58 +2284,47 @@ export default function App() {
                 </button>
               </div>
 
-              {/* 4 VISUAL DIAGRAM CARDS (Minimal Words, High Visual Clarity) */}
+              {/* 4 VISUAL DIAGRAM CARDS (Explaining □, ✕, ◯, △ Functions) */}
               <div className="grid grid-cols-2 gap-2.5">
-                {/* 1. MOVE & SPRINT VISUAL CARD */}
+                {/* 1. □ SQUARE — SHOT ON TARGET (SCORING) */}
                 <div className="glass-well rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-white">
-                      1. Move &amp; Sprint
+                      1. Shot on Target (□)
                     </span>
                     <span className="text-[10px] font-mono-num text-[#F5D08A] px-2 py-0.5 rounded-full bg-white/5">
-                      Stick / WASD
+                      □ · Space / K
                     </span>
                   </div>
 
                   <div className="h-14 rounded-xl bg-black/25 border border-white/8 flex items-center justify-around px-2">
-                    <svg viewBox="0 0 80 56" className="w-18 h-12">
-                      <circle
-                        cx="28"
-                        cy="28"
-                        r="19"
-                        fill="rgba(255,255,255,0.05)"
-                        stroke="rgba(255,255,255,0.25)"
-                        strokeWidth="1.5"
-                      />
-                      <path
-                        d="M28 13 L25 17 H31 Z M28 43 L25 39 H31 Z M13 28 L17 25 V31 Z M43 28 L39 25 V31 Z"
-                        fill="rgba(255,255,255,0.45)"
-                      />
-                      <circle cx="33" cy="24" r="7" fill="#F5D08A" />
-                      <path
-                        d="M54 20 H74 M58 28 H76 M54 36 H72"
-                        stroke="#F5D08A"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                      />
-                    </svg>
+                    <div className="w-10 h-10 rounded-full bg-[#F5D08A]/15 border border-[#F5D08A]/50 flex flex-col items-center justify-center shrink-0">
+                      <span className="text-sm font-bold text-[#F5D08A] leading-none">
+                        □
+                      </span>
+                      <span className="text-[8px] text-white font-mono-num">
+                        Score
+                      </span>
+                    </div>
 
-                    <div className="flex flex-col items-end gap-1 text-[10px]">
-                      <span className="px-2 py-0.5 rounded-md bg-white/10 text-white font-mono-num">
-                        WASD · Move
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#F5D08A]/20 text-[#F5D08A] font-mono-num">
-                        ✦ / Shift · Sprint
-                      </span>
+                    <div className="flex flex-col gap-1 text-[10px]">
+                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F5D08A]/20 text-[#F5D08A] font-medium">
+                        <span>Tap / Hold □:</span>
+                        <span className="text-white">Shot on Target</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/8 text-stone-200">
+                        <span className="text-[#F5D08A]">Stick:</span>
+                        <span>Move &amp; Aim Goal</span>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 2. HOLD TACKLE & TAP PASS VISUAL CARD */}
+                {/* 2. ✕ CROSS — PASS & HOLD TACKLE */}
                 <div className="glass-well rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-white">
-                      2. Hold Tackle &amp; Pass
+                      2. Pass &amp; Tackle (✕)
                     </span>
                     <span className="text-[10px] font-mono-num text-[#F5D08A] px-2 py-0.5 rounded-full bg-white/5">
                       ✕ · X / E
@@ -2329,93 +2343,81 @@ export default function App() {
 
                     <div className="flex flex-col gap-1 text-[10px]">
                       <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/8 text-white">
-                        <span className="text-[#F5D08A]">Hold:</span>
+                        <span className="text-[#F5D08A]">Hold ✕:</span>
                         <span>Force Tackle</span>
                       </div>
                       <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/8 text-stone-200">
-                        <span className="text-[#F5D08A]">Tap:</span>
-                        <span>Pass to Mates</span>
+                        <span className="text-[#F5D08A]">Tap ✕:</span>
+                        <span>Short Pass</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 3. 1x SLIDE vs 2x CUT-SLIDE VISUAL CARD */}
+                {/* 3. ◯ CIRCLE — CUT & LOB / WIDE SHOT */}
                 <div className="glass-well rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-white">
-                      3. Slide vs. Cut-Slide
+                      3. Cut &amp; Lob / Clear (◯)
                     </span>
                     <span className="text-[10px] font-mono-num text-[#F5D08A] px-2 py-0.5 rounded-full bg-white/5">
-                      ◯ · Space / C
+                      ◯ · C Key
                     </span>
                   </div>
 
-                  <div className="h-14 rounded-xl bg-black/25 border border-white/8 grid grid-cols-2 gap-1.5 p-1.5 items-center">
-                    <div className="h-full rounded-lg bg-white/6 flex flex-col items-center justify-center text-center px-1">
-                      <div className="flex items-center gap-1">
-                        <span className="w-4.5 h-4.5 rounded-full border border-white/50 text-[9px] font-bold text-white flex items-center justify-center">
-                          ◯
-                        </span>
-                        <span className="text-[10px] font-mono-num text-white font-semibold">
-                          1x Tap
-                        </span>
-                      </div>
-                      <span className="text-[10px] text-stone-300 mt-0.5">
-                        Normal Slide
+                  <div className="h-14 rounded-xl bg-black/25 border border-white/8 flex items-center justify-around px-2">
+                    <div className="w-10 h-10 rounded-full bg-white/10 border border-white/30 flex flex-col items-center justify-center shrink-0">
+                      <span className="text-sm font-bold text-white leading-none">
+                        ◯
+                      </span>
+                      <span className="text-[8px] text-[#F5D08A] font-mono-num">
+                        Cut / Lob
                       </span>
                     </div>
 
-                    <div className="h-full rounded-lg bg-[#F5D08A]/15 border border-[#F5D08A]/40 flex flex-col items-center justify-center text-center px-1">
-                      <div className="flex items-center gap-0.5">
-                        <span className="w-4 h-4 rounded-full bg-[#F5D08A] text-[#1C1917] text-[9px] font-bold flex items-center justify-center">
-                          ◯
-                        </span>
-                        <span className="w-4 h-4 rounded-full bg-[#F5D08A] text-[#1C1917] text-[9px] font-bold flex items-center justify-center">
-                          ◯
-                        </span>
-                        <span className="text-[10px] font-mono-num text-[#F5D08A] font-semibold ml-0.5">
-                          2x Tap
-                        </span>
+                    <div className="flex flex-col gap-1 text-[10px]">
+                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/8 text-white">
+                        <span className="text-[#F5D08A]">Defend:</span>
+                        <span>Cut &amp; Slide Tackle</span>
                       </div>
-                      <span className="text-[10px] text-[#F5D08A] font-medium mt-0.5">
-                        Cut &amp; Knockdown
-                      </span>
+                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/8 text-stone-200">
+                        <span className="text-[#F5D08A]">Attack:</span>
+                        <span>Lob / Off-Target</span>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 4. POWER SHOT & AUTO-SWITCH VISUAL CARD */}
+                {/* 4. △ TRIANGLE — THROUGH PASS & SWITCH */}
                 <div className="glass-well rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-white">
-                      4. Shoot &amp; Auto-Switch
+                      4. Through &amp; Switch (△)
                     </span>
                     <span className="text-[10px] font-mono-num text-[#F5D08A] px-2 py-0.5 rounded-full bg-white/5">
-                      Hold ◯ · △ / Q
+                      △ · Q / Tab
                     </span>
                   </div>
 
-                  <div className="h-14 rounded-xl bg-black/25 border border-white/8 flex flex-col justify-center gap-1.5 px-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-white font-mono-num">
-                        Hold ◯ / Space
+                  <div className="h-14 rounded-xl bg-black/25 border border-white/8 flex items-center justify-around px-2">
+                    <div className="w-10 h-10 rounded-full bg-white/10 border border-white/30 flex flex-col items-center justify-center shrink-0">
+                      <span className="text-sm font-bold text-white leading-none">
+                        △
                       </span>
-                      <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden p-0.5">
-                        <div className="w-4/5 h-full rounded-full bg-[#F5D08A]" />
-                      </div>
-                      <span className="text-[10px] text-[#F5D08A] font-medium">
-                        Shoot
+                      <span className="text-[8px] text-[#F5D08A] font-mono-num">
+                        Q / Tab
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[10px] text-stone-300 pt-0.5 border-t border-white/8">
-                      <span className="text-[#F5D08A] font-medium">
-                        ⇄ Auto Closest Star
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-white/8 text-white font-mono-num">
-                        △ / Q · Switch
-                      </span>
+                    <div className="flex flex-col gap-1 text-[10px]">
+                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/8 text-white">
+                        <span className="text-[#F5D08A]">Attack:</span>
+                        <span>Long Through Pass</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/8 text-stone-200">
+                        <span className="text-[#F5D08A]">Defend:</span>
+                        <span>Switch Player</span>
+                      </div>
                     </div>
                   </div>
                 </div>
