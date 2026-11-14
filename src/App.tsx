@@ -2116,7 +2116,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Interactive 5-Man Squad Quick-Switch Strip */}
+            {/* Interactive 5-Man Squad Quick-Switch Strip + Live Peer Emote Reactions */}
             <div className="flex flex-wrap items-center justify-center gap-1.5 pointer-events-auto">
               <div className="glass-panel rounded-full px-1.5 py-0.5 flex items-center gap-1">
                 {outfieldSquad.map((p) => {
@@ -2126,11 +2126,7 @@ export default function App() {
                       key={p.id}
                       type="button"
                       onClick={() => {
-                        if (gameMode === 'friend' && mpSlot === 'p2') {
-                          sceneManagerRef.current?.triggerTouchTriangleThroughOrSwitch();
-                        } else {
-                          sceneManagerRef.current?.switchActivePlayer(p.id);
-                        }
+                        sceneManagerRef.current?.switchActivePlayer(p.id);
                       }}
                       className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium transition-all cursor-pointer ${
                         active
@@ -2145,7 +2141,58 @@ export default function App() {
                   );
                 })}
               </div>
+
+              {gameMode === 'friend' && mpRoom && (
+                <div className="glass-panel rounded-full px-1.5 py-0.5 flex items-center gap-1">
+                  {[
+                    { emoji: '🔥', text: '🔥 Fire!' },
+                    { emoji: '👏', text: '👏 Nice Play!' },
+                    { emoji: '⚡', text: '⚡ What a Save!' },
+                    { emoji: '😂', text: '😂 Unlucky!' },
+                  ].map((item) => (
+                    <button
+                      key={item.emoji}
+                      type="button"
+                      onClick={() =>
+                        sceneManagerRef.current?.triggerMultiplayerEmote(
+                          item.text
+                        )
+                      }
+                      className="px-2 py-0.5 rounded-full text-[11px] hover:bg-white/15 active:scale-90 transition-transform cursor-pointer"
+                      title={`Send "${item.text}" to friend`}
+                    >
+                      {item.emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+
+            {/* Live Peer Reaction Emote Banner */}
+            {gameMode === 'friend' && mpRoom && gameState.activeEmote && (
+              <div className="flex justify-center pointer-events-none">
+                <div
+                  className={`glass-panel rounded-full px-3.5 py-1 text-xs font-semibold flex items-center gap-2 shadow-lg border ${
+                    gameState.activeEmote.slot === 'p1'
+                      ? 'border-[#F5D08A]/70 text-[#F5D08A]'
+                      : 'border-[#38BDF8]/70 text-[#38BDF8]'
+                  }`}
+                >
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold text-[#1C1917] ${
+                      gameState.activeEmote.slot === 'p1'
+                        ? 'bg-[#F5D08A]'
+                        : 'bg-[#38BDF8]'
+                    }`}
+                  >
+                    {gameState.activeEmote.slot === 'p1'
+                      ? `P1 · ${mpRoom.p1?.name || 'Host'}`
+                      : `P2 · ${mpRoom.p2?.name || 'Friend'}`}
+                  </span>
+                  <span className="text-white">{gameState.activeEmote.text}</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* FLOATING P1 & P2 PLAYER INDICATORS ON 3D PITCH (ONLINE MULTIPLAYER)
@@ -2662,6 +2709,145 @@ export default function App() {
                           className="px-4 py-2 rounded-full glass-well text-stone-200 hover:text-white font-medium text-xs cursor-pointer"
                         >
                           Game Mode Selection
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
+            </FitStageBox>
+          ) : gameMode === 'friend' &&
+            mpRoom &&
+            gameState.phase === 'paused' ? (
+            /* ONLINE MULTIPLAYER SYNCHRONIZED PAUSE SCREEN (AFFECTS BOTH PEERS) */
+            <FitStageBox
+              designWidth={530}
+              designHeight={262}
+              availableWidth={safeW}
+              availableHeight={safeH}
+              className="glass-panel rounded-[30px] p-5 flex flex-col justify-between text-center pointer-events-auto"
+            >
+              {(() => {
+                const p1Name = mpRoom.p1?.name || 'Player 1';
+                const p2Name = mpRoom.p2?.name || 'Player 2';
+                const p1Team =
+                  TEAM_CHOICES.find((t) => t.id === mpRoom.p1?.teamId) ||
+                  TEAM_CHOICES[0];
+                const p2Team =
+                  TEAM_CHOICES.find((t) => t.id === mpRoom.p2?.teamId) ||
+                  TEAM_CHOICES[1];
+                const pausedByLabel =
+                  gameState.pausedBySlot === 'p2'
+                    ? `Paused by P2 · ${p2Name}`
+                    : `Paused by P1 · ${p1Name}`;
+
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 text-left">
+                        <div className="w-11 h-11 rounded-full glass-warm-ring flex items-center justify-center bg-white/5 shrink-0">
+                          <GhanaFlagBadge className="w-6 h-4" />
+                        </div>
+                        <div>
+                          <div className="text-[11px] text-[#F5D08A] font-mono-num">
+                            Synchronized 1v1 Pause · Room {mpRoom.roomCode}
+                          </div>
+                          <h2 className="text-lg font-display font-semibold text-white">
+                            {pausedByLabel}
+                          </h2>
+                        </div>
+                      </div>
+
+                      <div className="px-3 py-1 rounded-full bg-white/10 text-xs font-mono-num text-white">
+                        {gameState.isOvertime
+                          ? 'GOLDEN GOAL OT'
+                          : formatClock(gameState.matchTimeRemaining)}{' '}
+                        · {gameState.playerScore} - {gameState.rivalScore}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="glass-well rounded-2xl p-3 text-left border border-[#F5D08A]/40">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[#F5D08A]">
+                            P1 · {p1Name} {mpSlot === 'p1' ? '(You)' : ''}
+                          </span>
+                          <span className="text-[10px] text-stone-400">
+                            {p1Team.name}
+                          </span>
+                        </div>
+                        <div className="text-xl font-display font-bold text-white font-mono-num mt-1">
+                          {gameState.playerScore}{' '}
+                          <span className="text-[11px] font-normal text-stone-400">
+                            goals · {gameState.playerTackles} tackles
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="glass-well rounded-2xl p-3 text-left border border-[#38BDF8]/40">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[#38BDF8]">
+                            P2 · {p2Name} {mpSlot === 'p2' ? '(You)' : ''}
+                          </span>
+                          <span className="text-[10px] text-stone-400">
+                            {p2Team.name}
+                          </span>
+                        </div>
+                        <div className="text-xl font-display font-bold text-white font-mono-num mt-1">
+                          {gameState.rivalScore}{' '}
+                          <span className="text-[11px] font-normal text-stone-400">
+                            goals · {gameState.rivalTackles} tackles
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        {[
+                          { emoji: '🔥', text: '🔥 Ready!' },
+                          { emoji: '👏', text: '👏 Good Game!' },
+                          { emoji: '⚡', text: '⚡ Let’s Go!' },
+                        ].map((item) => (
+                          <button
+                            key={item.emoji}
+                            type="button"
+                            onClick={() =>
+                              sceneManagerRef.current?.triggerMultiplayerEmote(
+                                item.text
+                              )
+                            }
+                            className="px-2.5 py-1.5 rounded-full glass-well text-xs hover:bg-white/15 cursor-pointer"
+                            title={`Send "${item.text}"`}
+                          >
+                            {item.emoji}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => sceneManagerRef.current?.togglePause()}
+                          className="px-5 py-2 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-semibold text-xs cursor-pointer shadow-lg"
+                        >
+                          Resume Match for Both
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setIsHowToPlayOpen(true)}
+                          className="px-3.5 py-2 rounded-full glass-well text-stone-200 hover:text-white font-medium text-xs cursor-pointer"
+                        >
+                          Controls
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleLeaveMultiplayerToModes}
+                          className="px-3.5 py-2 rounded-full glass-well text-stone-300 hover:text-white font-medium text-xs cursor-pointer"
+                        >
+                          Leave
                         </button>
                       </div>
                     </div>

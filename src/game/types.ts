@@ -58,7 +58,9 @@ export interface MultiplayerInputPacket {
     | 'circle_action'
     | 'switch_player'
     | 'celebration_move'
-    | 'skip_celebration';
+    | 'skip_celebration'
+    | 'toggle_pause'
+    | 'emote';
   actionValue?: number | string;
 }
 
@@ -75,9 +77,23 @@ export interface MultiplayerActorSnapshot {
   fallTimer: number;
 }
 
+export interface MultiplayerImpactCue {
+  seq: number;
+  kind: 'tackle' | 'cut_slide' | 'shot' | 'pass' | 'post_hit' | 'gk_save' | 'whistle';
+  x: number;
+  z: number;
+}
+
+export interface MultiplayerEmoteCue {
+  seq: number;
+  slot: 'p1' | 'p2';
+  text: string;
+}
+
 export interface MultiplayerMatchSnapshot {
   seq: number;
   phase: GamePhase;
+  pausedBySlot?: 'p1' | 'p2' | null;
   matchTimeRemaining: number;
   isOvertime: boolean;
   playerScore: number;
@@ -103,6 +119,8 @@ export interface MultiplayerMatchSnapshot {
   lastScoringTeam: 'player' | 'rival';
   statusBannerText: string;
   statusBannerType: 'neutral' | 'player_chance' | 'rival_chance' | 'goal';
+  impactCue?: MultiplayerImpactCue | null;
+  emoteCue?: MultiplayerEmoteCue | null;
   actors: MultiplayerActorSnapshot[];
 }
 
@@ -198,6 +216,8 @@ export interface GutterMatchState {
   lastScoringTeam: 'player' | 'rival';
   hudCollapsed: boolean;
   varReview?: VarReviewInfo | null;
+  pausedBySlot?: 'p1' | 'p2' | null;
+  activeEmote?: MultiplayerEmoteCue | null;
 }
 
 export const TEAM_CHOICES: TeamChoiceOption[] = [
