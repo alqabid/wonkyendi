@@ -493,6 +493,7 @@ export default function App() {
     detectTouchDevice()
   );
   const [isHowToPlayOpen, setIsHowToPlayOpen] = useState<boolean>(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isHoldingTackleBtn, setIsHoldingTackleBtn] = useState<boolean>(false);
   const [inEngineIconUrl, setInEngineIconUrl] = useState<string>(
     '/wonkyendi-icon.svg'
@@ -521,6 +522,9 @@ export default function App() {
   const [mpError, setMpError] = useState<string | null>(null);
   const [mpBusy, setMpBusy] = useState<boolean>(false);
   const [copiedRoomInvite, setCopiedRoomInvite] = useState<boolean>(false);
+  const [titleHubTab, setTitleHubTab] = useState<'cup' | 'squad' | 'friend'>(
+    'cup'
+  );
 
   // Continuously detect exact screen width & height of the preview/device container
   useEffect(() => {
@@ -1035,96 +1039,90 @@ export default function App() {
         )}
 
         {/* =====================================================================
-            1. FRONT UI — AUTOMATIC SCREEN-SIZE STRUCTURING (MOBILE LANDSCAPE, TABLET, DESKTOP)
-               Uses FitStageBox so the Top Bar, Center Cards, and Bottom "Play for Cup"
-               Button are 100% visible inside the viewport on every screen size!
+            1. FRONT UI — CLEAN, COHESIVE FROSTED-BLUR SPORTS HUB
+               - Top-Left: Bold 3D White WONKYENDI Brand Signature (Zero Clutter)
+               - Left: Active Mode Card (Wonkyendi Cup / Squad / Friend 1v1)
+               - Center: 100% Open 3D Footballer Stage
+               - Right: Squad Shields & 4 Jerseys Card
+               - Bottom: Sleek Horizontal Navigation Bar + Settings & Controls
            ===================================================================== */}
         {gameState.phase === 'title' && introLoader.mode === null && (
           <div className="relative z-10 w-full h-full flex items-center justify-center pointer-events-none overflow-hidden">
-            {layoutMode === 'mobile' && (
-              /* -----------------------------------------------------------------
-                 PHONE LANDSCAPE VIEW STRUCTURE (656x332 Landscape Stage for All Phones)
-                 ----------------------------------------------------------------- */
-              <FitStageBox
-                designWidth={656}
-                designHeight={332}
-                availableWidth={safeW}
-                availableHeight={safeH}
-                className="flex flex-col justify-between pointer-events-auto"
-              >
-                {/* 1. Top Phone Landscape Header Bar */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="glass-panel rounded-full pl-1.5 pr-3.5 py-1 flex items-center gap-2">
-                    <img
-                      src={inEngineIconUrl}
-                      alt="Wonkyendi 1v1 Logo"
-                      referrerPolicy="no-referrer"
-                      className="w-6 h-6 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
-                    />
-                    <span className="wonkyendi-3d-title text-sm text-white">
+            <FitStageBox
+              designWidth={
+                layoutMode === 'mobile'
+                  ? 740
+                  : layoutMode === 'tablet'
+                  ? 860
+                  : 1040
+              }
+              designHeight={
+                layoutMode === 'mobile'
+                  ? 360
+                  : layoutMode === 'tablet'
+                  ? 440
+                  : 490
+              }
+              availableWidth={safeW}
+              availableHeight={safeH}
+              className="flex flex-col justify-between pointer-events-auto"
+            >
+              {/* 1. TOP BRAND SIGNATURE — BOLD 3D WHITE "WONKYENDI" ONLY */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={inEngineIconUrl}
+                    alt="Wonkyendi"
+                    referrerPolicy="no-referrer"
+                    className="w-9 h-9 rounded-xl object-cover border border-[#F5D08A]/50 shadow-lg shrink-0"
+                  />
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="wonkyendi-3d-letter text-2xl sm:text-3xl tracking-wider select-none">
                       WONKYENDI
                     </span>
-                    <span className="text-white/30 text-[10px]">·</span>
-                    <span className="text-[11px] text-[#F5D08A]">
-                      Welcome to Ghanaian Game
+                    <span className="px-2 py-0.5 rounded-md glass-panel text-[10px] font-mono-num font-bold uppercase tracking-widest text-[#F5D08A]">
+                      5v5
                     </span>
                   </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenGameModeSelection('mode_select')}
-                      className="glass-panel rounded-full px-3 py-1 text-[11px] font-semibold text-[#1C1917] bg-[#F5D08A] hover:bg-[#ffe0a3] flex items-center gap-1 cursor-pointer shadow-sm"
-                    >
-                      <span>Game Modes</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsHowToPlayOpen(true)}
-                      className="glass-panel rounded-full px-3 py-1 text-[11px] font-medium text-[#F5D08A] hover:text-white flex items-center gap-1 cursor-pointer"
-                    >
-                      <HowToPlayIconSvg className="w-3.5 h-3.5" />
-                      <span>How to Play</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => sceneManagerRef.current?.toggleMute()}
-                      className="glass-panel rounded-full px-3 py-1 text-[11px] font-medium text-stone-200 hover:text-white cursor-pointer"
-                    >
-                      {gameState.isMuted ? 'Sound: Off' : 'Sound: On'}
-                    </button>
-                  </div>
                 </div>
+              </div>
 
-                {/* 2. Center Phone Landscape 12-Col Grid (Left: Cup Level + Jersey, Right: Captain + 5v5 Stats + Squad) */}
-                <div className="grid grid-cols-12 gap-2.5 items-center">
-                  {/* Left 5 Cols: Cup Stakes Level Card + Team Jersey Card */}
-                  <div className="col-span-5 flex flex-col gap-2">
-                    {/* Cup Stakes & Level Card */}
-                    <div className="glass-panel rounded-[22px] p-2.5 flex flex-col justify-between">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <div className="text-left min-w-0">
-                          <div className="text-[9px] text-[#F5D08A] font-mono-num truncate">
+              {/* 2. CENTER 12-COLUMN STAGE (Left Card · Open 3D Star · Right Squad Card) */}
+              <div className="grid grid-cols-12 gap-4 items-stretch my-auto py-1">
+                {/* LEFT 5 COLUMNS: ACTIVE HUB CARD */}
+                <div className="col-span-5 flex flex-col">
+                  {titleHubTab === 'cup' && (
+                    <div className="glass-hero-tournament rounded-2xl p-5 flex-1 flex flex-col justify-between relative overflow-hidden">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="text-left">
+                          <span className="inline-block px-2 py-0.5 rounded bg-white/10 text-[10px] font-mono-num uppercase tracking-wider text-[#F5D08A] mb-1.5">
                             {currentCup.levelBadge} · {currentCup.difficultyTag}
-                          </div>
-                          <div className="text-xs font-display font-medium text-white truncate">
+                          </span>
+                          <h1 className="text-2xl font-display font-black uppercase tracking-tight text-white leading-none">
                             {currentCup.name}
-                          </div>
+                          </h1>
+                          <p className="text-xs text-stone-300 mt-1 font-mono-num">
+                            vs {currentCup.rivalSquadName} ({currentCup.rivalOvr}{' '}
+                            OVR)
+                          </p>
                         </div>
-                        <div className="w-9 h-9 rounded-full glass-warm-ring flex flex-col items-center justify-center bg-white/5 shrink-0">
-                          <TrophyCupSvg
-                            color={currentCup.accentColor}
-                            className="w-3.5 h-3.5"
-                          />
-                          <span className="text-[8px] font-semibold text-white font-mono-num">
+
+                        {/* Golden Trophy Pedestal */}
+                        <div className="w-20 h-22 rounded-2xl glass-well flex flex-col items-center justify-center p-2 shrink-0 border border-[#F5D08A]/35">
+                          <div className="w-10 h-10 rounded-full glass-warm-ring flex items-center justify-center bg-[#F5D08A]/10">
+                            <TrophyCupSvg
+                              color={currentCup.accentColor}
+                              className="w-5 h-5"
+                            />
+                          </div>
+                          <span className="text-xs font-mono-num font-bold text-[#F5D08A] mt-1">
                             ₵{currentCup.stakeAmountGhc}
                           </span>
                         </div>
                       </div>
 
-                      <div className="w-full glass-well rounded-full p-0.5 flex items-center justify-between gap-1">
+                      {/* 3-Tier Cup Stake Selector */}
+                      <div className="glass-well rounded-xl p-1 grid grid-cols-3 gap-1 my-3">
                         {CUP_STAKES.map((cup) => {
                           const active = gameState.selectedCupId === cup.id;
                           return (
@@ -1132,45 +1130,234 @@ export default function App() {
                               key={cup.id}
                               type="button"
                               onClick={() => handleSelectCup(cup.id)}
-                              className={`flex-1 py-1 rounded-full text-[9px] font-mono-num cursor-pointer ${
+                              className={`py-1.5 px-2 rounded-lg text-[10px] font-mono-num transition-all cursor-pointer flex flex-col items-center ${
                                 active
-                                  ? 'bg-[#F5D08A] text-[#1C1917] font-semibold shadow-sm'
+                                  ? 'bg-[#F5D08A] text-[#1C1917] font-bold shadow-md'
                                   : 'text-stone-300 hover:text-white'
                               }`}
                             >
-                              Lv.{cup.level} ₵{cup.stakeAmountGhc}
+                              <span>{cup.name.split(' ')[0]}</span>
+                              <span className="text-[9px] opacity-85">
+                                ₵{cup.stakeAmountGhc}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Single Clean Primary Kickoff CTA */}
+                      <button
+                        type="button"
+                        onClick={handleStartMatchWithLandscape}
+                        className="w-full py-2.5 px-4 rounded-xl bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-98"
+                      >
+                        <TrophyCupSvg
+                          color="#1C1917"
+                          className="w-4 h-4 shrink-0"
+                        />
+                        <span>Kick Off · ₵{currentCup.stakeAmountGhc}</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {titleHubTab === 'squad' && (
+                    <div className="glass-panel rounded-2xl p-5 flex-1 flex flex-col justify-between text-left">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <span className="inline-block px-2 py-0.5 rounded bg-white/10 text-[10px] font-mono-num uppercase tracking-wider text-[#F5D08A] mb-1">
+                            #{currentProfile.number} · {currentProfile.position}
+                          </span>
+                          <h2 className="text-2xl font-display font-black uppercase tracking-tight text-white leading-none">
+                            {currentProfile.name}
+                          </h2>
+                        </div>
+
+                        <div className="w-12 h-12 rounded-xl glass-warm-ring flex items-center justify-center bg-black/30 font-mono-num font-black text-base text-[#F5D08A] shrink-0">
+                          {currentProfile.ovr}
+                        </div>
+                      </div>
+
+                      {/* 3 Attribute Rating Boxes */}
+                      <div className="grid grid-cols-3 gap-2 my-3">
+                        <div className="glass-well rounded-xl p-2 text-center">
+                          <div className="text-[9px] uppercase tracking-wider text-stone-400">
+                            Pace
+                          </div>
+                          <div className="text-sm font-bold text-white font-mono-num mt-0.5">
+                            {currentProfile.pac}
+                          </div>
+                        </div>
+                        <div className="glass-well rounded-xl p-2 text-center">
+                          <div className="text-[9px] uppercase tracking-wider text-stone-400">
+                            Shoot
+                          </div>
+                          <div className="text-sm font-bold text-white font-mono-num mt-0.5">
+                            {currentProfile.sho}
+                          </div>
+                        </div>
+                        <div className="glass-well rounded-xl p-2 text-center">
+                          <div className="text-[9px] uppercase tracking-wider text-stone-400">
+                            Defend
+                          </div>
+                          <div className="text-sm font-bold text-[#F5D08A] font-mono-num mt-0.5">
+                            {currentProfile.def}%
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleStartMatchWithLandscape}
+                        className="w-full py-2.5 px-4 rounded-xl bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-bold text-xs uppercase tracking-wider shadow-lg cursor-pointer"
+                      >
+                        Kick Off With {currentProfile.name.split(' ')[1]}
+                      </button>
+                    </div>
+                  )}
+
+                  {titleHubTab === 'friend' && (
+                    <div className="glass-hero-online rounded-2xl p-5 flex-1 flex flex-col justify-between text-left">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <span className="inline-block px-2 py-0.5 rounded bg-white/10 text-[10px] font-mono-num uppercase tracking-wider text-[#F5D08A] mb-1.5">
+                            ONLINE 1v1
+                          </span>
+                          <h2 className="text-2xl font-display font-black uppercase tracking-tight text-white leading-none">
+                            PLAY WITH FRIEND
+                          </h2>
+                          <p className="text-xs text-stone-300 mt-1">
+                            2 Devices · Shared Live Pitch
+                          </p>
+                        </div>
+                        <GhanaFlagBadge className="w-6 h-4 shrink-0 mt-1" />
+                      </div>
+
+                      <div className="glass-well rounded-xl p-2.5 flex items-center justify-between my-3">
+                        <span className="text-xs text-stone-300">
+                          Selected Kit
+                        </span>
+                        <span className="text-xs font-semibold text-[#F5D08A] flex items-center gap-1.5">
+                          <JerseyLogoSvg
+                            fillColor={currentKit.primaryColor}
+                            trimColor="#F5D08A"
+                            className="w-4 h-4"
+                          />
+                          {currentKit.name}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleOpenGameModeSelection('room_entry')
+                          }
+                          className="py-2.5 px-3 rounded-xl bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-bold text-xs uppercase tracking-wider shadow-lg cursor-pointer text-center"
+                        >
+                          Create Room
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleOpenGameModeSelection('room_entry')
+                          }
+                          className="py-2.5 px-3 rounded-xl glass-well hover:bg-white/15 text-white font-display font-semibold text-xs uppercase tracking-wider cursor-pointer text-center"
+                        >
+                          Join Room
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* CENTER 4 COLUMNS: 100% OPEN 3D HERO STAGE */}
+                <div className="col-span-4 pointer-events-none" />
+
+                {/* RIGHT 3 COLUMNS: CLEAN SQUAD & JERSEYS CARD */}
+                <div className="col-span-3 flex flex-col">
+                  <div className="glass-totw-card rounded-2xl p-3.5 flex-1 flex flex-col justify-between text-left">
+                    {/* Header */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-display font-black uppercase tracking-wider text-[#F5D08A]">
+                        SQUAD &amp; KITS
+                      </span>
+                      <span className="text-[10px] font-mono-num text-stone-300">
+                        #{currentProfile.number}{' '}
+                        {currentProfile.name.split(' ')[1]}
+                      </span>
+                    </div>
+
+                    {/* Player Shield Pyramid (1 Top + 3 Bottom) */}
+                    <div className="flex flex-col items-center gap-1.5 my-2">
+                      {outfieldSquad.slice(0, 1).map((p) => {
+                        const active = p.id === gameState.activePlayerId;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => handleSelectPlayer(p.id)}
+                            className={`w-28 rounded-xl px-2.5 py-1.5 flex items-center justify-between cursor-pointer transition-transform active:scale-96 ${
+                              active
+                                ? 'fut-player-shield-active'
+                                : 'fut-player-shield opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            <div className="text-left">
+                              <div className="text-xs font-mono-num font-black text-[#F5D08A] leading-none">
+                                {p.ovr}{' '}
+                                <span className="text-[9px] font-normal text-stone-300">
+                                  {p.position}
+                                </span>
+                              </div>
+                              <div className="text-[11px] font-display font-bold text-white uppercase tracking-tight mt-0.5">
+                                {p.name.split(' ')[1]}
+                              </div>
+                            </div>
+                            <span className="text-xs font-mono-num font-bold text-white/75">
+                              #{p.number}
+                            </span>
+                          </button>
+                        );
+                      })}
+
+                      <div className="grid grid-cols-3 gap-1.5 w-full">
+                        {outfieldSquad.slice(1).map((p) => {
+                          const active = p.id === gameState.activePlayerId;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => handleSelectPlayer(p.id)}
+                              className={`rounded-xl p-1.5 flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-96 ${
+                                active
+                                  ? 'fut-player-shield-active'
+                                  : 'fut-player-shield opacity-80 hover:opacity-100'
+                              }`}
+                            >
+                              <div className="text-[10px] font-mono-num font-black text-[#F5D08A] leading-none">
+                                {p.ovr}{' '}
+                                <span className="text-[8px] font-normal text-stone-300">
+                                  {p.position}
+                                </span>
+                              </div>
+                              <div className="text-[9px] font-display font-bold text-white uppercase truncate max-w-full mt-0.5">
+                                {p.name.split(' ')[1]}
+                              </div>
                             </button>
                           );
                         })}
                       </div>
                     </div>
 
-                    {/* Team Jersey Card (Uses Jersey Logo!) */}
-                    <div className="glass-panel rounded-[22px] p-2.5 flex flex-col justify-between">
-                      <div className="flex items-center justify-between">
-                        <div className="text-left min-w-0">
-                          <div className="text-[9px] text-stone-400">
-                            Team Jersey
-                          </div>
-                          <div className="text-xs font-display font-medium text-white truncate">
-                            {currentKit.name}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleCycleKit}
-                          className="px-2.5 py-0.5 rounded-full glass-well text-[10px] text-[#F5D08A] hover:text-white flex items-center gap-1 cursor-pointer"
-                        >
-                          <JerseyLogoSvg
-                            fillColor={currentKit.primaryColor}
-                            trimColor="#F5D08A"
-                            className="w-3 h-3"
-                          />
-                          <span>Change</span>
-                        </button>
+                    {/* 4-Jersey Selector Row */}
+                    <div>
+                      <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-stone-400 mb-1">
+                        <span>Jersey</span>
+                        <span className="text-[#F5D08A] font-medium">
+                          {currentKit.name}
+                        </span>
                       </div>
-
-                      <div className="grid grid-cols-4 gap-1 mt-1.5">
+                      <div className="grid grid-cols-4 gap-1">
                         {JERSEY_PRESETS.map((kit) => {
                           const active = kit.id === gameState.selectedJersey;
                           return (
@@ -1178,10 +1365,10 @@ export default function App() {
                               key={kit.id}
                               type="button"
                               onClick={() => handleSelectJersey(kit.id)}
-                              className={`py-1.5 rounded-xl flex items-center justify-center cursor-pointer ${
+                              className={`py-1.5 rounded-lg flex items-center justify-center cursor-pointer border transition-all ${
                                 active
-                                  ? 'bg-white/15 border border-[#F5D08A]'
-                                  : 'glass-well opacity-75'
+                                  ? 'bg-[#F5D08A]/25 border-[#F5D08A]'
+                                  : 'bg-black/35 border-white/10 opacity-75 hover:opacity-100'
                               }`}
                               title={kit.name}
                             >
@@ -1196,674 +1383,115 @@ export default function App() {
                       </div>
                     </div>
                   </div>
+                </div>
+              </div>
 
-                  {/* Right 7 Cols: Captain Portal + 5v5 Squad Stats + 4-Star Switcher */}
-                  <div className="col-span-7 glass-panel rounded-[24px] p-3 flex flex-col justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-21 h-21 rounded-full glass-warm-ring flex items-center justify-center bg-black/25 shrink-0 overflow-hidden">
-                        <SculptedKitPortalSvg
-                          kit={currentKit}
-                          number={currentProfile.number}
-                          className="w-19 h-19"
-                        />
-                      </div>
-
-                      <div className="flex-1 min-w-0 text-left">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-[#F5D08A] font-mono-num truncate">
-                            vs {currentCup.rivalSquadName} (
-                            {currentCup.rivalOvr} OVR)
-                          </span>
-                          <span className="text-[10px] text-stone-300 font-mono-num shrink-0">
-                            #{currentProfile.number}
-                          </span>
-                        </div>
-
-                        <div className="text-sm font-display font-semibold text-white truncate">
-                          {currentProfile.name}
-                        </div>
-                        <div className="text-[10px] text-stone-300 truncate font-mono-num">
-                          {currentProfile.position} · {currentProfile.ovr} OVR
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-1.5 mt-1.5">
-                          <div className="glass-well rounded-xl py-1 px-1.5 text-center">
-                            <div className="text-[8px] text-stone-400">
-                              Pace
-                            </div>
-                            <div className="text-[11px] font-semibold text-white font-mono-num">
-                              {currentProfile.pac}
-                            </div>
-                          </div>
-                          <div className="glass-well rounded-xl py-1 px-1.5 text-center">
-                            <div className="text-[8px] text-stone-400">
-                              Shoot
-                            </div>
-                            <div className="text-[11px] font-semibold text-white font-mono-num">
-                              {currentProfile.sho}
-                            </div>
-                          </div>
-                          <div className="glass-well rounded-xl py-1 px-1.5 text-center">
-                            <div className="text-[8px] text-stone-400">
-                              Defend
-                            </div>
-                            <div className="text-[11px] font-semibold text-[#F5D08A] font-mono-num">
-                              {currentProfile.def}%
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* 4-Star Squad Switcher Row */}
-                    <div className="glass-well rounded-full p-1 grid grid-cols-4 gap-1 mt-2">
-                      {outfieldSquad.map((p) => {
-                        const active = p.id === gameState.activePlayerId;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => handleSelectPlayer(p.id)}
-                            className={`py-1 rounded-full text-[10px] font-medium transition-all cursor-pointer ${
-                              active
-                                ? 'bg-[#F5D08A] text-[#1C1917] font-semibold shadow-sm'
-                                : 'text-stone-300 hover:text-white'
-                            }`}
-                          >
-                            #{p.number} {p.name.split(' ')[1].slice(0, 5)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+              {/* 3. BOTTOM SLEEK FROSTED NAVIGATION DOCK (Single Clean Bar) */}
+              <div className="glass-nav-dock rounded-2xl overflow-hidden flex items-stretch h-13">
+                {/* Brand Emblem Cell */}
+                <div className="px-3.5 flex items-center justify-center border-r border-white/12 bg-black/25 shrink-0">
+                  <GhanaFlagBadge className="w-5 h-3.5" />
                 </div>
 
-                {/* 3. Bottom Phone Landscape Action Dock — Clean Dual Mode CTAs */}
-                <div className="flex items-center justify-center">
-                  <div className="glass-panel rounded-full p-1 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleStartMatchWithLandscape}
-                      className="px-5 py-2 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-semibold text-xs shadow-lg flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <TrophyCupSvg color="#1C1917" className="w-3.5 h-3.5" />
-                      <span>
-                        Play vs Computer · ₵{currentCup.stakeAmountGhc}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleOpenGameModeSelection('room_entry')}
-                      className="px-4.5 py-2 rounded-full bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 border border-[#38BDF8]/50 text-[#38BDF8] font-display font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <span className="w-2 h-2 rounded-full bg-[#38BDF8]" />
-                      <span>Play With a Friend</span>
-                    </button>
+                {/* TAB 1: WONKYENDI CUP */}
+                <button
+                  type="button"
+                  onClick={() => setTitleHubTab('cup')}
+                  className={`px-5 flex items-center gap-2.5 border-r border-white/12 cursor-pointer transition-all flex-1 ${
+                    titleHubTab === 'cup'
+                      ? 'bg-[#F5D08A]/18 text-white border-b-2 border-b-[#F5D08A]'
+                      : 'hover:bg-white/5 text-stone-300 hover:text-white'
+                  }`}
+                >
+                  <TrophyCupSvg color="#F5D08A" className="w-4 h-4 shrink-0" />
+                  <div className="text-left">
+                    <div className="text-xs font-display font-bold uppercase tracking-wider text-white">
+                      Wonkyendi Cup
+                    </div>
+                    <div className="text-[9px] text-[#F5D08A] font-mono-num">
+                      vs Computer
+                    </div>
                   </div>
-                </div>
-              </FitStageBox>
-            )}
+                </button>
 
-          {layoutMode === 'tablet' && (
-            /* -----------------------------------------------------------------
-               TABLET VIEW STRUCTURE (Fits 768px-1023px of any height without clipping)
-               ----------------------------------------------------------------- */
-            <FitStageBox
-              designWidth={710}
-              designHeight={448}
-              availableWidth={safeW}
-              availableHeight={safeH}
-              className="flex flex-col justify-between pointer-events-auto"
-            >
-              {/* 1. Top Tablet Spatial Bar */}
-              <div className="flex items-center justify-between gap-3">
-                <div className="glass-panel rounded-full pl-1.5 pr-4 py-1 flex items-center gap-2.5">
-                  <img
-                    src={inEngineIconUrl}
-                    alt="Wonkyendi 1v1 Logo"
-                    referrerPolicy="no-referrer"
-                    className="w-7 h-7 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
+                {/* TAB 2: SQUAD & KITS */}
+                <button
+                  type="button"
+                  onClick={() => setTitleHubTab('squad')}
+                  className={`px-5 flex items-center gap-2.5 border-r border-white/12 cursor-pointer transition-all flex-1 ${
+                    titleHubTab === 'squad'
+                      ? 'bg-[#F5D08A]/18 text-white border-b-2 border-b-[#F5D08A]'
+                      : 'hover:bg-white/5 text-stone-300 hover:text-white'
+                  }`}
+                >
+                  <JerseyLogoSvg
+                    fillColor={currentKit.primaryColor}
+                    trimColor="#F5D08A"
+                    className="w-4 h-4 shrink-0"
                   />
-                  <span className="wonkyendi-3d-title text-base text-white">
-                    WONKYENDI
-                  </span>
-                  <span className="text-white/30 text-xs">·</span>
-                  <span className="text-xs text-[#F5D08A]">
-                    Welcome to Ghanaian Game
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenGameModeSelection('mode_select')}
-                    className="glass-panel rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1C1917] bg-[#F5D08A] hover:bg-[#ffe0a3] flex items-center gap-1.5 cursor-pointer shadow-sm"
-                  >
-                    <span>Game Modes</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsHowToPlayOpen(true)}
-                    className="glass-panel rounded-full px-3.5 py-1.5 text-xs font-medium text-[#F5D08A] hover:text-white flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <HowToPlayIconSvg className="w-4 h-4" />
-                    <span>How to Play</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => sceneManagerRef.current?.toggleMute()}
-                    className="glass-panel rounded-full px-3.5 py-1.5 text-xs font-medium text-stone-200 hover:text-white cursor-pointer"
-                  >
-                    {gameState.isMuted ? 'Sound: Off' : 'Sound: On'}
-                  </button>
-                </div>
-              </div>
-
-              {/* 2. Center Tablet 12-Col Grid (Left: Cup + Jersey, Right: Captain + 5v5 Stats + Squad) */}
-              <div className="grid grid-cols-12 gap-3.5 items-center">
-                {/* Left 5 Cols: Cup Stakes Card + Team Jersey Card */}
-                <div className="col-span-5 flex flex-col gap-3">
-                  {/* Place Cup & Stakes Level Card */}
-                  <div className="glass-panel rounded-[26px] p-3.5 flex flex-col items-center text-center">
-                    <div className="w-full flex items-center justify-between mb-2">
-                      <div className="text-left min-w-0">
-                        <div className="text-[10px] text-[#F5D08A] font-mono-num">
-                          {currentCup.levelBadge} · {currentCup.difficultyTag}
-                        </div>
-                        <div className="text-xs font-display font-medium text-white truncate">
-                          {currentCup.name}
-                        </div>
-                        <div className="text-[10px] text-stone-400 truncate">
-                          {currentCup.playstyleLabel}
-                        </div>
-                      </div>
-                      <div className="w-11 h-11 rounded-full glass-warm-ring flex flex-col items-center justify-center bg-white/5 shrink-0">
-                        <TrophyCupSvg
-                          color={currentCup.accentColor}
-                          className="w-4 h-4"
-                        />
-                        <span className="text-[9px] font-semibold text-white font-mono-num">
-                          ₵{currentCup.stakeAmountGhc}
-                        </span>
-                      </div>
+                  <div className="text-left">
+                    <div className="text-xs font-display font-bold uppercase tracking-wider text-white">
+                      Squad &amp; Kits
                     </div>
-
-                    <div className="w-full glass-well rounded-full p-1 flex items-center justify-between gap-1">
-                      {CUP_STAKES.map((cup) => {
-                        const active = gameState.selectedCupId === cup.id;
-                        return (
-                          <button
-                            key={cup.id}
-                            type="button"
-                            onClick={() => handleSelectCup(cup.id)}
-                            className={`flex-1 py-1.5 rounded-full text-[10px] font-medium transition-all cursor-pointer font-mono-num ${
-                              active
-                                ? 'bg-[#F5D08A] text-[#1C1917] shadow-md font-semibold'
-                                : 'text-stone-400 hover:text-white'
-                            }`}
-                          >
-                            Lv.{cup.level} · ₵{cup.stakeAmountGhc}
-                          </button>
-                        );
-                      })}
+                    <div className="text-[9px] text-stone-400">
+                      {currentKit.name}
                     </div>
                   </div>
+                </button>
 
-                  {/* Team Jersey Card (Uses Jersey Logo!) */}
-                  <div className="glass-panel rounded-[26px] p-3.5 flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                      <div className="text-left">
-                        <div className="text-[10px] text-stone-400">
-                          Select Jersey
-                        </div>
-                        <div className="text-xs font-display font-medium text-white">
-                          {currentKit.name}
-                        </div>
-                      </div>
-
-                      <span className="text-[10px] text-[#F5D08A]">
-                        {currentKit.subtitle}
-                      </span>
+                {/* TAB 3: PLAY WITH FRIEND */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTitleHubTab('friend');
+                    handleOpenGameModeSelection('room_entry');
+                  }}
+                  className={`px-5 flex items-center gap-2.5 border-r border-white/12 cursor-pointer transition-all flex-1 ${
+                    titleHubTab === 'friend'
+                      ? 'bg-[#F5D08A]/18 text-white border-b-2 border-b-[#F5D08A]'
+                      : 'hover:bg-white/5 text-stone-300 hover:text-white'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                  <div className="text-left">
+                    <div className="text-xs font-display font-bold uppercase tracking-wider text-white">
+                      Play With Friend
                     </div>
-
-                    <div className="grid grid-cols-4 gap-1.5 mt-2.5">
-                      {JERSEY_PRESETS.map((kit) => {
-                        const active = kit.id === gameState.selectedJersey;
-                        return (
-                          <button
-                            key={kit.id}
-                            type="button"
-                            onClick={() => handleSelectJersey(kit.id)}
-                            className={`py-2 rounded-2xl flex items-center justify-center transition-all cursor-pointer ${
-                              active
-                                ? 'bg-white/15 border border-[#F5D08A] shadow-sm'
-                                : 'glass-well opacity-75 hover:opacity-100'
-                            }`}
-                            title={kit.name}
-                          >
-                            <JerseyLogoSvg
-                              fillColor={kit.primaryColor}
-                              trimColor={active ? '#F5D08A' : '#E7E5E4'}
-                              className="w-5 h-5"
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <div className="text-[9px] text-stone-400">Online 1v1</div>
                   </div>
-                </div>
+                </button>
 
-                {/* Right 7 Cols: Combined Captain Portal + 5v5 Squad Stats + Vertical Squad Switcher */}
-                <div className="col-span-7 flex items-center justify-center gap-2.5">
-                  <div className="glass-panel rounded-[30px] p-4 flex-1 flex flex-col items-center text-center">
-                    <div className="flex items-center gap-2 text-[11px] text-stone-300 mb-2">
-                      <TrophyCupSvg color="#F5D08A" className="w-3.5 h-3.5" />
-                      <span className="text-[#F5D08A] font-mono-num">
-                        {currentCup.levelBadge}
-                      </span>
-                      <span>·</span>
-                      <span className="text-white font-medium font-mono-num">
-                        GH₵ {currentCup.stakeAmountGhc} vs{' '}
-                        {currentCup.rivalSquadName} ({currentCup.rivalOvr} OVR)
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-4 w-full justify-center my-1">
-                      {/* Glowing Warm Circular Ring Portal */}
-                      <div className="w-28 h-28 rounded-full glass-warm-ring flex items-center justify-center bg-black/25 shrink-0 overflow-hidden">
-                        <SculptedKitPortalSvg
-                          kit={currentKit}
-                          number={currentProfile.number}
-                          className="w-24 h-24"
-                        />
-                      </div>
-
-                      {/* Captain Name + 3 Stat Wells */}
-                      <div className="text-left flex-1">
-                        <div className="text-lg font-display font-medium text-white leading-tight">
-                          {currentProfile.name}
-                        </div>
-                        <div className="text-[11px] text-stone-300 mb-2.5 font-mono-num">
-                          {currentProfile.position} · {currentProfile.ovr} OVR
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-1.5">
-                          <div className="glass-well rounded-xl py-1.5 px-2 text-center">
-                            <div className="text-[9px] text-stone-400">
-                              Pace
-                            </div>
-                            <div className="text-xs font-medium text-white font-mono-num">
-                              {currentProfile.pac}
-                            </div>
-                          </div>
-                          <div className="glass-well rounded-xl py-1.5 px-2 text-center">
-                            <div className="text-[9px] text-stone-400">
-                              Shoot
-                            </div>
-                            <div className="text-xs font-medium text-white font-mono-num">
-                              {currentProfile.sho}
-                            </div>
-                          </div>
-                          <div className="glass-well rounded-xl py-1.5 px-2 text-center">
-                            <div className="text-[9px] text-stone-400">
-                              Defend
-                            </div>
-                            <div className="text-xs font-medium text-[#F5D08A] font-mono-num">
-                              {currentProfile.def}%
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Vertical Squad Switcher Pill */}
-                  <div className="flex flex-col items-center gap-1.5">
-                    <div className="w-11 h-11 rounded-full glass-panel flex items-center justify-center text-xs font-medium text-white font-mono-num">
-                      #{currentProfile.number}
-                    </div>
-
-                    <div className="glass-panel rounded-full p-1.5 flex flex-col items-center gap-1.5">
-                      {outfieldSquad.map((p) => {
-                        const active = p.id === gameState.activePlayerId;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => handleSelectPlayer(p.id)}
-                            className={`w-9.5 h-9.5 rounded-full text-[10px] font-medium transition-all flex items-center justify-center cursor-pointer ${
-                              active
-                                ? 'bg-[#F5D08A] text-[#1C1917] font-semibold shadow-md'
-                                : 'glass-well text-stone-300 hover:text-white'
-                            }`}
-                            title={`Select ${p.name}`}
-                          >
-                            <span>{p.name.split(' ')[1].slice(0, 4)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 3. Bottom Tablet Capsule Dock — Clean Dual Mode CTAs */}
-              <div className="flex items-center justify-center">
-                <div className="glass-panel rounded-full p-1.5 flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handleStartMatchWithLandscape}
-                    className="px-6 py-2.5 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-semibold text-xs sm:text-sm shadow-lg flex items-center gap-2 transition-colors cursor-pointer"
+                {/* RIGHT-SIDE UTILITY CELLS: SETTINGS (Opens Full Settings Modal) & CONTROLS */}
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsOpen(true)}
+                  className="w-13 flex items-center justify-center border-r border-white/12 hover:bg-white/10 text-stone-200 hover:text-[#F5D08A] cursor-pointer transition-colors shrink-0"
+                  title="Game Settings"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
                   >
-                    <TrophyCupSvg color="#1C1917" className="w-4 h-4" />
-                    <span>
-                      Play Against Computer · ₵{currentCup.stakeAmountGhc}
-                    </span>
-                  </button>
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleOpenGameModeSelection('room_entry')}
-                    className="px-6 py-2.5 rounded-full bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 border border-[#38BDF8]/50 text-[#38BDF8] font-display font-semibold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-[#38BDF8]" />
-                    <span>Play With a Friend</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsHowToPlayOpen(true)}
+                  className="w-13 flex items-center justify-center hover:bg-white/10 text-[#F5D08A] hover:text-white cursor-pointer transition-colors shrink-0"
+                  title="Controls Guide"
+                >
+                  <HowToPlayIconSvg className="w-5 h-5" />
+                </button>
               </div>
             </FitStageBox>
-          )}
-
-          {layoutMode === 'desktop' && (
-            /* -----------------------------------------------------------------
-               DESKTOP VIEW STRUCTURE (Full 3-Column Spatial Glass Architecture)
-               ----------------------------------------------------------------- */
-            <FitStageBox
-              designWidth={1050}
-              designHeight={486}
-              availableWidth={safeW}
-              availableHeight={safeH}
-              className="flex flex-col justify-between pointer-events-auto"
-            >
-              {/* 1. Top Desktop Spatial Bar */}
-              <div className="flex items-center justify-between gap-3">
-                <div className="glass-panel rounded-full pl-2 pr-4 py-1.5 flex items-center gap-2.5">
-                  <img
-                    src={inEngineIconUrl}
-                    alt="Wonkyendi 1v1 Logo"
-                    referrerPolicy="no-referrer"
-                    className="w-7.5 h-7.5 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
-                  />
-                  <span className="wonkyendi-3d-title text-lg text-white">
-                    WONKYENDI
-                  </span>
-                  <span className="text-white/30 text-xs">·</span>
-                  <span className="text-xs text-[#F5D08A]">
-                    Welcome to Ghanaian Game
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenGameModeSelection('mode_select')}
-                    className="glass-panel rounded-full px-4 py-2 text-xs font-semibold text-[#1C1917] bg-[#F5D08A] hover:bg-[#ffe0a3] transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm"
-                  >
-                    <span>Game Modes</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsHowToPlayOpen(true)}
-                    className="glass-panel rounded-full px-4 py-2 text-xs font-medium text-[#F5D08A] hover:text-white transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <HowToPlayIconSvg className="w-4 h-4" />
-                    <span>How to Play</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => sceneManagerRef.current?.toggleMute()}
-                    className="glass-panel rounded-full px-4 py-2 text-xs font-medium text-stone-200 hover:text-white transition-colors cursor-pointer"
-                  >
-                    {gameState.isMuted ? 'Sound: Off' : 'Sound: On'}
-                  </button>
-                </div>
-              </div>
-
-              {/* 2. Center 3-Column Spatial Glass Dashboard */}
-              <div className="grid grid-cols-12 gap-4 items-center">
-                {/* LEFT STACK (3 Cols): Place Cup & Stakes Card + Team Jersey Card */}
-                <div className="col-span-3 flex flex-col gap-3">
-                  {/* Top Square Glass Card: Place Cup & Stakes Level Pot */}
-                  <div className="glass-panel rounded-[28px] p-3.5 flex flex-col items-center text-center">
-                    <div className="text-[11px] text-[#F5D08A] font-mono-num">
-                      {currentCup.levelBadge} · {currentCup.difficultyTag}
-                    </div>
-                    <div className="text-sm font-display font-medium text-white mt-0.5">
-                      {currentCup.name}
-                    </div>
-                    <div className="text-[10px] text-stone-400">
-                      {currentCup.playstyleLabel}
-                    </div>
-
-                    <div className="my-2 w-15 h-15 rounded-full glass-warm-ring flex flex-col items-center justify-center bg-white/5">
-                      <TrophyCupSvg
-                        color={currentCup.accentColor}
-                        className="w-4.5 h-4.5"
-                      />
-                      <span className="text-[11px] font-semibold text-white font-mono-num mt-0.5">
-                        ₵{currentCup.stakeAmountGhc}
-                      </span>
-                    </div>
-
-                    <div className="w-full glass-well rounded-full p-1 flex items-center justify-between gap-1">
-                      {CUP_STAKES.map((cup) => {
-                        const active = gameState.selectedCupId === cup.id;
-                        return (
-                          <button
-                            key={cup.id}
-                            type="button"
-                            onClick={() => handleSelectCup(cup.id)}
-                            className={`flex-1 py-1.5 rounded-full text-[10px] font-medium transition-all cursor-pointer font-mono-num ${
-                              active
-                                ? 'bg-[#F5D08A] text-[#1C1917] shadow-md font-semibold'
-                                : 'text-stone-400 hover:text-white'
-                            }`}
-                          >
-                            Lv.{cup.level} ₵{cup.stakeAmountGhc}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Bottom Square Glass Card: Team Jersey & Kit Selector (All 4 Jerseys) */}
-                  <div className="glass-panel rounded-[28px] p-3.5 flex flex-col justify-between">
-                    <div className="flex items-start justify-between">
-                      <div className="text-left">
-                        <div className="text-[11px] text-stone-400">
-                          Select Jersey
-                        </div>
-                        <div className="text-sm font-display font-medium text-white">
-                          {currentKit.name}
-                        </div>
-                      </div>
-
-                      <span className="text-xs text-[#F5D08A]">
-                        {currentKit.subtitle}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-4 gap-1.5 mt-2.5">
-                      {JERSEY_PRESETS.map((kit) => {
-                        const active = kit.id === gameState.selectedJersey;
-                        return (
-                          <button
-                            key={kit.id}
-                            type="button"
-                            onClick={() => handleSelectJersey(kit.id)}
-                            className={`py-2 rounded-2xl flex items-center justify-center transition-all cursor-pointer ${
-                              active
-                                ? 'bg-white/15 border border-[#F5D08A] shadow-sm'
-                                : 'glass-well opacity-75 hover:opacity-100'
-                            }`}
-                            title={kit.name}
-                          >
-                            <JerseyLogoSvg
-                              fillColor={kit.primaryColor}
-                              trimColor={active ? '#F5D08A' : '#E7E5E4'}
-                              className="w-5 h-5"
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* CENTER TALL CAPSULE CARD (4 Cols): "5v5 Squad Stats" */}
-                <div className="col-span-4 flex justify-center">
-                  <div className="glass-panel rounded-[999px] px-6 py-5 w-full max-w-[285px] flex flex-col items-center text-center">
-                    <div className="text-base font-display font-medium text-white">
-                      Player Stats
-                    </div>
-                    <div className="text-xs text-stone-400 mt-0.5 font-mono-num">
-                      #{currentProfile.number} · {currentProfile.position}
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 w-full my-3">
-                      <div>
-                        <div className="text-[11px] text-stone-300 mb-1">
-                          Pace
-                        </div>
-                        <div className="glass-well rounded-2xl py-2.5 px-1 text-xs font-medium text-white font-mono-num">
-                          {currentProfile.pac}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[11px] text-stone-300 mb-1">
-                          Shoot
-                        </div>
-                        <div className="glass-well rounded-2xl py-2.5 px-1 text-xs font-medium text-white font-mono-num">
-                          {currentProfile.sho}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[11px] text-stone-300 mb-1">
-                          Defend
-                        </div>
-                        <div className="glass-well rounded-2xl py-2.5 px-1 text-xs font-medium text-[#F5D08A] font-mono-num">
-                          {currentProfile.def}%
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="w-34 h-34 rounded-full glass-well border border-white/15 flex flex-col items-center justify-center relative overflow-hidden">
-                      <SculptedKitPortalSvg
-                        kit={currentKit}
-                        number={currentProfile.number}
-                        className="w-24 h-24"
-                      />
-                      <span className="text-[11px] text-stone-300 -mt-1">
-                        {currentKit.name}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* RIGHT MAIN PORTAL CARD + SIDE 5v5 SQUAD SWITCHER PILL (5 Cols) */}
-                <div className="col-span-5 flex items-center justify-center gap-3">
-                  <div className="glass-panel rounded-[32px] p-4.5 w-full max-w-[330px] flex flex-col items-center text-center relative">
-                    <div className="flex items-center gap-1.5 text-[11px] text-stone-300 mb-2.5">
-                      <TrophyCupSvg color="#F5D08A" className="w-4 h-4" />
-                      <span className="text-[#F5D08A] font-mono-num">
-                        {currentCup.levelBadge}
-                      </span>
-                      <span>·</span>
-                      <span className="text-white font-medium font-mono-num">
-                        ₵{currentCup.stakeAmountGhc} vs{' '}
-                        {currentCup.rivalSquadName} ({currentCup.rivalOvr} OVR)
-                      </span>
-                    </div>
-
-                    <div className="w-32 h-32 rounded-full glass-warm-ring flex items-center justify-center bg-black/25 mb-2.5 overflow-hidden">
-                      <SculptedKitPortalSvg
-                        kit={currentKit}
-                        number={currentProfile.number}
-                        className="w-28 h-28"
-                      />
-                    </div>
-
-                    <div className="text-xl font-display font-medium text-white tracking-tight">
-                      {currentProfile.name}
-                    </div>
-                    <div className="text-xs text-stone-300 mt-0.5 font-mono-num">
-                      {currentProfile.position} · {currentProfile.ovr} OVR
-                    </div>
-                  </div>
-
-                  {/* Floating Right Side Vertical Pill (Switchable Outfield Squad Stars) */}
-                  <div className="flex flex-col items-center gap-2">
-                    <div className="w-11 h-11 rounded-full glass-panel flex items-center justify-center text-sm font-medium text-white font-mono-num">
-                      #{currentProfile.number}
-                    </div>
-
-                    <div className="glass-panel rounded-full p-1.5 flex flex-col items-center gap-1.5">
-                      {outfieldSquad.map((p) => {
-                        const active = p.id === gameState.activePlayerId;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => handleSelectPlayer(p.id)}
-                            className={`w-10 h-10 rounded-full text-[11px] font-medium transition-all flex flex-col items-center justify-center cursor-pointer ${
-                              active
-                                ? 'bg-[#F5D08A] text-[#1C1917] font-semibold shadow-md'
-                                : 'glass-well text-stone-300 hover:text-white'
-                            }`}
-                            title={`Select ${p.name}`}
-                          >
-                            <span>{p.name.split(' ')[1].slice(0, 4)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 3. Bottom Desktop Floating Capsule Dock — Clean Dual Mode CTAs */}
-              <div className="flex items-center justify-center">
-                <div className="glass-panel rounded-full p-1.5 flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleStartMatchWithLandscape}
-                    className="px-7 py-2.5 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-semibold text-sm shadow-lg flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <TrophyCupSvg color="#1C1917" className="w-4 h-4" />
-                    <span>
-                      Play Against Computer · ₵{currentCup.stakeAmountGhc}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleOpenGameModeSelection('room_entry')}
-                    className="px-6 py-2.5 rounded-full bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 border border-[#38BDF8]/50 text-[#38BDF8] font-display font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-[#38BDF8]" />
-                    <span>Play With a Friend</span>
-                  </button>
-                </div>
-              </div>
-            </FitStageBox>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
       {/* =====================================================================
           2. ACTIVE GAMEPLAY HUD — ULTRA-CLEAN EA FC / eFOOTBALL BROADCAST UI
@@ -1932,7 +1560,7 @@ export default function App() {
                   <div className="flex items-center gap-1.5">
                     <span
                       className={`text-xs sm:text-sm font-display font-bold tracking-tight truncate max-w-[78px] sm:max-w-[110px] ${
-                        gameMode === 'friend' ? 'text-[#38BDF8]' : 'text-stone-200'
+                        gameMode === 'friend' ? 'text-emerald-300' : 'text-stone-200'
                       }`}
                     >
                       {p2Label}
@@ -2744,16 +2372,16 @@ export default function App() {
          ===================================================================== */}
       {isMultiplayerHubOpen && (
         <div
-          className="absolute inset-0 z-30 flex items-center justify-center p-2.5 sm:p-4 bg-black/70 pointer-events-auto"
+          className="absolute inset-0 z-30 flex items-center justify-center p-2.5 sm:p-4 bg-black/75 backdrop-blur-md pointer-events-auto"
           onClick={() => setIsMultiplayerHubOpen(false)}
         >
           <div onClick={(e) => e.stopPropagation()}>
             <FitStageBox
-              designWidth={650}
-              designHeight={365}
+              designWidth={640}
+              designHeight={355}
               availableWidth={safeW}
               availableHeight={safeH}
-              className="glass-panel rounded-[30px] p-4.5 flex flex-col justify-between text-left"
+              className="glass-panel rounded-2xl p-4.5 flex flex-col justify-between text-left"
             >
               {/* Top Header */}
               <div className="flex items-center justify-between gap-2">
@@ -2762,22 +2390,22 @@ export default function App() {
                     src={inEngineIconUrl}
                     alt="Wonkyendi"
                     referrerPolicy="no-referrer"
-                    className="w-8 h-8 rounded-full object-cover border border-[#F5D08A]/40 shrink-0"
+                    className="w-8 h-8 rounded-lg object-cover border border-[#F5D08A]/50 shrink-0"
                   />
                   <div>
-                    <h2 className="text-base font-display font-semibold text-white leading-tight">
+                    <h2 className="text-base font-display font-bold uppercase tracking-wider text-white leading-tight">
                       {mpHubStep === 'mode_select'
-                        ? 'Select Game Mode'
+                        ? 'GAME MODES'
                         : mpHubStep === 'room_entry'
-                        ? 'Play With a Friend · Online Multiplayer'
-                        : `Multiplayer Lobby · Room ${mpRoom?.roomCode || ''}`}
+                        ? 'ONLINE 1v1'
+                        : `ROOM ${mpRoom?.roomCode || ''}`}
                     </h2>
                     <span className="text-[11px] text-[#F5D08A]">
                       {mpHubStep === 'mode_select'
-                        ? 'Choose between Computer Cup Stakes or Real-Time Online 1v1'
+                        ? 'Solo Cup or Online 1v1'
                         : mpHubStep === 'room_entry'
-                        ? 'Pick your Team & Jersey and create or join a 2-player room'
-                        : 'Each player selects a distinct Jersey & Team, then marks Ready'}
+                        ? 'Create or join a 2-player room'
+                        : 'Select kit & mark Ready'}
                     </span>
                   </div>
                 </div>
@@ -2795,7 +2423,7 @@ export default function App() {
                           setMpHubStep('mode_select');
                         }
                       }}
-                      className="px-3 py-1 rounded-full glass-well text-xs font-medium text-stone-300 hover:text-white cursor-pointer"
+                      className="px-3 py-1 rounded-xl glass-well text-xs font-medium text-stone-300 hover:text-white cursor-pointer"
                     >
                       ← Back
                     </button>
@@ -2804,7 +2432,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setIsMultiplayerHubOpen(false)}
-                    className="px-3 py-1 rounded-full glass-well text-xs font-medium text-stone-300 hover:text-white cursor-pointer"
+                    className="px-3 py-1 rounded-xl glass-well text-xs font-medium text-stone-300 hover:text-white cursor-pointer"
                   >
                     ✕
                   </button>
@@ -2815,20 +2443,19 @@ export default function App() {
               {mpHubStep === 'mode_select' && (
                 <div className="grid grid-cols-2 gap-3.5 my-2 flex-1 items-stretch">
                   {/* Option 1: Play Against Computer */}
-                  <div className="glass-well rounded-[24px] p-4 flex flex-col justify-between border border-[#F5D08A]/35 hover:border-[#F5D08A] transition-colors">
+                  <div className="glass-hero-tournament rounded-2xl p-4 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#F5D08A]/20 text-[#F5D08A] text-[10px] font-semibold">
-                          SINGLE PLAYER
+                        <span className="px-2.5 py-0.5 rounded-md bg-black/35 border border-[#F5D08A]/40 text-[#F5D08A] text-[10px] font-bold uppercase tracking-wider">
+                          SOLO CUP
                         </span>
                         <TrophyCupSvg color="#F5D08A" className="w-5 h-5" />
                       </div>
-                      <h3 className="text-base font-display font-semibold text-white">
-                        Play Against Computer
+                      <h3 className="text-lg font-display font-black uppercase tracking-tight text-white">
+                        Vs Computer
                       </h3>
-                      <p className="text-xs text-stone-300 mt-1 leading-relaxed">
-                        Compete for Bronze, Gold, and Champions Cups against AI
-                        squads with all classic Wonkyendi rules and controls.
+                      <p className="text-xs text-stone-300 mt-1">
+                        3 Cup Tiers · ₵100 to ₵5000 Prize
                       </p>
                     </div>
 
@@ -2840,40 +2467,28 @@ export default function App() {
                           setIsMultiplayerHubOpen(false);
                           handleStartMatchWithLandscape();
                         }}
-                        className="flex-1 py-2.5 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-semibold text-xs cursor-pointer shadow-md"
+                        className="flex-1 py-2.5 rounded-xl bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-bold uppercase tracking-wider text-xs cursor-pointer shadow-md"
                       >
-                        Play vs Computer Now
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGameMode('computer');
-                          setIsMultiplayerHubOpen(false);
-                        }}
-                        className="px-3.5 py-2.5 rounded-full glass-panel text-xs text-stone-200 hover:text-white cursor-pointer"
-                      >
-                        Setup Cup
+                        Kick Off
                       </button>
                     </div>
                   </div>
 
                   {/* Option 2: Play With a Friend */}
-                  <div className="glass-well rounded-[24px] p-4 flex flex-col justify-between border border-[#38BDF8]/40 hover:border-[#38BDF8] transition-colors">
+                  <div className="glass-hero-online rounded-2xl p-4 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#38BDF8]/20 text-[#38BDF8] text-[10px] font-semibold flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
-                          ONLINE 1v1 MULTIPLAYER
+                        <span className="px-2.5 py-0.5 rounded-md bg-black/35 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                          ONLINE 1v1
                         </span>
                         <GhanaFlagBadge className="w-5 h-3.5" />
                       </div>
-                      <h3 className="text-base font-display font-semibold text-white">
-                        Play With a Friend
+                      <h3 className="text-lg font-display font-black uppercase tracking-tight text-white">
+                        Play With Friend
                       </h3>
-                      <p className="text-xs text-stone-300 mt-1 leading-relaxed">
-                        Create a private room code or join a friend on another
-                        phone, tablet, or laptop in one live synchronized 3D
-                        match.
+                      <p className="text-xs text-stone-300 mt-1">
+                        Live 2-Device Match · Room Code
                       </p>
                     </div>
 
@@ -2884,9 +2499,9 @@ export default function App() {
                           setGameMode('friend');
                           setMpHubStep('room_entry');
                         }}
-                        className="w-full py-2.5 rounded-full bg-[#38BDF8] hover:bg-[#7dd3fc] text-[#1C1917] font-display font-semibold text-xs cursor-pointer shadow-md"
+                        className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#091510] font-display font-bold uppercase tracking-wider text-xs cursor-pointer shadow-md"
                       >
-                        Create or Join Room →
+                        Open Room →
                       </button>
                     </div>
                   </div>
@@ -2901,21 +2516,21 @@ export default function App() {
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="text-[11px] font-medium text-stone-300">
-                          1. Your Display Name
+                          1. Player Name
                         </label>
                         <button
                           type="button"
                           onClick={handlePlayAsGuestName}
                           className="text-[10px] text-[#F5D08A] hover:underline cursor-pointer"
                         >
-                          Play as Guest
+                          Guest
                         </button>
                       </div>
                       <input
                         type="text"
                         value={playerNameInput}
                         onChange={(e) => setPlayerNameInput(e.target.value)}
-                        placeholder="Enter name or leave blank for Guest..."
+                        placeholder="Your name..."
                         maxLength={20}
                         className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-1.5 text-xs text-white placeholder:text-stone-500 focus:outline-none focus:border-[#F5D08A]"
                       />
@@ -2923,7 +2538,7 @@ export default function App() {
 
                     <div>
                       <span className="text-[11px] font-medium text-stone-300 block mb-1">
-                        2. Select Squad
+                        2. Team
                       </span>
                       <div className="grid grid-cols-2 gap-2">
                         {TEAM_CHOICES.map((team) => {
@@ -2959,7 +2574,7 @@ export default function App() {
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[11px] font-medium text-stone-300">
-                          3. Select Jersey (Distinct Kits Required)
+                          3. Kit
                         </span>
                         <span className="text-[10px] text-[#F5D08A]">
                           {
@@ -3005,26 +2620,25 @@ export default function App() {
                     <div className="glass-well rounded-2xl p-3 flex flex-col justify-between flex-1">
                       <div>
                         <div className="text-xs font-display font-semibold text-white">
-                          Create Private Room
+                          Create Room
                         </div>
                         <div className="text-[10px] text-stone-400 mt-0.5">
-                          Generate a 6-character Room Code to share with your
-                          friend.
+                          Get a 6-character code to share.
                         </div>
                       </div>
                       <button
                         type="button"
                         disabled={mpBusy}
                         onClick={handleCreateRoom}
-                        className="w-full mt-2 py-2 rounded-full bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50"
+                        className="w-full mt-2 py-2 rounded-xl bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-bold uppercase tracking-wider text-xs cursor-pointer shadow-md disabled:opacity-50"
                       >
-                        {mpBusy ? 'Creating Room...' : 'Create Room & Get Code'}
+                        {mpBusy ? 'Creating...' : 'Create Room'}
                       </button>
                     </div>
 
                     <div className="glass-well rounded-2xl p-3 flex flex-col justify-between flex-1">
                       <div className="text-xs font-display font-semibold text-white">
-                        Join Friend&apos;s Room
+                        Join Room
                       </div>
                       <div className="flex items-center gap-2 mt-1.5">
                         <input
@@ -3033,17 +2647,17 @@ export default function App() {
                           onChange={(e) =>
                             setJoinRoomCodeInput(e.target.value.toUpperCase())
                           }
-                          placeholder="CODE (e.g. WK842A)"
+                          placeholder="ROOM CODE"
                           maxLength={8}
-                          className="w-32 rounded-xl bg-black/40 border border-white/15 px-3 py-1.5 text-xs font-mono-num uppercase text-white placeholder:text-stone-500 focus:outline-none focus:border-[#38BDF8]"
+                          className="w-32 rounded-xl bg-black/40 border border-white/15 px-3 py-1.5 text-xs font-mono-num uppercase text-white placeholder:text-stone-500 focus:outline-none focus:border-emerald-400"
                         />
                         <button
                           type="button"
                           disabled={mpBusy}
                           onClick={handleJoinRoom}
-                          className="flex-1 py-2 rounded-full bg-[#38BDF8] hover:bg-[#7dd3fc] text-[#1C1917] font-display font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50"
+                          className="flex-1 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#091510] font-display font-bold uppercase tracking-wider text-xs cursor-pointer shadow-md disabled:opacity-50"
                         >
-                          {mpBusy ? 'Joining...' : 'Join Room'}
+                          {mpBusy ? 'Joining...' : 'Join'}
                         </button>
                       </div>
                     </div>
@@ -3051,35 +2665,28 @@ export default function App() {
                 </div>
               )}
 
-              {/* STEP 3: MULTIPLAYER LOBBY (2 PLAYERS, TEAMS, DISTINCT JERSEYS, ONLINE STATUS, READY, ROOM CODE & SHARE) */}
+              {/* STEP 3: MULTIPLAYER LOBBY */}
               {mpHubStep === 'lobby' && mpRoom && (
                 <div className="flex flex-col justify-between flex-1 my-1 gap-2">
                   {/* Room Code & Share Invitation Bar */}
                   <div className="glass-well rounded-2xl px-3.5 py-1.5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="text-[11px] text-stone-400">
-                        Room Code:
-                      </span>
+                      <span className="text-[11px] text-stone-400">Code:</span>
                       <span className="px-3 py-0.5 rounded-lg bg-[#F5D08A]/20 border border-[#F5D08A]/50 text-sm font-mono-num font-bold text-[#F5D08A] tracking-wider">
                         {mpRoom.roomCode}
-                      </span>
-                      <span className="text-[10px] text-stone-300 hidden sm:inline">
-                        Each player wears a distinct jersey on the pitch
                       </span>
                     </div>
 
                     <button
                       type="button"
                       onClick={handleShareOrCopyRoomInvite}
-                      className="px-3.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white cursor-pointer"
+                      className="px-3.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white cursor-pointer"
                     >
-                      {copiedRoomInvite
-                        ? 'Invite Copied ✓'
-                        : 'Copy / Share Invite'}
+                      {copiedRoomInvite ? 'Copied ✓' : 'Copy Code'}
                     </button>
                   </div>
 
-                  {/* Two Player Cards (P1 vs P2) with All-4-Jerseys Selector & Conflict Lock */}
+                  {/* Two Player Cards (P1 vs P2) */}
                   <div className="grid grid-cols-2 gap-3 flex-1">
                     {(
                       [
@@ -3094,8 +2701,8 @@ export default function App() {
                           slotKey: 'p2' as const,
                           info: mpRoom.p2,
                           otherInfo: mpRoom.p1,
-                          badge: 'P2 · CHALLENGER',
-                          color: '#38BDF8',
+                          badge: 'P2 · GUEST',
+                          color: '#34D399',
                         },
                       ] as const
                     ).map(({ slotKey, info, otherInfo, badge, color }) => {
@@ -3114,7 +2721,7 @@ export default function App() {
                         >
                           <div className="flex items-center justify-between">
                             <span
-                              className="text-[10px] font-bold px-2 py-0.5 rounded-full text-[#1C1917]"
+                              className="text-[10px] font-bold px-2 py-0.5 rounded-md text-[#1C1917]"
                               style={{ backgroundColor: color }}
                             >
                               {badge} {isMe ? '(YOU)' : ''}
@@ -3129,11 +2736,11 @@ export default function App() {
                                       : 'bg-amber-400'
                                   }`}
                                 />
-                                {info.online ? 'Online' : 'Reconnecting'}
+                                {info.online ? 'Online' : 'Away'}
                               </span>
                             ) : (
                               <span className="text-[10px] text-stone-400 animate-pulse">
-                                Waiting for friend...
+                                Waiting...
                               </span>
                             )}
                           </div>
@@ -3158,13 +2765,13 @@ export default function App() {
                                 </div>
 
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[9px] font-semibold shrink-0 ${
+                                  className={`px-2 py-0.5 rounded-md text-[9px] font-semibold shrink-0 ${
                                     info.ready
                                       ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40'
                                       : 'bg-white/10 text-stone-300'
                                   }`}
                                 >
-                                  {info.ready ? 'READY ✓' : 'NOT READY'}
+                                  {info.ready ? 'READY ✓' : 'WAIT'}
                                 </span>
                               </div>
 
@@ -3173,7 +2780,7 @@ export default function App() {
                                 <div className="pt-1.5 border-t border-white/10 flex flex-col gap-1.5">
                                   <div className="flex items-center justify-between gap-1">
                                     <span className="text-[9px] text-stone-400">
-                                      Squad:
+                                      Team:
                                     </span>
                                     <div className="flex items-center gap-1">
                                       {TEAM_CHOICES.map((t) => (
@@ -3183,7 +2790,7 @@ export default function App() {
                                           onClick={() =>
                                             handleChangeLobbyTeam(t.id)
                                           }
-                                          className={`px-2 py-0.5 rounded-full text-[9px] cursor-pointer ${
+                                          className={`px-2 py-0.5 rounded-md text-[9px] cursor-pointer ${
                                             info.teamId === t.id
                                               ? 'bg-white/25 text-white font-semibold'
                                               : 'text-stone-400 hover:text-white'
@@ -3219,7 +2826,7 @@ export default function App() {
                                           }`}
                                           title={
                                             isTakenByFriend
-                                              ? `${kit.name} (Worn by Friend)`
+                                              ? `${kit.name} (Taken)`
                                               : kit.name
                                           }
                                         >
@@ -3242,20 +2849,19 @@ export default function App() {
                                 </div>
                               ) : (
                                 <div className="pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] text-stone-400">
-                                  <span>Captain: {teamObj.starCaptain}</span>
+                                  <span>{teamObj.starCaptain}</span>
                                   <span className="text-stone-300">
-                                    Wearing {kitObj.name}
+                                    {kitObj.name}
                                   </span>
                                 </div>
                               )}
                             </>
                           ) : (
                             <div className="text-xs text-stone-400 my-auto">
-                              Share room code{' '}
+                              Share code{' '}
                               <span className="text-[#F5D08A] font-mono-num font-semibold">
                                 {mpRoom.roomCode}
-                              </span>{' '}
-                              with your friend to join on their device.
+                              </span>
                             </div>
                           )}
                         </div>
@@ -3274,16 +2880,16 @@ export default function App() {
                     mpRoom.p1 && mpRoom.p2 ? (
                       mpRoom.p1.ready && mpRoom.p2.ready ? (
                         <span className="text-emerald-400 font-semibold">
-                          Both players Ready! Starting match...
+                          Starting match...
                         </span>
                       ) : (
-                        'Waiting for both players to mark Ready...'
+                        'Both players mark Ready to start'
                       )
                     ) : (
-                      'Waiting for Player 2 to join with the Room Code...'
+                      'Waiting for Friend to join...'
                     )
                   ) : (
-                    'Real-time synchronized 3D physics across both devices'
+                    'Live 2-Player 3D Match'
                   )}
                 </div>
 
@@ -3292,18 +2898,277 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleToggleReady}
-                      className={`px-5 py-1.5 rounded-full font-display font-semibold text-xs cursor-pointer transition-all ${
+                      className={`px-5 py-1.5 rounded-xl font-display font-bold uppercase tracking-wider text-xs cursor-pointer transition-all ${
                         (mpSlot === 'p1' ? mpRoom.p1?.ready : mpRoom.p2?.ready)
-                          ? 'bg-emerald-500 text-[#1C1917] shadow-md'
+                          ? 'bg-emerald-400 text-[#091510] shadow-md'
                           : 'bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] shadow-md'
                       }`}
                     >
                       {(mpSlot === 'p1' ? mpRoom.p1?.ready : mpRoom.p2?.ready)
-                        ? 'Ready ✓ (Tap to Cancel)'
-                        : "I'm Ready!"}
+                        ? 'Ready ✓'
+                        : 'Ready'}
                     </button>
                   </div>
                 )}
+              </div>
+            </FitStageBox>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          3C. DEDICATED SETTINGS MODAL (AUDIO, CAMERA, TACKLE ASSIST, KITS & NAVIGATION)
+         ===================================================================== */}
+      {isSettingsOpen && (
+        <div
+          className="absolute inset-0 z-30 flex items-center justify-center p-2.5 sm:p-4 bg-black/75 backdrop-blur-md pointer-events-auto"
+          onClick={() => setIsSettingsOpen(false)}
+        >
+          <div onClick={(e) => e.stopPropagation()}>
+            <FitStageBox
+              designWidth={590}
+              designHeight={345}
+              availableWidth={safeW}
+              availableHeight={safeH}
+              className="glass-panel rounded-2xl p-4.5 flex flex-col justify-between text-left"
+            >
+              {/* Top Header */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-[#F5D08A]/15 border border-[#F5D08A]/45 flex items-center justify-center text-[#F5D08A] text-base font-bold">
+                    ⚙
+                  </div>
+                  <div>
+                    <h2 className="text-base font-display font-bold uppercase tracking-wider text-white leading-tight">
+                      GAME SETTINGS
+                    </h2>
+                    <span className="text-[11px] text-[#F5D08A]">
+                      Audio · Camera · Controls · Kit
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsOpen(false)}
+                  className="px-3 py-1 rounded-xl glass-well text-xs font-medium text-stone-300 hover:text-white cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Main 2-Column Settings Grid */}
+              <div className="grid grid-cols-2 gap-3 my-2 flex-1">
+                {/* Left Column: Audio + Camera Angle + Tackle Mode */}
+                <div className="flex flex-col justify-between gap-2">
+                  {/* 1. Stadium Audio */}
+                  <div className="glass-well rounded-xl p-2.5 flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-display font-bold uppercase text-white">
+                        Stadium Sound
+                      </div>
+                      <div className="text-[10px] text-stone-400">
+                        Crowd & Match FX
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => sceneManagerRef.current?.toggleMute()}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-display font-bold uppercase tracking-wider cursor-pointer transition-all ${
+                        !gameState.isMuted
+                          ? 'bg-emerald-400 text-[#091510]'
+                          : 'bg-white/10 text-stone-300 border border-white/15'
+                      }`}
+                    >
+                      {gameState.isMuted ? '🔇 Muted' : '🔊 Sound On'}
+                    </button>
+                  </div>
+
+                  {/* 2. Camera View */}
+                  <div className="glass-well rounded-xl p-2.5 flex flex-col justify-between">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-xs font-display font-bold uppercase text-white">
+                        Camera Angle
+                      </span>
+                      <span className="text-[10px] text-[#F5D08A]">
+                        {gameState.cameraPreset === 'wide_pitch'
+                          ? 'Wide Pitch'
+                          : gameState.cameraPreset === 'goal_line'
+                          ? 'Goal Line'
+                          : 'Broadcast'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'street_follow', label: 'Broadcast' },
+                          { id: 'wide_pitch', label: 'Wide' },
+                          { id: 'goal_line', label: 'Goal Line' },
+                        ] as const
+                      ).map((cam) => {
+                        const active = gameState.cameraPreset === cam.id;
+                        return (
+                          <button
+                            key={cam.id}
+                            type="button"
+                            onClick={() =>
+                              sceneManagerRef.current?.setCameraPreset(cam.id)
+                            }
+                            className={`py-1.5 rounded-lg text-[10px] font-display font-bold uppercase cursor-pointer transition-all border ${
+                              active
+                                ? 'bg-[#F5D08A] text-[#1C1917] border-[#F5D08A]'
+                                : 'bg-black/30 text-stone-300 border-white/10 hover:text-white'
+                            }`}
+                          >
+                            {cam.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 3. Defending Assist */}
+                  <div className="glass-well rounded-xl p-2.5 flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-display font-bold uppercase text-white">
+                        Defending
+                      </div>
+                      <div className="text-[10px] text-stone-400">
+                        {gameState.autoTackleEnabled
+                          ? 'Auto-Tackle Assist'
+                          : 'Manual Hold X'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sceneManagerRef.current?.toggleAutoTackle()
+                      }
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-display font-bold uppercase tracking-wider cursor-pointer transition-all ${
+                        gameState.autoTackleEnabled
+                          ? 'bg-[#F5D08A] text-[#1C1917]'
+                          : 'bg-white/10 text-stone-200 border border-white/15'
+                      }`}
+                    >
+                      {gameState.autoTackleEnabled ? 'Auto ON' : 'Manual'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right Column: Team Kit + Star Captain + Quick Navigation */}
+                <div className="flex flex-col justify-between gap-2">
+                  {/* 4. Team Jersey Selector */}
+                  <div className="glass-well rounded-xl p-2.5">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-xs font-display font-bold uppercase text-white">
+                        Home Kit
+                      </span>
+                      <span className="text-[10px] text-[#F5D08A]">
+                        {currentKit.name}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {JERSEY_PRESETS.map((kit) => {
+                        const active = kit.id === gameState.selectedJersey;
+                        return (
+                          <button
+                            key={kit.id}
+                            type="button"
+                            onClick={() => handleSelectJersey(kit.id)}
+                            className={`py-1.5 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer border transition-all ${
+                              active
+                                ? 'bg-white/20 border-[#F5D08A]'
+                                : 'bg-black/30 border-white/10 opacity-75 hover:opacity-100'
+                            }`}
+                          >
+                            <JerseyLogoSvg
+                              fillColor={kit.primaryColor}
+                              trimColor={active ? '#F5D08A' : '#E7E5E4'}
+                              className="w-4 h-4"
+                            />
+                            <span className="text-[8px] font-bold uppercase text-stone-200">
+                              {kit.name.split(' ')[0]}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 5. Captain Selector */}
+                  <div className="glass-well rounded-xl p-2.5">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-xs font-display font-bold uppercase text-white">
+                        Captain
+                      </span>
+                      <span className="text-[10px] text-[#F5D08A]">
+                        {currentProfile.name} ({currentProfile.ovr} OVR)
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {outfieldSquad.map((p) => {
+                        const active = p.id === gameState.activePlayerId;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => handleSelectPlayer(p.id)}
+                            className={`py-1 rounded-lg text-center cursor-pointer border transition-all ${
+                              active
+                                ? 'bg-[#F5D08A] text-[#1C1917] border-[#F5D08A] font-bold'
+                                : 'bg-black/30 text-stone-300 border-white/10 hover:text-white'
+                            }`}
+                          >
+                            <div className="text-[9px] font-mono-num">
+                              #{p.number}
+                            </div>
+                            <div className="text-[8px] uppercase truncate px-0.5">
+                              {p.name.split(' ').slice(-1)[0]}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 6. Quick Shortcuts to Controls & Online 1v1 */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSettingsOpen(false);
+                        setIsHowToPlayOpen(true);
+                      }}
+                      className="py-2 rounded-xl glass-well hover:bg-white/15 text-xs font-display font-bold uppercase tracking-wider text-white cursor-pointer"
+                    >
+                      ? Controls
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSettingsOpen(false);
+                        handleOpenGameModeSelection('room_entry');
+                      }}
+                      className="py-2 rounded-xl bg-emerald-400/20 hover:bg-emerald-400/30 border border-emerald-400/40 text-xs font-display font-bold uppercase tracking-wider text-emerald-300 cursor-pointer"
+                    >
+                      Online 1v1
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Done Bar */}
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[10px] text-stone-400">
+                  WONKYENDI · 5v5 Street Football
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsOpen(false)}
+                  className="px-5 py-1.5 rounded-xl bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-bold uppercase tracking-wider text-xs cursor-pointer"
+                >
+                  Done
+                </button>
               </div>
             </FitStageBox>
           </div>

@@ -3966,18 +3966,23 @@ export class SceneManager {
       }
     } else {
       this.ballMesh.scale.setScalar(1.0);
-      // Frame the sculpted 3D Ghanaian character up close with gentle studio sway, showing the 5v5 squad & Trophy Cup behind
-      const swayX = Math.sin(this.titleOrbitAngle) * 1.3;
-      const swayY = 1.65 + Math.cos(this.titleOrbitAngle * 0.7) * 0.1;
+      // Frame the sculpted 3D Ghanaian star in the open center-right hero window (FIFA 23 / EA FC hub style)
+      const swayX = Math.sin(this.titleOrbitAngle * 0.65) * 0.26;
+      const swayY = 1.48 + Math.cos(this.titleOrbitAngle * 0.5) * 0.05;
 
-      this.userActor.pos.set(0, 0, 5.2);
+      this.userActor.pos.set(0.32, 0, 5.45);
+      this.ballPos.set(0.62, 0.24, 5.82);
+      this.ballMesh.position.copy(this.ballPos);
+      this.ballShadow.position.set(this.ballPos.x, 0.02, this.ballPos.z);
+
       this.camera.position.set(
-        swayX,
-        swayY + aspectExtra * 0.15,
-        9.6 + aspectExtra
+        -0.12 + swayX,
+        swayY + aspectExtra * 0.12,
+        9.35 + aspectExtra * 0.85
       );
-      this.camera.lookAt(0, 1.15, 2.5);
-      this.userActor.facingAngle = Math.PI + Math.sin(elapsed * 0.9) * 0.18;
+      this.camera.lookAt(-0.08, 1.04, 2.8);
+      this.userActor.facingAngle =
+        Math.PI - 0.12 + Math.sin(elapsed * 0.85) * 0.1;
     }
 
     for (const a of this.actors) {
