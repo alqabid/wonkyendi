@@ -1,4 +1,5 @@
 import { createClient, RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import Peer, { DataConnection } from 'peerjs';
 import {
   MultiplayerInputPacket,
   MultiplayerMatchSnapshot,
@@ -34,6 +35,32 @@ function getOrCreatePlayerId(): string {
   }
 }
 
+function getPeerIdForRoomHost(roomCode: string): string {
+  return `wonkyendi-rm-v2-${roomCode.trim().toUpperCase()}-host`;
+}
+
+const RTC_ICE_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  {
+    urls: 'turn:openrelay.metered.ca:80',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+  {
+    urls: 'turn:openrelay.metered.ca:443',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+  {
+    urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+];
+
 export class WonkyendiMultiplayerClient {
   private playerId: string;
   private slot: 'p1' | 'p2' = 'p1';
@@ -41,16 +68,24 @@ export class WonkyendiMultiplayerClient {
   private roomState: MultiplayerRoomState | null = null;
   private callbacks: MultiplayerCallbacks;
 
-  // Built-in WebSocket + SSE + HTTP transport
+  // Tracks whether the Node/Express /api/rooms backend is reachable (false on static Vercel hosting)
+  private hasBackendApi = false;
+
+  // Built-in WebSocket + SSE + HTTP transport (when running with server.ts)
   private ws: WebSocket | null = null;
   private sse: EventSource | null = null;
   private pollTimer: number | null = null;
+
+  // Cross-device Serverless WebRTC P2P transport (works out-of-the-box on Vercel, Netlify, etc.)
+  private peer: Peer | null = null;
+  private peerConnections: Set<DataConnection> = new Set();
+  private heartbeatTimer: number | null = null;
 
   // Optional Supabase Realtime transport (active if VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY are configured)
   private supabase: SupabaseClient | null = null;
   private supabaseChannel: RealtimeChannel | null = null;
 
-  // BroadcastChannel for ultra-low-latency same-device multi-tab testing
+  // BroadcastChannel for instant same-device multi-tab testing
   private localBroadcast: BroadcastChannel | null = null;
 
   constructor(callbacks: MultiplayerCallbacks) {
@@ -91,6 +126,33 @@ export class WonkyendiMultiplayerClient {
     return this.supabase !== null;
   }
 
+  private async tryBackendJsonPost(
+    url: string,
+    body: Record<string, unknown>,
+    timeoutMs = 1800
+  ): Promise<{ ok: boolean; status: number; data: Record<string, unknown> | null }> {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        return { ok: false, status: res.status, data: null };
+      }
+      const data = (await res.json()) as Record<string, unknown>;
+      return { ok: res.ok, status: res.status, data };
+    } catch {
+      clearTimeout(timer);
+      return { ok: false, status: 0, data: null };
+    }
+  }
+
   public async createRoom(
     playerName: string,
     teamId: TeamChoiceId
@@ -101,57 +163,52 @@ export class WonkyendiMultiplayerClient {
         ? playerName.trim().slice(0, 22)
         : `Guest_${this.playerId.slice(3, 7).toUpperCase()}`;
 
-    try {
-      const res = await fetch('/api/rooms/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          playerId: this.playerId,
-          playerName: cleanName,
-          teamId,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        this.callbacks.onError(data.error || 'Could not create room.');
-        return null;
-      }
+    // 1. Try Express backend API first (active in AI Studio / Cloud Run / Node server)
+    const apiRes = await this.tryBackendJsonPost('/api/rooms/create', {
+      playerId: this.playerId,
+      playerName: cleanName,
+      teamId,
+    });
 
-      this.slot = data.slot;
-      this.roomCode = data.room.roomCode;
-      this.roomState = data.room;
-      this.connectTransports(data.room.roomCode, this.slot, cleanName, teamId);
-      this.callbacks.onRoomState(data.room);
-      return { slot: this.slot, room: data.room };
-    } catch {
-      // Fallback if running purely static with Supabase Realtime
-      if (this.supabase) {
-        const code = this.generateLocalCode();
-        const fallbackRoom: MultiplayerRoomState = {
-          roomCode: code,
-          status: 'lobby',
-          matchSeed: Math.floor(Math.random() * 1_000_000),
-          p1: {
-            playerId: this.playerId,
-            slot: 'p1',
-            name: cleanName,
-            teamId,
-            ready: false,
-            online: true,
-            rematchRequested: false,
-          },
-          p2: null,
-        };
-        this.slot = 'p1';
-        this.roomCode = code;
-        this.roomState = fallbackRoom;
-        this.connectTransports(code, 'p1', cleanName, teamId);
-        this.callbacks.onRoomState(fallbackRoom);
-        return { slot: 'p1', room: fallbackRoom };
-      }
-      this.callbacks.onError('Network error while creating multiplayer room.');
-      return null;
+    if (apiRes.ok && apiRes.data && apiRes.data.room) {
+      this.hasBackendApi = true;
+      const room = apiRes.data.room as MultiplayerRoomState;
+      this.slot = (apiRes.data.slot as 'p1' | 'p2') || 'p1';
+      this.roomCode = room.roomCode;
+      this.roomState = room;
+      this.connectTransports(room.roomCode, this.slot, cleanName, teamId);
+      this.callbacks.onRoomState(room);
+      return { slot: this.slot, room };
     }
+
+    // 2. Static / Serverless deployment (e.g. Vercel): create authoritative P2P / Realtime room directly
+    this.hasBackendApi = false;
+    const code = this.generateLocalCode();
+    const initialRoom: MultiplayerRoomState = {
+      roomCode: code,
+      status: 'lobby',
+      matchSeed: Math.floor(Math.random() * 1_000_000),
+      p1: {
+        playerId: this.playerId,
+        slot: 'p1',
+        name: cleanName,
+        teamId,
+        ready: false,
+        online: true,
+        rematchRequested: false,
+      },
+      p2: null,
+    };
+
+    this.slot = 'p1';
+    this.roomCode = code;
+    this.roomState = initialRoom;
+
+    // Initialize WebRTC Host Peer + BroadcastChannel + Supabase
+    await this.setupServerlessHostPeer(code);
+    this.connectTransports(this.roomCode, 'p1', cleanName, teamId);
+    this.callbacks.onRoomState(this.roomState);
+    return { slot: 'p1', room: this.roomState };
   }
 
   public async joinRoom(
@@ -161,7 +218,7 @@ export class WonkyendiMultiplayerClient {
   ): Promise<{ slot: 'p1' | 'p2'; room: MultiplayerRoomState } | null> {
     this.disconnectTransports();
     const roomCode = rawRoomCode.trim().toUpperCase();
-    if (!roomCode) {
+    if (!roomCode || roomCode.length < 4) {
       this.callbacks.onError('Please enter a valid 6-character room code.');
       return null;
     }
@@ -170,56 +227,300 @@ export class WonkyendiMultiplayerClient {
         ? playerName.trim().slice(0, 22)
         : `Guest_${this.playerId.slice(3, 7).toUpperCase()}`;
 
-    try {
-      const res = await fetch('/api/rooms/join', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          roomCode,
-          playerId: this.playerId,
-          playerName: cleanName,
-          teamId,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        this.callbacks.onError(data.error || 'Could not join room.');
-        return null;
-      }
+    // 1. Try Express backend API first
+    const apiRes = await this.tryBackendJsonPost('/api/rooms/join', {
+      roomCode,
+      playerId: this.playerId,
+      playerName: cleanName,
+      teamId,
+    });
 
-      this.slot = data.slot;
-      this.roomCode = data.room.roomCode;
-      this.roomState = data.room;
-      this.connectTransports(data.room.roomCode, this.slot, cleanName, teamId);
-      this.callbacks.onRoomState(data.room);
-      return { slot: this.slot, room: data.room };
-    } catch {
-      if (this.supabase) {
-        const fallbackRoom: MultiplayerRoomState = {
-          roomCode,
-          status: 'lobby',
-          matchSeed: Math.floor(Math.random() * 1_000_000),
-          p1: null,
-          p2: {
-            playerId: this.playerId,
-            slot: 'p2',
-            name: cleanName,
-            teamId,
-            ready: false,
-            online: true,
-            rematchRequested: false,
-          },
-        };
-        this.slot = 'p2';
-        this.roomCode = roomCode;
-        this.roomState = fallbackRoom;
-        this.connectTransports(roomCode, 'p2', cleanName, teamId);
-        this.callbacks.onRoomState(fallbackRoom);
-        return { slot: 'p2', room: fallbackRoom };
-      }
-      this.callbacks.onError('Network error while joining room.');
+    if (apiRes.data && apiRes.data.error && apiRes.status >= 400 && apiRes.status < 500 && apiRes.status !== 404 && apiRes.status !== 405) {
+      this.callbacks.onError(String(apiRes.data.error));
       return null;
     }
+
+    if (apiRes.ok && apiRes.data && apiRes.data.room) {
+      this.hasBackendApi = true;
+      const room = apiRes.data.room as MultiplayerRoomState;
+      this.slot = (apiRes.data.slot as 'p1' | 'p2') || 'p2';
+      this.roomCode = room.roomCode;
+      this.roomState = room;
+      this.connectTransports(room.roomCode, this.slot, cleanName, teamId);
+      this.callbacks.onRoomState(room);
+      return { slot: this.slot, room };
+    }
+
+    // 2. Static / Serverless deployment (e.g. Vercel): join room over WebRTC PeerJS / BroadcastChannel / Supabase
+    this.hasBackendApi = false;
+    const optimisticRoom: MultiplayerRoomState = {
+      roomCode,
+      status: 'lobby',
+      matchSeed: Math.floor(Math.random() * 1_000_000),
+      p1: null,
+      p2: {
+        playerId: this.playerId,
+        slot: 'p2',
+        name: cleanName,
+        teamId,
+        ready: false,
+        online: true,
+        rematchRequested: false,
+      },
+    };
+
+    this.slot = 'p2';
+    this.roomCode = roomCode;
+    this.roomState = optimisticRoom;
+    this.connectTransports(roomCode, 'p2', cleanName, teamId);
+
+    const joinedRoom = await this.connectServerlessGuestPeer(
+      roomCode,
+      cleanName,
+      teamId
+    );
+
+    if (!joinedRoom) {
+      this.disconnectTransports();
+      this.roomCode = null;
+      this.roomState = null;
+      this.callbacks.onError(
+        `Room "${roomCode}" not found or host is offline. Check the 6-character code and try again.`
+      );
+      return null;
+    }
+
+    this.callbacks.onRoomState(joinedRoom);
+    return { slot: 'p2', room: joinedRoom };
+  }
+
+  private setupServerlessHostPeer(initialCode: string): Promise<void> {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const finish = () => {
+        if (!resolved) {
+          resolved = true;
+          resolve();
+        }
+      };
+
+      const timeout = window.setTimeout(finish, 1800);
+
+      try {
+        const peerId = getPeerIdForRoomHost(initialCode);
+        const peer = new Peer(peerId, {
+          config: { iceServers: RTC_ICE_SERVERS },
+        });
+        this.peer = peer;
+
+        peer.on('open', () => {
+          clearTimeout(timeout);
+          finish();
+        });
+
+        peer.on('connection', (conn) => {
+          this.registerPeerConnection(conn);
+        });
+
+        peer.on('error', (err: { type?: string }) => {
+          if (err?.type === 'unavailable-id' && this.roomState) {
+            // Regenerate code if collision occurs
+            const nextCode = this.generateLocalCode();
+            this.roomCode = nextCode;
+            this.roomState.roomCode = nextCode;
+            try {
+              peer.destroy();
+            } catch {
+              // Ignore
+            }
+            const retryPeer = new Peer(getPeerIdForRoomHost(nextCode), {
+              config: { iceServers: RTC_ICE_SERVERS },
+            });
+            this.peer = retryPeer;
+            retryPeer.on('open', () => {
+              clearTimeout(timeout);
+              finish();
+            });
+            retryPeer.on('connection', (c) => this.registerPeerConnection(c));
+            retryPeer.on('error', () => {
+              clearTimeout(timeout);
+              finish();
+            });
+            return;
+          }
+          clearTimeout(timeout);
+          finish();
+        });
+      } catch {
+        clearTimeout(timeout);
+        finish();
+      }
+    });
+  }
+
+  private connectServerlessGuestPeer(
+    roomCode: string,
+    playerName: string,
+    teamId: TeamChoiceId
+  ): Promise<MultiplayerRoomState | null> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (room: MultiplayerRoomState | null) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(room);
+        }
+      };
+
+      // Also broadcast join_request over BroadcastChannel / Supabase immediately
+      const joinPacket = {
+        type: 'join_request',
+        roomCode,
+        playerId: this.playerId,
+        name: playerName,
+        teamId,
+      };
+      this.broadcastRawPacket(joinPacket);
+
+      // Check if BroadcastChannel or Supabase already populated p1
+      const checkInterval = window.setInterval(() => {
+        if (this.roomState?.p1) {
+          clearInterval(checkInterval);
+          finish(this.roomState);
+        }
+      }, 80);
+
+      const timer = window.setTimeout(() => {
+        clearInterval(checkInterval);
+        if (this.roomState?.p1 || this.supabase) {
+          finish(this.roomState);
+        } else {
+          finish(null);
+        }
+      }, 6500);
+
+      try {
+        const peer = new Peer({
+          config: { iceServers: RTC_ICE_SERVERS },
+        });
+        this.peer = peer;
+
+        peer.on('open', () => {
+          const hostPeerId = getPeerIdForRoomHost(roomCode);
+          const conn = peer.connect(hostPeerId, {
+            reliable: true,
+            metadata: {
+              playerId: this.playerId,
+              name: playerName,
+              teamId,
+            },
+          });
+
+          this.registerPeerConnection(conn, () => {
+            conn.send(joinPacket);
+          });
+        });
+
+        peer.on('error', (err: { type?: string }) => {
+          if (err?.type === 'peer-unavailable') {
+            // Wait briefly in case BroadcastChannel or Supabase connects on same browser/project
+            window.setTimeout(() => {
+              clearInterval(checkInterval);
+              if (this.roomState?.p1) {
+                finish(this.roomState);
+              } else {
+                finish(null);
+              }
+            }, 450);
+          }
+        });
+      } catch {
+        clearInterval(checkInterval);
+        finish(this.roomState?.p1 ? this.roomState : null);
+      }
+    });
+  }
+
+  private registerPeerConnection(conn: DataConnection, onOpenCallback?: () => void) {
+    this.peerConnections.add(conn);
+
+    conn.on('open', () => {
+      if (onOpenCallback) onOpenCallback();
+      // If we are Host (P1) and Guest connected with metadata, register Guest immediately
+      if (this.slot === 'p1' && conn.metadata) {
+        const meta = conn.metadata as {
+          playerId?: string;
+          name?: string;
+          teamId?: TeamChoiceId;
+        };
+        if (meta.playerId && meta.name && meta.teamId) {
+          this.handleHostJoinRequest(meta.playerId, meta.name, meta.teamId);
+        }
+      }
+    });
+
+    conn.on('data', (raw) => {
+      try {
+        const msg =
+          typeof raw === 'string'
+            ? (JSON.parse(raw) as Record<string, unknown>)
+            : (raw as Record<string, unknown>);
+        this.handleIncomingPacket(msg);
+      } catch {
+        // Ignore malformed packets
+      }
+    });
+
+    conn.on('close', () => {
+      this.peerConnections.delete(conn);
+      if (this.slot === 'p1' && this.roomState?.p2) {
+        this.roomState = {
+          ...this.roomState,
+          p2: {
+            ...this.roomState.p2,
+            online: false,
+            ready: false,
+          },
+        };
+        this.callbacks.onRoomState(this.roomState);
+        this.broadcastRawPacket({ type: 'room_state', room: this.roomState });
+      }
+    });
+
+    conn.on('error', () => {
+      this.peerConnections.delete(conn);
+    });
+  }
+
+  private handleHostJoinRequest(
+    guestPlayerId: string,
+    guestName: string,
+    guestTeamId: TeamChoiceId
+  ) {
+    if (this.slot !== 'p1' || !this.roomState) return;
+    const validTeam: TeamChoiceId =
+      guestTeamId === 'kumasi_united' ? 'kumasi_united' : 'ghana_stars';
+
+    const existingP2 = this.roomState.p2;
+    this.roomState = {
+      ...this.roomState,
+      p2: {
+        playerId: guestPlayerId,
+        slot: 'p2',
+        name: guestName.slice(0, 22),
+        teamId: validTeam,
+        ready: existingP2?.playerId === guestPlayerId ? existingP2.ready : false,
+        online: true,
+        rematchRequested: false,
+      },
+    };
+
+    this.callbacks.onRoomState(this.roomState);
+    this.broadcastRawPacket({
+      type: 'room_state',
+      room: this.roomState,
+    });
   }
 
   public updateLobby(teamId: TeamChoiceId, ready: boolean, name?: string) {
@@ -232,16 +533,38 @@ export class WonkyendiMultiplayerClient {
       ready,
       name,
     };
+
+    // If Host in serverless/P2P mode, process authoritatively right away
+    if (!this.hasBackendApi && this.slot === 'p1') {
+      this.processHostAuthoritativeEvent(payload);
+    } else if (!this.hasBackendApi && this.slot === 'p2' && this.roomState?.p2) {
+      // Optimistic local update for P2 while sending to Host P1
+      this.roomState = {
+        ...this.roomState,
+        p2: {
+          ...this.roomState.p2,
+          teamId,
+          ready,
+          name: name ? name.slice(0, 22) : this.roomState.p2.name,
+        },
+      };
+      this.callbacks.onRoomState(this.roomState);
+    }
+
     this.sendEvent(payload);
   }
 
   public forceStartMatch() {
     if (!this.roomCode) return;
-    this.sendEvent({
+    const payload = {
       type: 'force_start_match',
       playerId: this.playerId,
       slot: this.slot,
-    });
+    };
+    if (!this.hasBackendApi && this.slot === 'p1') {
+      this.processHostAuthoritativeEvent(payload);
+    }
+    this.sendEvent(payload);
   }
 
   public sendPlayer2Input(input: MultiplayerInputPacket) {
@@ -268,20 +591,37 @@ export class WonkyendiMultiplayerClient {
 
   public requestRematch() {
     if (!this.roomCode) return;
-    this.sendEvent({
+    const payload = {
       type: 'request_rematch',
       playerId: this.playerId,
       slot: this.slot,
-    });
+    };
+    if (!this.hasBackendApi && this.slot === 'p1') {
+      this.processHostAuthoritativeEvent(payload);
+    } else if (!this.hasBackendApi && this.slot === 'p2' && this.roomState?.p2) {
+      this.roomState = {
+        ...this.roomState,
+        p2: {
+          ...this.roomState.p2,
+          rematchRequested: true,
+        },
+      };
+      this.callbacks.onRoomState(this.roomState);
+    }
+    this.sendEvent(payload);
   }
 
   public returnToLobby() {
     if (!this.roomCode) return;
-    this.sendEvent({
+    const payload = {
       type: 'return_to_lobby',
       playerId: this.playerId,
       slot: this.slot,
-    });
+    };
+    if (!this.hasBackendApi && this.slot === 'p1') {
+      this.processHostAuthoritativeEvent(payload);
+    }
+    this.sendEvent(payload);
   }
 
   public leaveRoom() {
@@ -297,53 +637,225 @@ export class WonkyendiMultiplayerClient {
     this.roomState = null;
   }
 
+  private processHostAuthoritativeEvent(msg: Record<string, unknown>) {
+    if (this.slot !== 'p1' || !this.roomState) return;
+    const type = String(msg.type || '');
+    const slot = (msg.slot as 'p1' | 'p2') || 'p2';
+
+    switch (type) {
+      case 'join_request': {
+        const guestId = String(msg.playerId || '');
+        const guestName = String(msg.name || 'Player 2');
+        const guestTeam = (msg.teamId as TeamChoiceId) || 'kumasi_united';
+        if (guestId) {
+          this.handleHostJoinRequest(guestId, guestName, guestTeam);
+        }
+        break;
+      }
+
+      case 'update_lobby': {
+        const target = slot === 'p1' ? this.roomState.p1 : this.roomState.p2;
+        if (!target) return;
+        const updatedPlayer: RoomPlayerInfo = {
+          ...target,
+          teamId:
+            msg.teamId === 'ghana_stars' || msg.teamId === 'kumasi_united'
+              ? (msg.teamId as TeamChoiceId)
+              : target.teamId,
+          ready: typeof msg.ready === 'boolean' ? msg.ready : target.ready,
+          name:
+            typeof msg.name === 'string' && msg.name.trim().length > 0
+              ? msg.name.trim().slice(0, 22)
+              : target.name,
+          online: true,
+        };
+
+        this.roomState = {
+          ...this.roomState,
+          p1: slot === 'p1' ? updatedPlayer : this.roomState.p1,
+          p2: slot === 'p2' ? updatedPlayer : this.roomState.p2,
+        };
+
+        if (
+          this.roomState.status === 'lobby' &&
+          this.roomState.p1 &&
+          this.roomState.p2 &&
+          this.roomState.p1.ready &&
+          this.roomState.p2.ready
+        ) {
+          this.roomState = {
+            ...this.roomState,
+            status: 'playing',
+            matchSeed: Math.floor(Math.random() * 1_000_000),
+          };
+          const startPacket = { type: 'match_start', room: this.roomState };
+          this.broadcastRawPacket(startPacket);
+          this.handleIncomingPacket(startPacket);
+        } else {
+          const statePacket = { type: 'room_state', room: this.roomState };
+          this.broadcastRawPacket(statePacket);
+          this.callbacks.onRoomState(this.roomState);
+        }
+        break;
+      }
+
+      case 'force_start_match': {
+        if (this.roomState.p1 && this.roomState.p2) {
+          this.roomState = {
+            ...this.roomState,
+            status: 'playing',
+            matchSeed: Math.floor(Math.random() * 1_000_000),
+          };
+          const startPacket = { type: 'match_start', room: this.roomState };
+          this.broadcastRawPacket(startPacket);
+          this.handleIncomingPacket(startPacket);
+        }
+        break;
+      }
+
+      case 'request_rematch': {
+        const target = slot === 'p1' ? this.roomState.p1 : this.roomState.p2;
+        if (!target) return;
+        const updatedPlayer: RoomPlayerInfo = {
+          ...target,
+          rematchRequested: true,
+          online: true,
+        };
+        this.roomState = {
+          ...this.roomState,
+          p1: slot === 'p1' ? updatedPlayer : this.roomState.p1,
+          p2: slot === 'p2' ? updatedPlayer : this.roomState.p2,
+        };
+
+        if (
+          this.roomState.p1?.rematchRequested &&
+          this.roomState.p2?.rematchRequested
+        ) {
+          this.roomState = {
+            ...this.roomState,
+            status: 'playing',
+            matchSeed: Math.floor(Math.random() * 1_000_000),
+            p1: { ...this.roomState.p1, rematchRequested: false, ready: true },
+            p2: { ...this.roomState.p2, rematchRequested: false, ready: true },
+          };
+          const rematchPacket = { type: 'rematch_start', room: this.roomState };
+          this.broadcastRawPacket(rematchPacket);
+          this.handleIncomingPacket(rematchPacket);
+        } else {
+          const statePacket = { type: 'room_state', room: this.roomState };
+          this.broadcastRawPacket(statePacket);
+          this.callbacks.onRoomState(this.roomState);
+        }
+        break;
+      }
+
+      case 'return_to_lobby': {
+        this.roomState = {
+          ...this.roomState,
+          status: 'lobby',
+          p1: this.roomState.p1
+            ? { ...this.roomState.p1, ready: false, rematchRequested: false }
+            : null,
+          p2: this.roomState.p2
+            ? { ...this.roomState.p2, ready: false, rematchRequested: false }
+            : null,
+        };
+        const statePacket = { type: 'room_state', room: this.roomState };
+        this.broadcastRawPacket(statePacket);
+        this.callbacks.onRoomState(this.roomState);
+        break;
+      }
+
+      case 'leave_room': {
+        if (slot === 'p2') {
+          this.roomState = {
+            ...this.roomState,
+            status: 'lobby',
+            p2: null,
+          };
+          const statePacket = { type: 'room_state', room: this.roomState };
+          this.broadcastRawPacket(statePacket);
+          this.callbacks.onRoomState(this.roomState);
+        }
+        break;
+      }
+    }
+  }
+
   private connectTransports(
     roomCode: string,
     slot: 'p1' | 'p2',
     playerName: string,
     teamId: TeamChoiceId
   ) {
-    // 1. WebSocket connection
-    try {
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/api/mp-ws?roomCode=${encodeURIComponent(
-        roomCode
-      )}&playerId=${encodeURIComponent(this.playerId)}&slot=${slot}`;
-      const ws = new WebSocket(wsUrl);
-      this.ws = ws;
+    // 1. WebSocket + SSE + HTTP Poll ONLY if Express backend API is present
+    if (this.hasBackendApi) {
+      try {
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${proto}//${window.location.host}/api/mp-ws?roomCode=${encodeURIComponent(
+          roomCode
+        )}&playerId=${encodeURIComponent(this.playerId)}&slot=${slot}`;
+        const ws = new WebSocket(wsUrl);
+        this.ws = ws;
 
-      ws.onmessage = (ev) => {
+        ws.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(String(ev.data));
+            this.handleIncomingPacket(msg);
+          } catch {
+            // Ignore
+          }
+        };
+      } catch {
+        this.ws = null;
+      }
+
+      try {
+        const sseUrl = `/api/rooms/${encodeURIComponent(
+          roomCode
+        )}/stream?playerId=${encodeURIComponent(this.playerId)}&slot=${slot}`;
+        const sse = new EventSource(sseUrl);
+        this.sse = sse;
+        sse.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(String(ev.data));
+            this.handleIncomingPacket(msg);
+          } catch {
+            // Ignore
+          }
+        };
+      } catch {
+        this.sse = null;
+      }
+
+      this.pollTimer = window.setInterval(async () => {
+        if (!this.roomCode || !this.hasBackendApi) return;
         try {
-          const msg = JSON.parse(String(ev.data));
-          this.handleIncomingPacket(msg);
+          const res = await fetch(
+            `/api/rooms/${encodeURIComponent(this.roomCode)}`
+          );
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.room) {
+            const prevStatus = this.roomState?.status;
+            this.roomState = data.room;
+            this.callbacks.onRoomState(data.room);
+            if (prevStatus === 'lobby' && data.room.status === 'playing') {
+              this.callbacks.onMatchStart(data.room);
+            }
+          }
+          if (this.slot === 'p2' && data.latestSnapshot) {
+            this.callbacks.onMatchSnapshot(data.latestSnapshot);
+          } else if (this.slot === 'p1' && data.latestP2Input) {
+            this.callbacks.onRemoteP2Input(data.latestP2Input);
+          }
         } catch {
-          // Ignore
+          // Ignore transient poll errors
         }
-      };
-    } catch {
-      this.ws = null;
+      }, 850);
     }
 
-    // 2. Server-Sent Events (SSE) stream as resilient proxy fallback
-    try {
-      const sseUrl = `/api/rooms/${encodeURIComponent(
-        roomCode
-      )}/stream?playerId=${encodeURIComponent(this.playerId)}&slot=${slot}`;
-      const sse = new EventSource(sseUrl);
-      this.sse = sse;
-      sse.onmessage = (ev) => {
-        try {
-          const msg = JSON.parse(String(ev.data));
-          this.handleIncomingPacket(msg);
-        } catch {
-          // Ignore
-        }
-      };
-    } catch {
-      this.sse = null;
-    }
-
-    // 3. Same-origin BroadcastChannel for instant zero-latency multi-tab testing
+    // 2. Same-origin BroadcastChannel for instant multi-tab synchronization
     try {
       if (typeof BroadcastChannel !== 'undefined') {
         const bc = new BroadcastChannel(`wonkyendi_room_${roomCode}`);
@@ -358,7 +870,7 @@ export class WonkyendiMultiplayerClient {
       this.localBroadcast = null;
     }
 
-    // 4. Optional Supabase Realtime Channel (Broadcast + Presence)
+    // 3. Optional Supabase Realtime Channel (Broadcast + Presence)
     if (this.supabase) {
       const channel = this.supabase.channel(`wonkyendi_room_${roomCode}`, {
         config: {
@@ -393,30 +905,17 @@ export class WonkyendiMultiplayerClient {
       this.supabaseChannel = channel;
     }
 
-    // 5. Lightweight state sync poll (catches missed packets if WS is still connecting)
-    this.pollTimer = window.setInterval(async () => {
-      if (!this.roomCode) return;
-      try {
-        const res = await fetch(`/api/rooms/${encodeURIComponent(this.roomCode)}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data.room) {
-          const prevStatus = this.roomState?.status;
-          this.roomState = data.room;
-          this.callbacks.onRoomState(data.room);
-          if (prevStatus === 'lobby' && data.room.status === 'playing') {
-            this.callbacks.onMatchStart(data.room);
-          }
+    // 4. Periodic Lobby State Heartbeat from Host (P1) in serverless mode
+    if (!this.hasBackendApi && this.slot === 'p1') {
+      this.heartbeatTimer = window.setInterval(() => {
+        if (this.roomState && this.roomState.status === 'lobby') {
+          this.broadcastRawPacket({
+            type: 'room_state',
+            room: this.roomState,
+          });
         }
-        if (this.slot === 'p2' && data.latestSnapshot) {
-          this.callbacks.onMatchSnapshot(data.latestSnapshot);
-        } else if (this.slot === 'p1' && data.latestP2Input) {
-          this.callbacks.onRemoteP2Input(data.latestP2Input);
-        }
-      } catch {
-        // Ignore transient poll errors
-      }
-    }, 850);
+      }, 1000);
+    }
   }
 
   private reconcileSupabasePresence(
@@ -458,13 +957,27 @@ export class WonkyendiMultiplayerClient {
   private handleIncomingPacket(msg: Record<string, unknown>) {
     if (!msg || typeof msg.type !== 'string') return;
 
+    // If we are Host (P1) in serverless mode, handle guest coordination requests
+    if (
+      !this.hasBackendApi &&
+      this.slot === 'p1' &&
+      (msg.type === 'join_request' ||
+        (msg.slot === 'p2' &&
+          (msg.type === 'update_lobby' ||
+            msg.type === 'request_rematch' ||
+            msg.type === 'return_to_lobby' ||
+            msg.type === 'leave_room')))
+    ) {
+      this.processHostAuthoritativeEvent(msg);
+      return;
+    }
+
     switch (msg.type) {
       case 'room_state': {
         const room = msg.room as MultiplayerRoomState;
         if (room) {
           const prevStatus = this.roomState?.status;
           this.roomState = room;
-          // Update our slot if we were promoted
           if (room.p1?.playerId === this.playerId) this.slot = 'p1';
           if (room.p2?.playerId === this.playerId) this.slot = 'p2';
           this.callbacks.onRoomState(room);
@@ -517,7 +1030,19 @@ export class WonkyendiMultiplayerClient {
     }
   }
 
-  private sendEvent(payload: Record<string, unknown>) {
+  private broadcastRawPacket(payload: Record<string, unknown>) {
+    // 1. Send over all active WebRTC DataConnections (Vercel / cross-device P2P)
+    this.peerConnections.forEach((conn) => {
+      if (conn.open) {
+        try {
+          conn.send(payload);
+        } catch {
+          // Ignore
+        }
+      }
+    });
+
+    // 2. Send over WebSocket if connected
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       try {
         this.ws.send(JSON.stringify(payload));
@@ -525,21 +1050,36 @@ export class WonkyendiMultiplayerClient {
         // Ignore
       }
     }
+
+    // 3. Send over same-browser BroadcastChannel
     if (this.localBroadcast) {
       try {
-        this.localBroadcast.postMessage(payload);
+        this.localBroadcast.postMessage({
+          ...payload,
+          playerId: payload.playerId || this.playerId,
+        });
       } catch {
         // Ignore
       }
     }
+
+    // 4. Send over Supabase Realtime if configured
     if (this.supabaseChannel) {
       this.supabaseChannel.send({
         type: 'broadcast',
         event: 'mp_packet',
-        payload,
+        payload: {
+          ...payload,
+          playerId: payload.playerId || this.playerId,
+        },
       });
     }
-    if (this.roomCode) {
+  }
+
+  private sendEvent(payload: Record<string, unknown>) {
+    this.broadcastRawPacket(payload);
+
+    if (this.hasBackendApi && this.roomCode) {
       fetch(`/api/rooms/${encodeURIComponent(this.roomCode)}/event`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -558,15 +1098,31 @@ export class WonkyendiMultiplayerClient {
   private httpFastSyncThrottle = 0;
 
   private sendFastPacket(payload: Record<string, unknown>) {
-    let sentOverWs = false;
+    let sentOverRealtime = false;
+
+    // 1. WebRTC DataChannel
+    this.peerConnections.forEach((conn) => {
+      if (conn.open) {
+        try {
+          conn.send(payload);
+          sentOverRealtime = true;
+        } catch {
+          // Ignore
+        }
+      }
+    });
+
+    // 2. WebSocket
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       try {
         this.ws.send(JSON.stringify(payload));
-        sentOverWs = true;
+        sentOverRealtime = true;
       } catch {
         // Ignore
       }
     }
+
+    // 3. BroadcastChannel
     if (this.localBroadcast) {
       try {
         this.localBroadcast.postMessage(payload);
@@ -574,30 +1130,36 @@ export class WonkyendiMultiplayerClient {
         // Ignore
       }
     }
+
+    // 4. Supabase Realtime
     if (this.supabaseChannel) {
       this.supabaseChannel.send({
         type: 'broadcast',
         event: 'mp_packet',
         payload,
       });
+      sentOverRealtime = true;
     }
 
-    // If WebSocket isn't open (or has a discrete action), also push via HTTP at up to ~12Hz
-    const now = performance.now();
-    const isDiscreteAction =
-      payload.type === 'p2_input' &&
-      Boolean((payload.input as MultiplayerInputPacket | undefined)?.action);
+    // 5. HTTP fallback only when Express backend API is running
+    if (this.hasBackendApi && this.roomCode) {
+      const now = performance.now();
+      const isDiscreteAction =
+        payload.type === 'p2_input' &&
+        Boolean((payload.input as MultiplayerInputPacket | undefined)?.action);
 
-    if (
-      this.roomCode &&
-      (!sentOverWs || isDiscreteAction || now - this.httpFastSyncThrottle > 120)
-    ) {
-      this.httpFastSyncThrottle = now;
-      fetch(`/api/rooms/${encodeURIComponent(this.roomCode)}/event`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }).catch(() => {});
+      if (
+        !sentOverRealtime ||
+        isDiscreteAction ||
+        now - this.httpFastSyncThrottle > 120
+      ) {
+        this.httpFastSyncThrottle = now;
+        fetch(`/api/rooms/${encodeURIComponent(this.roomCode)}/event`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }).catch(() => {});
+      }
     }
   }
 
@@ -611,6 +1173,26 @@ export class WonkyendiMultiplayerClient {
   }
 
   public disconnectTransports() {
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    this.peerConnections.forEach((conn) => {
+      try {
+        conn.close();
+      } catch {
+        // Ignore
+      }
+    });
+    this.peerConnections.clear();
+    if (this.peer) {
+      try {
+        this.peer.destroy();
+      } catch {
+        // Ignore
+      }
+      this.peer = null;
+    }
     if (this.ws) {
       try {
         this.ws.close();
