@@ -7,6 +7,105 @@ export type GamePhase =
   | 'victory'
   | 'gameover';
 
+export type GameMode = 'computer' | 'friend';
+
+export type TeamChoiceId = 'ghana_stars' | 'kumasi_united';
+
+export interface TeamChoiceOption {
+  id: TeamChoiceId;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  ovr: number;
+  defaultJersey: JerseyPresetId;
+  primaryColor: string;
+  secondaryColor: string;
+  badgeColor: string;
+  starCaptain: string;
+}
+
+export interface RoomPlayerInfo {
+  playerId: string;
+  slot: 'p1' | 'p2';
+  name: string;
+  teamId: TeamChoiceId;
+  ready: boolean;
+  online: boolean;
+  rematchRequested: boolean;
+  lastSeenAt?: number;
+}
+
+export interface MultiplayerRoomState {
+  roomCode: string;
+  status: 'lobby' | 'playing' | 'finished';
+  matchSeed: number;
+  p1: RoomPlayerInfo | null;
+  p2: RoomPlayerInfo | null;
+}
+
+export interface MultiplayerInputPacket {
+  seq: number;
+  moveX: number;
+  moveZ: number;
+  sprint: boolean;
+  tackleHeld: boolean;
+  shotCharging: boolean;
+  shotChargeValue: number;
+  action?:
+    | 'pass'
+    | 'through'
+    | 'square_shot'
+    | 'circle_action'
+    | 'switch_player'
+    | 'celebration_move'
+    | 'skip_celebration';
+  actionValue?: number | string;
+}
+
+export interface MultiplayerActorSnapshot {
+  id: string;
+  profileId: string;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  angle: number;
+  kickTimer: number;
+  tackleTimer: number;
+  fallTimer: number;
+}
+
+export interface MultiplayerMatchSnapshot {
+  seq: number;
+  phase: GamePhase;
+  matchTimeRemaining: number;
+  isOvertime: boolean;
+  playerScore: number;
+  rivalScore: number;
+  playerTackles: number;
+  rivalTackles: number;
+  possessionTeam: 'player' | 'rival' | 'loose';
+  p1ActiveProfileId: string;
+  p2ActiveProfileId: string;
+  p1Stamina: number;
+  p2Stamina: number;
+  p1ShotCharge: number;
+  p2ShotCharge: number;
+  ballX: number;
+  ballY: number;
+  ballZ: number;
+  ballVx: number;
+  ballVy: number;
+  ballVz: number;
+  ballOwnerId: string | null;
+  celebrationMove: CelebrationMove;
+  lastScorerName: string;
+  lastScoringTeam: 'player' | 'rival';
+  statusBannerText: string;
+  statusBannerType: 'neutral' | 'player_chance' | 'rival_chance' | 'goal';
+  actors: MultiplayerActorSnapshot[];
+}
+
 export interface VarReviewInfo {
   checkType: 'offside' | 'penalty' | 'goal_line';
   stage: 'checking' | 'decision';
@@ -100,6 +199,33 @@ export interface GutterMatchState {
   hudCollapsed: boolean;
   varReview?: VarReviewInfo | null;
 }
+
+export const TEAM_CHOICES: TeamChoiceOption[] = [
+  {
+    id: 'ghana_stars',
+    name: 'Ghana Stars',
+    shortName: 'GHA',
+    subtitle: 'Nii Kudus #10 · Asamoah Gyan #3 · Abedi Pele #7',
+    ovr: 93,
+    defaultJersey: 'green_accra',
+    primaryColor: '#4F6D44',
+    secondaryColor: '#F5D08A',
+    badgeColor: '#1B6B45',
+    starCaptain: 'Nii Kudus (#10)',
+  },
+  {
+    id: 'kumasi_united',
+    name: 'Kumasi United',
+    shortName: 'KUM',
+    subtitle: 'Sulemana #9 · Boateng #11 · Mensah #14',
+    ovr: 90,
+    defaultJersey: 'red_kumasi',
+    primaryColor: '#A8423F',
+    secondaryColor: '#E6D5A7',
+    badgeColor: '#C92A2A',
+    starCaptain: 'Sulemana (#9)',
+  },
+];
 
 export const CUP_STAKES: CupStakeOption[] = [
   {
@@ -290,5 +416,106 @@ export const GHANA_PLAYERS: PlayerProfile[] = [
     def: 94,
     phy: 95,
     skillStars: 4,
+  },
+];
+
+/**
+ * The 5-Man Kumasi United / Rival Squad
+ */
+export const KUMASI_UNITED_PLAYERS: PlayerProfile[] = [
+  {
+    id: 'sulemana_k',
+    name: 'K. Sulemana',
+    nickname: 'Speedster',
+    hometown: 'Techiman',
+    position: 'ST',
+    ovr: 91,
+    number: 9,
+    speed: 95,
+    shotPower: 89,
+    dribbleControl: 93,
+    pac: 95,
+    sho: 89,
+    pas: 86,
+    dri: 93,
+    def: 70,
+    phy: 85,
+    skillStars: 5,
+  },
+  {
+    id: 'boateng_kp',
+    name: 'K.P. Boateng',
+    nickname: 'Prince',
+    hometown: 'Kumasi',
+    position: 'LW',
+    ovr: 92,
+    number: 11,
+    speed: 90,
+    shotPower: 94,
+    dribbleControl: 92,
+    pac: 90,
+    sho: 94,
+    pas: 89,
+    dri: 92,
+    def: 78,
+    phy: 91,
+    skillStars: 5,
+  },
+  {
+    id: 'mensah_john',
+    name: 'John Mensah',
+    nickname: 'Rock of Gibraltar',
+    hometown: 'Obuasi',
+    position: 'RW',
+    ovr: 90,
+    number: 14,
+    speed: 88,
+    shotPower: 90,
+    dribbleControl: 87,
+    pac: 88,
+    sho: 90,
+    pas: 87,
+    dri: 87,
+    def: 94,
+    phy: 96,
+    skillStars: 4,
+  },
+  {
+    id: 'amartey_d',
+    name: 'D. Amartey',
+    nickname: 'The Wall',
+    hometown: 'Accra',
+    position: 'CB',
+    ovr: 89,
+    number: 4,
+    speed: 86,
+    shotPower: 86,
+    dribbleControl: 85,
+    pac: 86,
+    sho: 86,
+    pas: 88,
+    dri: 85,
+    def: 93,
+    phy: 94,
+    skillStars: 4,
+  },
+  {
+    id: 'razak_gk',
+    name: 'B. Razak',
+    nickname: 'Safe Hands',
+    hometown: 'Tamale',
+    position: 'GK',
+    ovr: 89,
+    number: 1,
+    speed: 84,
+    shotPower: 85,
+    dribbleControl: 82,
+    pac: 84,
+    sho: 85,
+    pas: 86,
+    dri: 82,
+    def: 92,
+    phy: 90,
+    skillStars: 3,
   },
 ];
