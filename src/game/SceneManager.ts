@@ -111,6 +111,9 @@ export class SceneManager {
   private palmCanopies: THREE.Group[] = [];
   private contactShadowTex!: THREE.CanvasTexture;
   private flagTexture!: THREE.CanvasTexture;
+  private introStudioLight!: THREE.DirectionalLight;
+  private introShadowBackdrop!: THREE.Mesh;
+  private introShadowMat!: THREE.MeshBasicMaterial;
 
   // Pooled particles (laterite dust & goal celebration confetti)
   private particles: ParticleItem[] = [];
@@ -264,8 +267,6 @@ export class SceneManager {
       this.renderer.compile(this.scene, this.camera);
     }
 
-    this.captureInEngineIcon();
-
     this.bindEvents();
     this.startLoop();
   }
@@ -382,6 +383,11 @@ export class SceneManager {
     const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
     rimLight.position.set(-14, 12, -25);
     this.scene.add(rimLight);
+
+    // Frontal Studio Key Light for 3D Showcase Characters on the Startup Screen & Title Hub
+    this.introStudioLight = new THREE.DirectionalLight(0xfff3dc, 1.35);
+    this.introStudioLight.position.set(1.8, 2.8, 10.5);
+    this.scene.add(this.introStudioLight);
   }
 
   private initWorld() {
@@ -486,6 +492,44 @@ export class SceneManager {
       })
     );
     this.scene.add(this.ballTrailLine);
+
+    // 3D Dark Black Shadow Curtain at z = 5.05:
+    // Covers the distant 3D pitch & park behind a rich dark black shadow while
+    // allowing the 6 foreground 3D game characters (at z = 5.4 to 6.35) to stand
+    // right on top of the shadow in full 3D!
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = 256;
+    shadowCanvas.height = 256;
+    const sCtx = shadowCanvas.getContext('2d')!;
+    const hGrad = sCtx.createLinearGradient(0, 0, 256, 0);
+    hGrad.addColorStop(0, 'rgba(8, 8, 7, 0.92)');
+    hGrad.addColorStop(0.45, 'rgba(10, 10, 9, 0.84)');
+    hGrad.addColorStop(0.75, 'rgba(12, 11, 10, 0.72)');
+    hGrad.addColorStop(1, 'rgba(10, 10, 9, 0.80)');
+    sCtx.fillStyle = hGrad;
+    sCtx.fillRect(0, 0, 256, 256);
+
+    const vGrad = sCtx.createRadialGradient(168, 128, 24, 140, 128, 175);
+    vGrad.addColorStop(0, 'rgba(0, 0, 0, 0.0)');
+    vGrad.addColorStop(0.7, 'rgba(6, 6, 5, 0.25)');
+    vGrad.addColorStop(1, 'rgba(4, 4, 4, 0.65)');
+    sCtx.fillStyle = vGrad;
+    sCtx.fillRect(0, 0, 256, 256);
+
+    const introShadowTex = new THREE.CanvasTexture(shadowCanvas);
+    this.introShadowMat = new THREE.MeshBasicMaterial({
+      map: introShadowTex,
+      transparent: true,
+      opacity: 0.96,
+      depthWrite: false,
+      depthTest: true,
+    });
+    this.introShadowBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(42, 26),
+      this.introShadowMat
+    );
+    this.introShadowBackdrop.position.set(0, 1.45, 5.05);
+    this.scene.add(this.introShadowBackdrop);
   }
 
   private initParticles() {
@@ -2872,6 +2916,10 @@ export class SceneManager {
       return;
     }
 
+    if (this.introShadowBackdrop.visible) {
+      this.introShadowBackdrop.visible = false;
+    }
+
     // ONLINE MULTIPLAYER GUEST ('guest' = Player 2):
     // Sends local controller inputs at 30Hz and smoothly interpolates authoritative match snapshots from Host
     if (this.multiplayerRole === 'guest') {
@@ -3161,7 +3209,15 @@ export class SceneManager {
       this.ballTrailPoints[i].copy(this.ballTrailPoints[i - 1]);
     }
     this.ballTrailPoints[0].copy(this.ballPos);
-    this.ballTrailLine.geometry.setFromPoints(this.ballTrailPoints);
+    const trailPosAttr = this.ballTrailLine.geometry.attributes
+      .position as THREE.BufferAttribute;
+    if (trailPosAttr) {
+      for (let i = 0; i < this.ballTrailPoints.length; i++) {
+        const pt = this.ballTrailPoints[i];
+        trailPosAttr.setXYZ(i, pt.x, pt.y, pt.z);
+      }
+      trailPosAttr.needsUpdate = true;
+    }
 
     this.updateCamera(dt, elapsed);
   }
@@ -3902,14 +3958,29 @@ export class SceneManager {
     });
   }
 
-  private introBallProgress: number | null = 0;
+  private introBallProgress: number | null = 0.5;
 
   public setIntroBallProgress(progress: number | null) {
+    const wasIntro = this.introBallProgress !== null;
     this.introBallProgress = progress;
-    if (progress === null) {
+
+    if (progress === null && wasIntro) {
       this.ballMesh.scale.setScalar(1.0);
+      this.ballMesh.visible = true;
+      this.ballShadow.visible = true;
+      for (const a of this.actors) {
+        a.rig.group.visible = true;
+        a.rig.bodyPoseGroup.position.set(0, 0, 0);
+        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+        a.rig.headGroup.rotation.set(0, 0, 0);
+        a.rig.leftArm.rotation.set(0, 0, 0);
+        a.rig.rightArm.rotation.set(0, 0, 0);
+        a.rig.leftLeg.rotation.set(0, 0, 0);
+        a.rig.rightLeg.rotation.set(0, 0, 0);
+      }
+      this.updateActivePlayerVisuals();
       if (this.state.phase === 'title') {
-        this.ballPos.set(0.52, 0.24, 5.75);
+        this.ballPos.set(0.62, 0.24, 5.82);
         this.ballMesh.position.copy(this.ballPos);
         this.ballShadow.position.set(this.ballPos.x, 0.02, this.ballPos.z);
         this.ballShadow.scale.set(1, 1, 1);
@@ -3920,78 +3991,271 @@ export class SceneManager {
   private updateTitleDemo(dt: number, elapsed: number) {
     this.titleOrbitAngle += dt * 0.35;
     const aspectExtra =
-      this.camera.aspect < 1.35 ? (1.35 - this.camera.aspect) * 3.6 : 0;
+      this.camera.aspect < 1.35 ? (1.35 - this.camera.aspect) * 2.2 : 0;
 
     if (this.introBallProgress !== null) {
-      // Frame the live 3D pitch cleanly while the real 3D WebGL soccer ball rolls & bounces
-      // from left to right directly across the W - O - N - K - Y - E - N - D - I letters!
-      const p = THREE.MathUtils.clamp(this.introBallProgress, 0, 1);
-      this.userActor.pos.set(0, 0, -3.2);
-      this.userActor.facingAngle = Math.PI;
+      // 3D STARTUP SHOWCASE:
+      // The distant 3D park & pitch sit behind the dark black shadow curtain at z = 5.05,
+      // while 6 of the actual 3D characters from the game stand right on top of the shadow
+      // in full 3D on the right half of the screen!
+      this.introShadowBackdrop.visible = true;
+      this.introShadowMat.opacity = THREE.MathUtils.damp(
+        this.introShadowMat.opacity,
+        0.96,
+        6.0,
+        dt
+      );
+      this.introStudioLight.intensity = THREE.MathUtils.damp(
+        this.introStudioLight.intensity,
+        1.45,
+        6.0,
+        dt
+      );
 
+      this.ballMesh.visible = false;
+      this.ballShadow.visible = false;
+
+      const camSwayX = Math.sin(elapsed * 0.55) * 0.03;
+      const camSwayY = Math.cos(elapsed * 0.45) * 0.015;
       this.camera.position.set(
-        (p - 0.5) * 0.85,
-        3.25 + aspectExtra * 0.15,
-        10.4 + aspectExtra * 0.65
+        0.02 + camSwayX,
+        1.44 + camSwayY,
+        8.28 + aspectExtra * 0.45
       );
-      this.camera.lookAt(0, 0.65, -1.5);
-      this.camera.updateMatrixWorld();
+      this.camera.lookAt(0.02, 1.34, 5.2);
 
-      // Exact screen coordinates (ndcX: -0.72 -> +0.72, matching 14% -> 86% viewport width)
-      const ndcX = -0.72 + p * 1.44;
-      const bounceArc = Math.abs(Math.sin(p * Math.PI * 8));
-      const ndcY = 0.04 + bounceArc * 0.17;
+      // Select 6 of the actual 3D actors from the game (wearing the 4 in-game jerseys: Gold, Green, Red, White)
+      const frontLeft = this.playerKeeper || this.actors[3]; // Ashanti Gold Kit
+      const frontRight = this.userActor || this.actors[0]; // Green Accra Kit (#10 Kudus)
+      const back1 = this.actors[5] || this.actors[2]; // Kumasi Red Kit (#9)
+      const back2 = this.actors[1] || this.actors[0]; // Green Accra Kit (#9 Iñaki)
+      const back3 = this.rivalKeeper || this.actors[4]; // Black Stars White Kit (#1)
+      const back4 = this.actors[6] || this.actors[3]; // Kumasi Red Kit (#11 Boateng)
 
-      _vec3A.set(ndcX, ndcY, 0.5).unproject(this.camera);
-      _vec3A.sub(this.camera.position).normalize();
-      this.ballPos.copy(this.camera.position).addScaledVector(_vec3A, 3.0);
-      this.ballMesh.position.copy(this.ballPos);
-      this.ballMesh.scale.setScalar(1.52);
-      this.ballMesh.rotation.set(
-        p * Math.PI * 5 + elapsed * 1.8,
-        p * Math.PI * 4,
-        -p * Math.PI * 10
-      );
+      const xShift = this.camera.aspect < 1.55 ? -0.14 : 0;
 
-      // Project contact shadow onto the 3D turf directly below the 3D ball
-      _vec3B.set(ndcX, -0.1, 0.5).unproject(this.camera);
-      _vec3B.sub(this.camera.position).normalize();
-      const tGround = (0.02 - this.camera.position.y) / _vec3B.y;
-      if (tGround > 0) {
-        this.ballShadow.position
-          .copy(this.camera.position)
-          .addScaledVector(_vec3B, tGround);
-        const shadowScale = Math.max(0.55, 1.35 - bounceArc * 0.55);
-        this.ballShadow.scale.set(shadowScale, shadowScale, 1);
+      const splashSlots: Array<{
+        actor: ActorEntity;
+        x: number;
+        y: number;
+        z: number;
+        angle: number;
+        pose: 'clapping' | 'captain' | 'profile_left' | 'hero';
+      }> = [
+        // Front Row (2 Lead Captains in Foreground, in front of the z=5.05 shadow curtain)
+        {
+          actor: frontLeft,
+          x: 0.24 + xShift,
+          y: -0.22,
+          z: 6.3,
+          angle: Math.PI + 0.24,
+          pose: 'clapping',
+        },
+        {
+          actor: frontRight,
+          x: 0.88 + xShift,
+          y: -0.2,
+          z: 6.36,
+          angle: Math.PI - 0.16,
+          pose: 'captain',
+        },
+        // Back / Upper Row (4 Star Players in Tiered Pyramid, also in front of z=5.05 shadow curtain)
+        {
+          actor: back1,
+          x: 0.04 + xShift,
+          y: 0.34,
+          z: 5.44,
+          angle: Math.PI + 0.42,
+          pose: 'profile_left',
+        },
+        {
+          actor: back2,
+          x: 0.45 + xShift,
+          y: 0.26,
+          z: 5.56,
+          angle: Math.PI + 0.05,
+          pose: 'hero',
+        },
+        {
+          actor: back3,
+          x: 0.86 + xShift,
+          y: 0.38,
+          z: 5.4,
+          angle: Math.PI - 0.16,
+          pose: 'hero',
+        },
+        {
+          actor: back4,
+          x: 1.28 + xShift,
+          y: 0.24,
+          z: 5.54,
+          angle: Math.PI - 0.26,
+          pose: 'hero',
+        },
+      ];
+
+      const activeSplashSet = new Set(splashSlots.map((s) => s.actor));
+
+      for (const a of this.actors) {
+        if (!activeSplashSet.has(a)) {
+          a.rig.group.visible = false;
+          continue;
+        }
+        a.rig.group.visible = true;
+        a.rig.indicatorRing.visible = false;
+        a.rig.crownHalo.visible = false;
       }
-    } else {
-      this.ballMesh.scale.setScalar(1.0);
-      // Frame the sculpted 3D Ghanaian star in the open center-right hero window (FIFA 23 / EA FC hub style)
-      const swayX = Math.sin(this.titleOrbitAngle * 0.65) * 0.26;
-      const swayY = 1.48 + Math.cos(this.titleOrbitAngle * 0.5) * 0.05;
 
-      this.userActor.pos.set(0.32, 0, 5.45);
-      this.ballPos.set(0.62, 0.24, 5.82);
-      this.ballMesh.position.copy(this.ballPos);
-      this.ballShadow.position.set(this.ballPos.x, 0.02, this.ballPos.z);
+      splashSlots.forEach((slot, idx) => {
+        const a = slot.actor;
+        if (!a) return;
+        const breathe = Math.sin(elapsed * 2.2 + idx * 0.9) * 0.015;
+        a.pos.set(slot.x, slot.y + breathe, slot.z);
+        a.facingAngle =
+          slot.angle + Math.sin(elapsed * 1.1 + idx * 0.7) * 0.04;
 
-      this.camera.position.set(
-        -0.12 + swayX,
-        swayY + aspectExtra * 0.12,
-        9.35 + aspectExtra * 0.85
-      );
-      this.camera.lookAt(-0.08, 1.04, 2.8);
-      this.userActor.facingAngle =
-        Math.PI - 0.12 + Math.sin(elapsed * 0.85) * 0.1;
+        a.rig.bodyPoseGroup.position.set(0, 0, 0);
+        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+        a.rig.leftLeg.rotation.set(0, 0, 0);
+        a.rig.rightLeg.rotation.set(0, 0, 0);
+
+        if (slot.pose === 'clapping') {
+          // Raised hands clapping pose (like the front-left captain in the reference splash)
+          const clap = Math.abs(Math.sin(elapsed * 5.2)) * 0.18;
+          a.rig.leftArm.rotation.set(-1.35, 0.42 - clap, -0.25);
+          a.rig.rightArm.rotation.set(-1.35, -0.42 + clap, 0.25);
+          a.rig.headGroup.rotation.set(
+            -0.04,
+            0.18 + Math.sin(elapsed * 1.2) * 0.05,
+            0
+          );
+        } else if (slot.pose === 'captain') {
+          // Athletic foreground captain stance
+          a.rig.leftArm.rotation.set(
+            -0.28 + Math.sin(elapsed * 1.8) * 0.05,
+            0,
+            0.14
+          );
+          a.rig.rightArm.rotation.set(
+            -0.42 + Math.cos(elapsed * 1.8) * 0.05,
+            -0.18,
+            -0.16
+          );
+          a.rig.headGroup.rotation.set(
+            -0.03,
+            -0.12 + Math.sin(elapsed * 1.1) * 0.06,
+            0
+          );
+        } else if (slot.pose === 'profile_left') {
+          a.rig.leftArm.rotation.set(-0.15, 0, 0.1);
+          a.rig.rightArm.rotation.set(0.15, 0, -0.1);
+          a.rig.headGroup.rotation.set(0, 0.32, 0);
+        } else {
+          a.rig.leftArm.rotation.set(
+            Math.sin(elapsed * 1.5 + idx) * 0.08,
+            0,
+            0.1
+          );
+          a.rig.rightArm.rotation.set(
+            -Math.sin(elapsed * 1.5 + idx) * 0.08,
+            0,
+            -0.1
+          );
+          a.rig.headGroup.rotation.set(
+            -0.02,
+            Math.sin(elapsed * 1.0 + idx) * 0.08,
+            0
+          );
+        }
+
+        a.rig.group.position.copy(a.pos);
+        a.rig.group.rotation.y = a.facingAngle;
+      });
+      return;
     }
 
+    // NORMAL TITLE HUB DEMO (Smoothly glides into place after splash loading completes)
+    this.introShadowMat.opacity = THREE.MathUtils.damp(
+      this.introShadowMat.opacity,
+      0,
+      5.5,
+      dt
+    );
+    this.introShadowBackdrop.visible = this.introShadowMat.opacity > 0.01;
+    this.introStudioLight.intensity = THREE.MathUtils.damp(
+      this.introStudioLight.intensity,
+      0.35,
+      5.0,
+      dt
+    );
+
+    this.ballMesh.visible = true;
+    this.ballShadow.visible = true;
+    this.ballMesh.scale.setScalar(1.0);
+
+    const swayX = Math.sin(this.titleOrbitAngle * 0.65) * 0.26;
+    const swayY = 1.48 + Math.cos(this.titleOrbitAngle * 0.5) * 0.05;
+
+    this.userActor.pos.x = THREE.MathUtils.damp(
+      this.userActor.pos.x,
+      0.32,
+      6.5,
+      dt
+    );
+    this.userActor.pos.y = THREE.MathUtils.damp(
+      this.userActor.pos.y,
+      0,
+      8.0,
+      dt
+    );
+    this.userActor.pos.z = THREE.MathUtils.damp(
+      this.userActor.pos.z,
+      5.45,
+      6.5,
+      dt
+    );
+
+    this.ballPos.set(0.62, 0.24, 5.82);
+    this.ballMesh.position.copy(this.ballPos);
+    this.ballShadow.position.set(this.ballPos.x, 0.02, this.ballPos.z);
+
+    const targetCamX = -0.12 + swayX;
+    const targetCamY = swayY + aspectExtra * 0.12;
+    const targetCamZ = 9.35 + aspectExtra * 0.85;
+
+    this.camera.position.x = THREE.MathUtils.damp(
+      this.camera.position.x,
+      targetCamX,
+      6.0,
+      dt
+    );
+    this.camera.position.y = THREE.MathUtils.damp(
+      this.camera.position.y,
+      targetCamY,
+      6.0,
+      dt
+    );
+    this.camera.position.z = THREE.MathUtils.damp(
+      this.camera.position.z,
+      targetCamZ,
+      6.0,
+      dt
+    );
+    this.camera.lookAt(-0.08, 1.04, 2.8);
+    this.userActor.facingAngle =
+      Math.PI - 0.12 + Math.sin(elapsed * 0.85) * 0.1;
+
     for (const a of this.actors) {
+      a.rig.group.visible = true;
+      a.pos.y = THREE.MathUtils.damp(a.pos.y, 0, 8.0, dt);
       a.animPhase += dt * 2.6;
       if (a !== this.userActor && a.role !== 'keeper') {
         // Background 5v5 players actively jogging in warmup circles so no one stands still
         const orbit = elapsed * 0.9 + a.number;
-        a.pos.x = a.homePos.x + Math.sin(orbit) * 1.4;
-        a.pos.z = a.homePos.z + Math.cos(orbit) * 1.1;
+        const targetX = a.homePos.x + Math.sin(orbit) * 1.4;
+        const targetZ = a.homePos.z + Math.cos(orbit) * 1.1;
+        a.pos.x = THREE.MathUtils.damp(a.pos.x, targetX, 5.5, dt);
+        a.pos.z = THREE.MathUtils.damp(a.pos.z, targetZ, 5.5, dt);
         a.facingAngle = Math.atan2(-Math.cos(orbit), Math.sin(orbit));
         this.animatePlayerLimbs(a, 3.2, elapsed);
       } else {
@@ -4946,7 +5210,15 @@ export class SceneManager {
       this.ballTrailPoints[i].copy(this.ballTrailPoints[i - 1]);
     }
     this.ballTrailPoints[0].copy(this.ballPos);
-    this.ballTrailLine.geometry.setFromPoints(this.ballTrailPoints);
+    const trailPosAttr = this.ballTrailLine.geometry.attributes
+      .position as THREE.BufferAttribute;
+    if (trailPosAttr) {
+      for (let i = 0; i < this.ballTrailPoints.length; i++) {
+        const pt = this.ballTrailPoints[i];
+        trailPosAttr.setXYZ(i, pt.x, pt.y, pt.z);
+      }
+      trailPosAttr.needsUpdate = true;
+    }
   }
 
   /**

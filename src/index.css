@@ -34,109 +34,103 @@
   }
 }
 
-/* Cohesive Frosted Blur Glass Surfaces */
+/* Zero-Lag Smoked Glass Surfaces over Live 3D WebGL Canvas */
 .glass-panel {
   background: linear-gradient(
     145deg,
-    rgba(28, 28, 30, 0.76) 0%,
-    rgba(16, 16, 18, 0.86) 100%
+    rgba(26, 28, 30, 0.9) 0%,
+    rgba(14, 15, 17, 0.94) 100%
   );
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow:
-    0 20px 48px rgba(0, 0, 0, 0.5),
+    0 18px 42px rgba(0, 0, 0, 0.52),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
-/* Left Hero Showcase Card (Deep Smoked Emerald/Gold Frosted Blur) */
+/* Left Hero Showcase Card (Deep Smoked Emerald/Gold) */
 .glass-hero-tournament {
   background: linear-gradient(
     135deg,
-    rgba(30, 44, 36, 0.82) 0%,
-    rgba(20, 22, 24, 0.9) 100%
+    rgba(24, 39, 31, 0.92) 0%,
+    rgba(15, 18, 20, 0.95) 100%
   );
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid rgba(245, 208, 138, 0.28);
+  border: 1px solid rgba(245, 208, 138, 0.32);
   box-shadow:
-    0 24px 52px rgba(0, 0, 0, 0.55),
+    0 22px 48px rgba(0, 0, 0, 0.56),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-/* Secondary Hero Card (Warm Charcoal & Gold Frosted Blur) */
+/* Secondary Hero Card (Warm Charcoal & Gold) */
 .glass-hero-online {
   background: linear-gradient(
     135deg,
-    rgba(36, 33, 28, 0.84) 0%,
-    rgba(18, 18, 20, 0.92) 100%
+    rgba(32, 29, 24, 0.92) 0%,
+    rgba(15, 16, 18, 0.95) 100%
   );
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid rgba(245, 208, 138, 0.28);
+  border: 1px solid rgba(245, 208, 138, 0.32);
   box-shadow:
-    0 24px 52px rgba(0, 0, 0, 0.55),
+    0 22px 48px rgba(0, 0, 0, 0.56),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-/* Right-side Squad & Kits Card (Clean Frosted Glass with Subtle Gold Accent) */
+/* Right-side Squad & Kits Card */
 .glass-totw-card {
   background: linear-gradient(
     165deg,
-    rgba(32, 31, 30, 0.76) 0%,
-    rgba(18, 18, 20, 0.88) 100%
+    rgba(28, 28, 27, 0.9) 0%,
+    rgba(15, 16, 18, 0.95) 100%
   );
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-top: 2px solid rgba(245, 208, 138, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-top: 2px solid rgba(245, 208, 138, 0.6);
   box-shadow:
-    0 22px 48px rgba(0, 0, 0, 0.5),
+    0 20px 44px rgba(0, 0, 0, 0.52),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
-/* Bottom Navigation Dock Bar (Sleek Frosted Console Ribbon) */
+/* Bottom Navigation Dock Bar */
 .glass-nav-dock {
   background: linear-gradient(
     180deg,
-    rgba(26, 26, 28, 0.84) 0%,
-    rgba(14, 14, 16, 0.94) 100%
+    rgba(24, 25, 27, 0.93) 0%,
+    rgba(12, 13, 15, 0.97) 100%
   );
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.58),
+    0 16px 38px rgba(0, 0, 0, 0.6),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .glass-well {
-  background: rgba(12, 12, 14, 0.52);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.36);
+  background: rgba(10, 11, 13, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.38);
 }
 
 .glass-pill-btn {
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(24, 26, 28, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
 .glass-pill-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(38, 41, 44, 0.92);
   border-color: rgba(255, 255, 255, 0.28);
 }
 
 .glass-warm-ring {
   box-shadow:
-    0 0 24px rgba(251, 191, 114, 0.32),
-    inset 0 0 14px rgba(251, 191, 114, 0.22);
+    0 0 20px rgba(251, 191, 114, 0.28),
+    inset 0 0 12px rgba(251, 191, 114, 0.2);
   border: 1.5px solid rgba(253, 224, 165, 0.65);
+}
+
+/* EA FC Mobile / Tournament Intro Splash Canvas */
+.fc-splash-bg {
+  background:
+    radial-gradient(circle at 72% 44%, rgba(27, 107, 69, 0.34) 0%, transparent 52%),
+    radial-gradient(circle at 22% 28%, rgba(245, 208, 138, 0.14) 0%, transparent 46%),
+    linear-gradient(132deg, #071324 0%, #0A1B32 45%, #091826 78%, #060E18 100%);
 }
 
 /* Squad Player Shield Card */

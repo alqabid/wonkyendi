@@ -15,8 +15,13 @@ import {
   TeamChoiceId,
   MultiplayerRoomState,
   getDistinctJerseyId,
+  isValidJerseyPresetId,
 } from './game/types';
 import { WonkyendiMultiplayerClient } from './game/multiplayerClient';
+import {
+  TournamentSplashScreen,
+  WonkyendiGameCharacterSvg,
+} from './components/TournamentSplashAndProfile';
 
 const INITIAL_GAME_STATE: GutterMatchState = {
   phase: 'title',
@@ -498,10 +503,11 @@ export default function App() {
   const [inEngineIconUrl, setInEngineIconUrl] = useState<string>(
     '/wonkyendi-icon.svg'
   );
-  const [introLoader, setIntroLoader] = useState<{
-    mode: 'initial' | 'kickoff' | null;
-    progress: number;
-  }>({ mode: 'initial', progress: 0 });
+  const [showSplashLoader, setShowSplashLoader] = useState<boolean>(true);
+  const [isSplashFadingOut, setIsSplashFadingOut] = useState<boolean>(false);
+  const splashBarFillRef = useRef<HTMLDivElement | null>(null);
+  const splashKbTextRef = useRef<HTMLSpanElement | null>(null);
+  const splashStatusTextRef = useRef<HTMLSpanElement | null>(null);
 
   // Game Mode Selection & Online Multiplayer State
   const mpClientRef = useRef<WonkyendiMultiplayerClient | null>(null);
@@ -654,9 +660,30 @@ export default function App() {
     });
     mpClientRef.current = mpClient;
 
-    // Auto-detect ?room=XXXXXX invite link in URL
+    // Auto-detect ?room=XXXXXX invite link or shared ?profile=...&kit=...&cup=... in URL
     const params = new URLSearchParams(window.location.search);
     const invitedRoom = params.get('room');
+    const sharedProfile = params.get('profile');
+    const sharedKit = params.get('kit');
+    const sharedCup = params.get('cup') as CupStakeId | null;
+
+    if (sharedKit && isValidJerseyPresetId(sharedKit)) {
+      setSelectedMpJerseyId(sharedKit);
+      manager.updateAppearance(
+        sharedKit,
+        sharedProfile || INITIAL_GAME_STATE.activePlayerId
+      );
+    } else if (sharedProfile) {
+      manager.updateAppearance(INITIAL_GAME_STATE.selectedJersey, sharedProfile);
+    }
+
+    if (
+      sharedCup &&
+      CUP_STAKES.some((c) => c.id === sharedCup)
+    ) {
+      manager.setCupStake(sharedCup);
+    }
+
     if (invitedRoom && invitedRoom.trim().length > 0) {
       setJoinRoomCodeInput(invitedRoom.trim().toUpperCase());
       setGameMode('friend');
@@ -673,44 +700,70 @@ export default function App() {
     };
   }, []);
 
-  // Animate the WONKYENDI 3D Ball-Spelling Animation only on initial app open
+  // Smooth, Zero-Lag 60FPS Startup Loader (Updates DOM refs directly in rAF — zero React re-renders while loading!)
   useEffect(() => {
-    if (!introLoader.mode) {
-      sceneManagerRef.current?.setIntroBallProgress(null);
-      return;
-    }
+    if (!showSplashLoader) return;
 
-    const durationMs = 2650;
-    const holdAfterCompleteMs = 320;
-    const startTime = performance.now();
+    sceneManagerRef.current?.setIntroBallProgress(null);
+
     let rafId = 0;
+    let fadeTimeoutId = 0;
+    let unmountTimeoutId = 0;
+    const durationMs = 3200;
+    const startTime = performance.now();
 
-    const tick = (now: number) => {
+    const tickProgress = (now: number) => {
       const elapsed = now - startTime;
-      const rawP = Math.min(1, elapsed / durationMs);
-      const easedP =
-        rawP < 0.5
-          ? 2 * rawP * rawP
-          : 1 - Math.pow(-2 * rawP + 2, 2) / 2;
+      const rawT = Math.min(1, Math.max(0, elapsed / durationMs));
+      // Smooth ease-in-out curve so the green bar glides steadily without jerking or flashing
+      const eased =
+        rawT < 0.5
+          ? 2 * rawT * rawT
+          : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
 
-      setIntroLoader((prev) =>
-        prev.mode ? { ...prev, progress: easedP } : prev
-      );
-      sceneManagerRef.current?.setIntroBallProgress(easedP);
+      const kbVal = Math.min(248, Math.max(8, Math.round(eased * 248)));
+      const pctVal = Math.min(100, Math.max(3, eased * 100));
 
-      if (elapsed < durationMs + holdAfterCompleteMs) {
-        rafId = requestAnimationFrame(tick);
+      if (splashBarFillRef.current) {
+        splashBarFillRef.current.style.width = `${pctVal.toFixed(1)}%`;
+      }
+      if (splashKbTextRef.current) {
+        splashKbTextRef.current.textContent = `${kbVal} KB / 248 KB`;
+      }
+      if (splashStatusTextRef.current) {
+        if (rawT < 0.38) {
+          splashStatusTextRef.current.textContent = 'LOADING 3D STADIUM.....';
+        } else if (rawT < 0.78) {
+          splashStatusTextRef.current.textContent = 'WARMING UP SQUADS.....';
+        } else if (rawT < 0.99) {
+          splashStatusTextRef.current.textContent = 'WARMING UP.....';
+        } else {
+          splashStatusTextRef.current.textContent = 'KICKOFF READY!';
+        }
+      }
+
+      if (rawT < 1) {
+        rafId = window.requestAnimationFrame(tickProgress);
       } else {
-        sceneManagerRef.current?.setIntroBallProgress(null);
-        setIntroLoader({ mode: null, progress: 1 });
+        // Hold briefly at 248 KB / 248 KB so the user sees completion, then smoothly fade into the Title Hub
+        fadeTimeoutId = window.setTimeout(() => {
+          setIsSplashFadingOut(true);
+          unmountTimeoutId = window.setTimeout(() => {
+            setShowSplashLoader(false);
+            setIsSplashFadingOut(false);
+          }, 480);
+        }, 320);
       }
     };
 
-    rafId = requestAnimationFrame(tick);
+    rafId = window.requestAnimationFrame(tickProgress);
+
     return () => {
-      cancelAnimationFrame(rafId);
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(fadeTimeoutId);
+      window.clearTimeout(unmountTimeoutId);
     };
-  }, [introLoader.mode]);
+  }, [showSplashLoader]);
 
   // Outfield switchable stars (first 4 of the 5-man squad, aware of P1/P2 team choice in multiplayer)
   const activeTeamSquad =
@@ -937,10 +990,11 @@ export default function App() {
     setIsMultiplayerHubOpen(true);
   };
 
+
+
   // Safe inner dimensions for the FitStageBox so nothing ever clips or overflows on any screen
   const safeW = Math.max(280, vw - (layoutMode === 'mobile' ? 14 : 28));
   const safeH = Math.max(240, vh - (layoutMode === 'mobile' ? 12 : 24));
-  const wonkyendiLetters = ['W', 'O', 'N', 'K', 'Y', 'E', 'N', 'D', 'I'];
 
   return (
     <div
@@ -978,75 +1032,23 @@ export default function App() {
         />
 
         {/* =====================================================================
-            0. INITIAL STARTUP 3D BALL-SPELLING ANIMATION OVER THE LIVE 3D PITCH
-               Plays only when first opening the game — pure 3D ball rolling &
-               bouncing across the live 3D pitch while W - O - N - K - Y - E - N - D - I
-               spells out in big, bold, 3D white letters!
+            0. EA SPORTS FC MOBILE / TOURNAMENT STYLE INTRO SPLASH & SMOOTH LOADER
+               Showcases the 6 actual Wonkyendi game characters on the right and
+               a smooth, zero-lag 60fps green loading bar on the left!
            ===================================================================== */}
-        {introLoader.mode !== null && (
-          <div className="relative z-30 w-full h-full flex items-center justify-center pointer-events-none overflow-hidden">
-            <div className="relative w-full h-40 pointer-events-none">
-              {wonkyendiLetters.map((letter, idx) => {
-                const threshold = idx / (wonkyendiLetters.length - 1);
-                const isSpelled = introLoader.progress >= threshold - 0.02;
-                const distFromBall = Math.abs(introLoader.progress - threshold);
-                const isBallTouching = distFromBall < 0.085;
-                const leftPct = 14 + threshold * 72;
-                const popLift = isBallTouching ? -14 : isSpelled ? 0 : 22;
-                const scaleVal = isBallTouching
-                  ? 1.22
-                  : isSpelled
-                  ? 1.0
-                  : 0.4;
-
-                return (
-                  <div
-                    key={`${letter}-${idx}`}
-                    className="absolute top-[58%] flex flex-col items-center justify-center"
-                    style={{
-                      left: `${leftPct}%`,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                  >
-                    <span
-                      className="wonkyendi-3d-letter text-5xl sm:text-7xl md:text-[5.4rem] select-none transition-all duration-150"
-                      style={{
-                        opacity: isSpelled ? 1 : 0,
-                        transform: `perspective(520px) rotateX(8deg) translateY(${popLift}px) scale(${scaleVal})`,
-                      }}
-                    >
-                      {letter}
-                    </span>
-
-                    <span
-                      className={`w-6 sm:w-8 h-1.5 rounded-full mt-3 shadow-md transition-all duration-150 ${
-                        isBallTouching
-                          ? 'bg-white scale-x-125'
-                          : isSpelled
-                          ? idx < 3
-                            ? 'bg-[#C92A2A]'
-                            : idx < 6
-                            ? 'bg-[#F5C445]'
-                            : 'bg-[#1B6B45]'
-                          : 'bg-transparent'
-                      }`}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        {showSplashLoader && (
+          <TournamentSplashScreen
+            barFillRef={splashBarFillRef}
+            kbTextRef={splashKbTextRef}
+            statusTextRef={splashStatusTextRef}
+            isFadingOut={isSplashFadingOut}
+          />
         )}
 
         {/* =====================================================================
-            1. FRONT UI — CLEAN, COHESIVE FROSTED-BLUR SPORTS HUB
-               - Top-Left: Bold 3D White WONKYENDI Brand Signature (Zero Clutter)
-               - Left: Active Mode Card (Wonkyendi Cup / Squad / Friend 1v1)
-               - Center: 100% Open 3D Footballer Stage
-               - Right: Squad Shields & 4 Jerseys Card
-               - Bottom: Sleek Horizontal Navigation Bar + Settings & Controls
+            1. FRONT UI — CLEAN, COHESIVE SPORTS HUB
            ===================================================================== */}
-        {gameState.phase === 'title' && introLoader.mode === null && (
+        {gameState.phase === 'title' && (
           <div className="relative z-10 w-full h-full flex items-center justify-center pointer-events-none overflow-hidden">
             <FitStageBox
               designWidth={
@@ -1067,7 +1069,7 @@ export default function App() {
               availableHeight={safeH}
               className="flex flex-col justify-between pointer-events-auto"
             >
-              {/* 1. TOP BRAND SIGNATURE — BOLD 3D WHITE "WONKYENDI" ONLY */}
+              {/* 1. TOP BRAND SIGNATURE (WONKYENDI) */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <img
@@ -1208,9 +1210,9 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleStartMatchWithLandscape}
-                        className="w-full py-2.5 px-4 rounded-xl bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-bold text-xs uppercase tracking-wider shadow-lg cursor-pointer"
+                        className="w-full py-2.5 px-4 rounded-xl bg-[#F5D08A] hover:bg-[#ffe0a3] text-[#1C1917] font-display font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer"
                       >
-                        Kick Off With {currentProfile.name.split(' ')[1]}
+                        <span>Kick Off as {currentProfile.name.split(' ')[1]}</span>
                       </button>
                     </div>
                   )}
@@ -1287,8 +1289,8 @@ export default function App() {
                       </span>
                     </div>
 
-                    {/* Player Shield Pyramid (1 Top + 3 Bottom) */}
-                    <div className="flex flex-col items-center gap-1.5 my-2">
+                    {/* Player Shield Pyramid with In-Game Character Avatars (1 Top + 3 Bottom) */}
+                    <div className="flex flex-col items-center gap-1.5 my-1.5">
                       {outfieldSquad.slice(0, 1).map((p) => {
                         const active = p.id === gameState.activePlayerId;
                         return (
@@ -1296,7 +1298,7 @@ export default function App() {
                             key={p.id}
                             type="button"
                             onClick={() => handleSelectPlayer(p.id)}
-                            className={`w-28 rounded-xl px-2.5 py-1.5 flex items-center justify-between cursor-pointer transition-transform active:scale-96 ${
+                            className={`w-34 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 cursor-pointer transition-transform active:scale-96 ${
                               active
                                 ? 'fut-player-shield-active'
                                 : 'fut-player-shield opacity-80 hover:opacity-100'
@@ -1312,35 +1314,62 @@ export default function App() {
                               <div className="text-[11px] font-display font-bold text-white uppercase tracking-tight mt-0.5">
                                 {p.name.split(' ')[1]}
                               </div>
+                              <div className="text-[9px] font-mono-num text-stone-300">
+                                #{p.number}
+                              </div>
                             </div>
-                            <span className="text-xs font-mono-num font-bold text-white/75">
-                              #{p.number}
-                            </span>
+                            <div className="w-10 h-11 shrink-0 -my-1">
+                              <WonkyendiGameCharacterSvg
+                                idSuffix={`btn-${p.id}`}
+                                number={p.number}
+                                kitPrimary={currentKit.primaryColor}
+                                kitSecondary={currentKit.shortsColor}
+                                collarColor={currentKit.secondaryColor}
+                                numberColor={currentKit.numberColor}
+                                skinColor="#4A2C18"
+                                pose="compact"
+                              />
+                            </div>
                           </button>
                         );
                       })}
 
                       <div className="grid grid-cols-3 gap-1.5 w-full">
-                        {outfieldSquad.slice(1).map((p) => {
+                        {outfieldSquad.slice(1).map((p, idx) => {
                           const active = p.id === gameState.activePlayerId;
+                          const skinTones = ['#6B4226', '#4A2C18', '#52321C'];
                           return (
                             <button
                               key={p.id}
                               type="button"
                               onClick={() => handleSelectPlayer(p.id)}
-                              className={`rounded-xl p-1.5 flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-96 ${
+                              className={`rounded-xl px-1.5 py-1 flex flex-col items-center justify-between cursor-pointer transition-transform active:scale-96 ${
                                 active
                                   ? 'fut-player-shield-active'
                                   : 'fut-player-shield opacity-80 hover:opacity-100'
                               }`}
                             >
-                              <div className="text-[10px] font-mono-num font-black text-[#F5D08A] leading-none">
-                                {p.ovr}{' '}
-                                <span className="text-[8px] font-normal text-stone-300">
-                                  {p.position}
+                              <div className="w-full flex items-center justify-between px-0.5">
+                                <span className="text-[9px] font-mono-num font-black text-[#F5D08A] leading-none">
+                                  {p.ovr}
+                                </span>
+                                <span className="text-[8px] font-mono-num text-stone-300 leading-none">
+                                  #{p.number}
                                 </span>
                               </div>
-                              <div className="text-[9px] font-display font-bold text-white uppercase truncate max-w-full mt-0.5">
+                              <div className="w-8 h-9 my-0.5">
+                                <WonkyendiGameCharacterSvg
+                                  idSuffix={`btn-sub-${p.id}`}
+                                  number={p.number}
+                                  kitPrimary={currentKit.primaryColor}
+                                  kitSecondary={currentKit.shortsColor}
+                                  collarColor={currentKit.secondaryColor}
+                                  numberColor={currentKit.numberColor}
+                                  skinColor={skinTones[idx % skinTones.length]}
+                                  pose="compact"
+                                />
+                              </div>
+                              <div className="text-[9px] font-display font-bold text-white uppercase truncate max-w-full leading-none">
                                 {p.name.split(' ')[1]}
                               </div>
                             </button>
@@ -3158,10 +3187,7 @@ export default function App() {
               </div>
 
               {/* Bottom Done Bar */}
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[10px] text-stone-400">
-                  WONKYENDI · 5v5 Street Football
-                </span>
+              <div className="flex items-center justify-end pt-1">
                 <button
                   type="button"
                   onClick={() => setIsSettingsOpen(false)}
@@ -3174,6 +3200,8 @@ export default function App() {
           </div>
         </div>
       )}
+
+
 
       {/* =====================================================================
           4. VISUALIZED "HOW TO PLAY" MODAL — GRAPHIC DIAGRAMS, MINIMAL TEXT
