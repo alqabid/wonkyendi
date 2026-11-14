@@ -9,12 +9,47 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export type TeamChoiceId = 'ghana_stars' | 'kumasi_united';
+export type JerseyPresetId =
+  | 'green_accra'
+  | 'black_stars_white'
+  | 'gold_star'
+  | 'red_kumasi';
+
+function isValidJerseyPresetId(val: unknown): val is JerseyPresetId {
+  return (
+    val === 'green_accra' ||
+    val === 'black_stars_white' ||
+    val === 'gold_star' ||
+    val === 'red_kumasi'
+  );
+}
+
+function getDistinctJerseyId(
+  preferred: unknown,
+  defaultForTeam: JerseyPresetId,
+  takenByOther?: JerseyPresetId | null
+): JerseyPresetId {
+  const candidate: JerseyPresetId = isValidJerseyPresetId(preferred)
+    ? preferred
+    : defaultForTeam;
+  if (!takenByOther || candidate !== takenByOther) {
+    return candidate;
+  }
+  const order: JerseyPresetId[] = [
+    'red_kumasi',
+    'green_accra',
+    'black_stars_white',
+    'gold_star',
+  ];
+  return order.find((id) => id !== takenByOther) || 'red_kumasi';
+}
 
 export interface RoomPlayerInfo {
   playerId: string;
   slot: 'p1' | 'p2';
   name: string;
   teamId: TeamChoiceId;
+  jerseyId: JerseyPresetId;
   ready: boolean;
   online: boolean;
   rematchRequested: boolean;
@@ -165,7 +200,7 @@ async function startServer() {
 
   // 1. Create a new 2-player room
   app.post('/api/rooms/create', (req, res) => {
-    const { playerId, playerName, teamId } = req.body || {};
+    const { playerId, playerName, teamId, jerseyId } = req.body || {};
     if (!playerId) {
       res.status(400).json({ error: 'Missing playerId' });
       return;
@@ -176,6 +211,9 @@ async function startServer() {
         : `Guest_${String(playerId).slice(0, 4).toUpperCase()}`;
     const validTeam: TeamChoiceId =
       teamId === 'kumasi_united' ? 'kumasi_united' : 'ghana_stars';
+    const defaultJersey: JerseyPresetId =
+      validTeam === 'kumasi_united' ? 'red_kumasi' : 'green_accra';
+    const validJersey = getDistinctJerseyId(jerseyId, defaultJersey, null);
 
     const roomCode = generateRoomCode();
     const room: RoomSession = {
@@ -188,6 +226,7 @@ async function startServer() {
         slot: 'p1',
         name: cleanName,
         teamId: validTeam,
+        jerseyId: validJersey,
         ready: false,
         online: true,
         rematchRequested: false,
@@ -207,7 +246,13 @@ async function startServer() {
 
   // 2. Join an existing 2-player room
   app.post('/api/rooms/join', (req, res) => {
-    const { roomCode: rawCode, playerId, playerName, teamId } = req.body || {};
+    const {
+      roomCode: rawCode,
+      playerId,
+      playerName,
+      teamId,
+      jerseyId,
+    } = req.body || {};
     const roomCode = String(rawCode || '')
       .trim()
       .toUpperCase();
@@ -230,6 +275,8 @@ async function startServer() {
         : `Guest_${String(playerId).slice(0, 4).toUpperCase()}`;
     const validTeam: TeamChoiceId =
       teamId === 'kumasi_united' ? 'kumasi_united' : 'ghana_stars';
+    const defaultJersey: JerseyPresetId =
+      validTeam === 'kumasi_united' ? 'red_kumasi' : 'green_accra';
 
     // Rejoin if already P1
     if (room.p1 && room.p1.playerId === String(playerId)) {
@@ -269,11 +316,18 @@ async function startServer() {
       return;
     }
 
+    const p2DistinctJersey = getDistinctJerseyId(
+      jerseyId,
+      defaultJersey,
+      room.p1?.jerseyId || null
+    );
+
     room.p2 = {
       playerId: String(playerId),
       slot: 'p2',
       name: cleanName,
       teamId: validTeam,
+      jerseyId: p2DistinctJersey,
       ready: false,
       online: true,
       rematchRequested: false,
@@ -390,11 +444,26 @@ async function startServer() {
     switch (msg.type) {
       case 'update_lobby': {
         if (!actor) return;
+        const otherPlayer = playerSlot === 'p1' ? room.p2 : room.p1;
         if (
           msg.teamId === 'ghana_stars' ||
           msg.teamId === 'kumasi_united'
         ) {
           actor.teamId = msg.teamId;
+        }
+        if (isValidJerseyPresetId(msg.jerseyId)) {
+          // Disallow wearing the same jersey as the other player in the room
+          if (!otherPlayer || otherPlayer.jerseyId !== msg.jerseyId) {
+            actor.jerseyId = msg.jerseyId;
+          }
+        }
+        // Guarantee no clash if both somehow ended up equal
+        if (otherPlayer && actor.jerseyId === otherPlayer.jerseyId) {
+          actor.jerseyId = getDistinctJerseyId(
+            actor.jerseyId,
+            actor.teamId === 'kumasi_united' ? 'red_kumasi' : 'green_accra',
+            otherPlayer.jerseyId
+          );
         }
         if (typeof msg.name === 'string' && msg.name.trim().length > 0) {
           actor.name = msg.name.trim().slice(0, 22);

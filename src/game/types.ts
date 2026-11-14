@@ -29,6 +29,7 @@ export interface RoomPlayerInfo {
   slot: 'p1' | 'p2';
   name: string;
   teamId: TeamChoiceId;
+  jerseyId: JerseyPresetId;
   ready: boolean;
   online: boolean;
   rematchRequested: boolean;
@@ -337,6 +338,38 @@ export const JERSEY_PRESETS: JerseyPreset[] = [
     numberColor: '#F5F5F4',
   },
 ];
+
+export function isValidJerseyPresetId(val: unknown): val is JerseyPresetId {
+  return (
+    val === 'green_accra' ||
+    val === 'black_stars_white' ||
+    val === 'gold_star' ||
+    val === 'red_kumasi'
+  );
+}
+
+/**
+ * Ensures two teams/players never wear the same jersey on the pitch.
+ * If `preferred` clashes with `takenByOther`, returns the first available distinct jersey.
+ */
+export function getDistinctJerseyId(
+  preferred: JerseyPresetId,
+  takenByOther?: JerseyPresetId | null
+): JerseyPresetId {
+  const validPreferred: JerseyPresetId = isValidJerseyPresetId(preferred)
+    ? preferred
+    : 'green_accra';
+  if (!takenByOther || validPreferred !== takenByOther) {
+    return validPreferred;
+  }
+  const fallbackOrder: JerseyPresetId[] = [
+    'red_kumasi',
+    'green_accra',
+    'black_stars_white',
+    'gold_star',
+  ];
+  return fallbackOrder.find((id) => id !== takenByOther) || 'red_kumasi';
+}
 
 /**
  * The 5-Man Ghanaian Squad (4 Outfield Stars you can switch between + 1 Goalkeeper)

@@ -6,6 +6,9 @@ import {
   MultiplayerRoomState,
   RoomPlayerInfo,
   TeamChoiceId,
+  JerseyPresetId,
+  isValidJerseyPresetId,
+  getDistinctJerseyId,
 } from './types';
 
 export interface MultiplayerCallbacks {
@@ -155,7 +158,8 @@ export class WonkyendiMultiplayerClient {
 
   public async createRoom(
     playerName: string,
-    teamId: TeamChoiceId
+    teamId: TeamChoiceId,
+    jerseyId: JerseyPresetId = 'green_accra'
   ): Promise<{ slot: 'p1' | 'p2'; room: MultiplayerRoomState } | null> {
     this.disconnectTransports();
     const cleanName =
@@ -168,6 +172,7 @@ export class WonkyendiMultiplayerClient {
       playerId: this.playerId,
       playerName: cleanName,
       teamId,
+      jerseyId,
     });
 
     if (apiRes.ok && apiRes.data && apiRes.data.room) {
@@ -176,7 +181,8 @@ export class WonkyendiMultiplayerClient {
       this.slot = (apiRes.data.slot as 'p1' | 'p2') || 'p1';
       this.roomCode = room.roomCode;
       this.roomState = room;
-      this.connectTransports(room.roomCode, this.slot, cleanName, teamId);
+      const resolvedJersey = room.p1?.jerseyId || jerseyId;
+      this.connectTransports(room.roomCode, this.slot, cleanName, teamId, resolvedJersey);
       this.callbacks.onRoomState(room);
       return { slot: this.slot, room };
     }
@@ -193,6 +199,7 @@ export class WonkyendiMultiplayerClient {
         slot: 'p1',
         name: cleanName,
         teamId,
+        jerseyId,
         ready: false,
         online: true,
         rematchRequested: false,
@@ -206,7 +213,7 @@ export class WonkyendiMultiplayerClient {
 
     // Initialize WebRTC Host Peer + BroadcastChannel + Supabase
     await this.setupServerlessHostPeer(code);
-    this.connectTransports(this.roomCode, 'p1', cleanName, teamId);
+    this.connectTransports(this.roomCode, 'p1', cleanName, teamId, jerseyId);
     this.callbacks.onRoomState(this.roomState);
     return { slot: 'p1', room: this.roomState };
   }
@@ -214,7 +221,8 @@ export class WonkyendiMultiplayerClient {
   public async joinRoom(
     rawRoomCode: string,
     playerName: string,
-    teamId: TeamChoiceId
+    teamId: TeamChoiceId,
+    jerseyId: JerseyPresetId = 'red_kumasi'
   ): Promise<{ slot: 'p1' | 'p2'; room: MultiplayerRoomState } | null> {
     this.disconnectTransports();
     const roomCode = rawRoomCode.trim().toUpperCase();
@@ -233,6 +241,7 @@ export class WonkyendiMultiplayerClient {
       playerId: this.playerId,
       playerName: cleanName,
       teamId,
+      jerseyId,
     });
 
     if (apiRes.data && apiRes.data.error && apiRes.status >= 400 && apiRes.status < 500 && apiRes.status !== 404 && apiRes.status !== 405) {
@@ -246,7 +255,9 @@ export class WonkyendiMultiplayerClient {
       this.slot = (apiRes.data.slot as 'p1' | 'p2') || 'p2';
       this.roomCode = room.roomCode;
       this.roomState = room;
-      this.connectTransports(room.roomCode, this.slot, cleanName, teamId);
+      const resolvedJersey =
+        (this.slot === 'p2' ? room.p2?.jerseyId : room.p1?.jerseyId) || jerseyId;
+      this.connectTransports(room.roomCode, this.slot, cleanName, teamId, resolvedJersey);
       this.callbacks.onRoomState(room);
       return { slot: this.slot, room };
     }
@@ -263,6 +274,7 @@ export class WonkyendiMultiplayerClient {
         slot: 'p2',
         name: cleanName,
         teamId,
+        jerseyId,
         ready: false,
         online: true,
         rematchRequested: false,
@@ -272,12 +284,13 @@ export class WonkyendiMultiplayerClient {
     this.slot = 'p2';
     this.roomCode = roomCode;
     this.roomState = optimisticRoom;
-    this.connectTransports(roomCode, 'p2', cleanName, teamId);
+    this.connectTransports(roomCode, 'p2', cleanName, teamId, jerseyId);
 
     const joinedRoom = await this.connectServerlessGuestPeer(
       roomCode,
       cleanName,
-      teamId
+      teamId,
+      jerseyId
     );
 
     if (!joinedRoom) {
@@ -361,7 +374,8 @@ export class WonkyendiMultiplayerClient {
   private connectServerlessGuestPeer(
     roomCode: string,
     playerName: string,
-    teamId: TeamChoiceId
+    teamId: TeamChoiceId,
+    jerseyId: JerseyPresetId
   ): Promise<MultiplayerRoomState | null> {
     return new Promise((resolve) => {
       let settled = false;
@@ -380,6 +394,7 @@ export class WonkyendiMultiplayerClient {
         playerId: this.playerId,
         name: playerName,
         teamId,
+        jerseyId,
       };
       this.broadcastRawPacket(joinPacket);
 
@@ -414,6 +429,7 @@ export class WonkyendiMultiplayerClient {
               playerId: this.playerId,
               name: playerName,
               teamId,
+              jerseyId,
             },
           });
 
@@ -453,9 +469,15 @@ export class WonkyendiMultiplayerClient {
           playerId?: string;
           name?: string;
           teamId?: TeamChoiceId;
+          jerseyId?: JerseyPresetId;
         };
         if (meta.playerId && meta.name && meta.teamId) {
-          this.handleHostJoinRequest(meta.playerId, meta.name, meta.teamId);
+          this.handleHostJoinRequest(
+            meta.playerId,
+            meta.name,
+            meta.teamId,
+            meta.jerseyId || 'red_kumasi'
+          );
         }
       }
     });
@@ -496,11 +518,15 @@ export class WonkyendiMultiplayerClient {
   private handleHostJoinRequest(
     guestPlayerId: string,
     guestName: string,
-    guestTeamId: TeamChoiceId
+    guestTeamId: TeamChoiceId,
+    guestJerseyId: JerseyPresetId
   ) {
     if (this.slot !== 'p1' || !this.roomState) return;
     const validTeam: TeamChoiceId =
       guestTeamId === 'kumasi_united' ? 'kumasi_united' : 'ghana_stars';
+
+    const p1Jersey = this.roomState.p1?.jerseyId || 'green_accra';
+    const distinctGuestJersey = getDistinctJerseyId(guestJerseyId, p1Jersey);
 
     const existingP2 = this.roomState.p2;
     this.roomState = {
@@ -510,6 +536,7 @@ export class WonkyendiMultiplayerClient {
         slot: 'p2',
         name: guestName.slice(0, 22),
         teamId: validTeam,
+        jerseyId: distinctGuestJersey,
         ready: existingP2?.playerId === guestPlayerId ? existingP2.ready : false,
         online: true,
         rematchRequested: false,
@@ -523,13 +550,26 @@ export class WonkyendiMultiplayerClient {
     });
   }
 
-  public updateLobby(teamId: TeamChoiceId, ready: boolean, name?: string) {
+  public updateLobby(
+    teamId: TeamChoiceId,
+    jerseyId: JerseyPresetId,
+    ready: boolean,
+    name?: string
+  ) {
     if (!this.roomCode) return;
+    const otherPlayer =
+      this.slot === 'p1' ? this.roomState?.p2 : this.roomState?.p1;
+    const safeJerseyId = getDistinctJerseyId(
+      jerseyId,
+      otherPlayer?.jerseyId || null
+    );
+
     const payload = {
       type: 'update_lobby',
       playerId: this.playerId,
       slot: this.slot,
       teamId,
+      jerseyId: safeJerseyId,
       ready,
       name,
     };
@@ -544,6 +584,7 @@ export class WonkyendiMultiplayerClient {
         p2: {
           ...this.roomState.p2,
           teamId,
+          jerseyId: safeJerseyId,
           ready,
           name: name ? name.slice(0, 22) : this.roomState.p2.name,
         },
@@ -647,21 +688,41 @@ export class WonkyendiMultiplayerClient {
         const guestId = String(msg.playerId || '');
         const guestName = String(msg.name || 'Player 2');
         const guestTeam = (msg.teamId as TeamChoiceId) || 'kumasi_united';
+        const guestJersey = isValidJerseyPresetId(msg.jerseyId)
+          ? msg.jerseyId
+          : 'red_kumasi';
         if (guestId) {
-          this.handleHostJoinRequest(guestId, guestName, guestTeam);
+          this.handleHostJoinRequest(
+            guestId,
+            guestName,
+            guestTeam,
+            guestJersey
+          );
         }
         break;
       }
 
       case 'update_lobby': {
         const target = slot === 'p1' ? this.roomState.p1 : this.roomState.p2;
+        const otherPlayer = slot === 'p1' ? this.roomState.p2 : this.roomState.p1;
         if (!target) return;
+        const requestedJersey = isValidJerseyPresetId(msg.jerseyId)
+          ? msg.jerseyId
+          : target.jerseyId;
+        const nonClashingJersey =
+          otherPlayer && requestedJersey === otherPlayer.jerseyId
+            ? target.jerseyId !== otherPlayer.jerseyId
+              ? target.jerseyId
+              : getDistinctJerseyId(requestedJersey, otherPlayer.jerseyId)
+            : requestedJersey;
+
         const updatedPlayer: RoomPlayerInfo = {
           ...target,
           teamId:
             msg.teamId === 'ghana_stars' || msg.teamId === 'kumasi_united'
               ? (msg.teamId as TeamChoiceId)
               : target.teamId,
+          jerseyId: nonClashingJersey,
           ready: typeof msg.ready === 'boolean' ? msg.ready : target.ready,
           name:
             typeof msg.name === 'string' && msg.name.trim().length > 0
@@ -786,7 +847,8 @@ export class WonkyendiMultiplayerClient {
     roomCode: string,
     slot: 'p1' | 'p2',
     playerName: string,
-    teamId: TeamChoiceId
+    teamId: TeamChoiceId,
+    jerseyId: JerseyPresetId
   ) {
     // 1. WebSocket + SSE + HTTP Poll ONLY if Express backend API is present
     if (this.hasBackendApi) {
@@ -896,6 +958,7 @@ export class WonkyendiMultiplayerClient {
               slot,
               name: playerName,
               teamId,
+              jerseyId,
               ready: false,
               online: true,
             });
@@ -934,6 +997,11 @@ export class WonkyendiMultiplayerClient {
             slot: item.slot,
             name: item.name,
             teamId: item.teamId,
+            jerseyId: isValidJerseyPresetId(item.jerseyId)
+              ? item.jerseyId
+              : item.slot === 'p2'
+              ? 'red_kumasi'
+              : 'green_accra',
             ready: Boolean(item.ready),
             online: true,
             rematchRequested: Boolean(item.rematchRequested),
@@ -942,7 +1010,13 @@ export class WonkyendiMultiplayerClient {
       }
     }
     const p1 = entries.find((e) => e.slot === 'p1') || this.roomState.p1;
-    const p2 = entries.find((e) => e.slot === 'p2') || this.roomState.p2;
+    let p2 = entries.find((e) => e.slot === 'p2') || this.roomState.p2;
+    if (p1 && p2 && p1.jerseyId === p2.jerseyId) {
+      p2 = {
+        ...p2,
+        jerseyId: getDistinctJerseyId(p2.jerseyId, p1.jerseyId),
+      };
+    }
     this.roomState = {
       ...this.roomState,
       p1,

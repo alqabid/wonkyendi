@@ -15,6 +15,7 @@ import {
   MultiplayerMatchSnapshot,
   MultiplayerImpactCue,
   MultiplayerEmoteCue,
+  getDistinctJerseyId,
 } from './types';
 import {
   createGhanaFlagTexture,
@@ -160,6 +161,8 @@ export class SceneManager {
   private multiplayerRole: 'none' | 'host' | 'guest' = 'none';
   private p1TeamId: TeamChoiceId = 'ghana_stars';
   private p2TeamId: TeamChoiceId = 'kumasi_united';
+  private p1JerseyId: JerseyPresetId = 'green_accra';
+  private p2JerseyId: JerseyPresetId = 'red_kumasi';
   private p2Stamina = 100;
   private p2IsChargingShot = false;
   private p2ShotChargeValue = 0;
@@ -684,13 +687,17 @@ export class SceneManager {
         numberColor: '#F5D08A',
       };
     }
-    // Level 2 Accra All-Stars: Crimson & Gold Kit
-    return userPreset.id === 'red_kumasi' ? JERSEY_PRESETS[1] : JERSEY_PRESETS[3];
+    // Level 2: Always pick a kit distinct from userPreset
+    const distinctId = getDistinctJerseyId('red_kumasi', userPreset.id);
+    return (
+      JERSEY_PRESETS.find((p) => p.id === distinctId) || JERSEY_PRESETS[3]
+    );
   }
 
   /**
    * Spawns 5 players for the User's Ghanaian Squad (4 switchable outfield stars + 1 goalkeeper)
    * and 5 players for the Rival Squad (4 outfielders + 1 goalkeeper).
+   * Enforces distinct jerseys so two teams never wear the same kit on the pitch.
    */
   public spawnMatchActors() {
     for (const a of this.actors) {
@@ -710,21 +717,30 @@ export class SceneManager {
         ? GHANA_PLAYERS
         : KUMASI_UNITED_PLAYERS;
 
-    const userPreset = isMultiplayer
-      ? this.p1TeamId === 'kumasi_united'
-        ? JERSEY_PRESETS[3] // Red Kumasi Kit
-        : JERSEY_PRESETS[0] // Green Ghana Stars Kit
-      : JERSEY_PRESETS.find((p) => p.id === this.state.selectedJersey) ||
-        JERSEY_PRESETS[0];
+    const p1ResolvedJerseyId: JerseyPresetId = isMultiplayer
+      ? this.p1JerseyId
+      : this.state.selectedJersey;
+    const p2ResolvedJerseyId: JerseyPresetId = getDistinctJerseyId(
+      this.p2JerseyId,
+      p1ResolvedJerseyId
+    );
+
+    const userPreset =
+      JERSEY_PRESETS.find((p) => p.id === p1ResolvedJerseyId) ||
+      JERSEY_PRESETS[0];
 
     const rivalPreset = isMultiplayer
-      ? this.p2TeamId === 'ghana_stars'
-        ? JERSEY_PRESETS[0] // Green Ghana Stars Kit (even if same team as P1!)
-        : JERSEY_PRESETS[3] // Red Kumasi Kit
+      ? JERSEY_PRESETS.find((p) => p.id === p2ResolvedJerseyId) ||
+        JERSEY_PRESETS[3]
       : this.getRivalPresetForLevel(userPreset);
 
-    const gkUserPreset = JERSEY_PRESETS[2];
-    const gkRivalPreset = JERSEY_PRESETS[1];
+    // Choose contrasting Goalkeeper kits that do not clash with either outfield squad
+    const availableGkPresets = JERSEY_PRESETS.filter(
+      (p) => p.id !== userPreset.id && p.id !== rivalPreset.id
+    );
+    const gkUserPreset = availableGkPresets[0] || JERSEY_PRESETS[2];
+    const gkRivalPreset =
+      availableGkPresets[1] || availableGkPresets[0] || JERSEY_PRESETS[1];
 
     const skinTones = [0x4a2c18, 0x3d2314, 0x52321c, 0x331d10, 0x452815];
     const roles: ActorEntity['role'][] = [
@@ -922,7 +938,7 @@ export class SceneManager {
           a.rig.indicatorRing.scale.setScalar(1.25);
           a.rig.crownHalo.visible = true;
         } else if (isMultiplayer && a.role !== 'keeper') {
-          // P2 Teammates: Distinct Cyan-Mint ring so P1 vs P2 squads are unmistakable even with identical kits
+          // P2 Teammates: Distinct Cyan-Mint ring
           ringMat.color.setHex(0x22d3ee);
           ringMat.opacity = 0.68;
           a.rig.indicatorRing.scale.setScalar(0.96);
@@ -1263,12 +1279,21 @@ export class SceneManager {
     role: 'none' | 'host' | 'guest';
     p1TeamId?: TeamChoiceId;
     p2TeamId?: TeamChoiceId;
+    p1JerseyId?: JerseyPresetId;
+    p2JerseyId?: JerseyPresetId;
     onSendP2Input?: (input: MultiplayerInputPacket) => void;
     onSendSnapshot?: (snapshot: MultiplayerMatchSnapshot) => void;
   }) {
     this.multiplayerRole = config.role;
     if (config.p1TeamId) this.p1TeamId = config.p1TeamId;
     if (config.p2TeamId) this.p2TeamId = config.p2TeamId;
+    if (config.p1JerseyId) this.p1JerseyId = config.p1JerseyId;
+    if (config.p2JerseyId) {
+      this.p2JerseyId = getDistinctJerseyId(
+        config.p2JerseyId,
+        this.p1JerseyId
+      );
+    }
     this.onSendP2Input = config.onSendP2Input;
     this.onSendSnapshot = config.onSendSnapshot;
     this.mpInputSeq = 0;
@@ -1278,11 +1303,15 @@ export class SceneManager {
   public startMultiplayerMatch(
     role: 'host' | 'guest',
     p1TeamId: TeamChoiceId,
-    p2TeamId: TeamChoiceId
+    p2TeamId: TeamChoiceId,
+    p1JerseyId: JerseyPresetId = 'green_accra',
+    p2JerseyId: JerseyPresetId = 'red_kumasi'
   ) {
     this.multiplayerRole = role;
     this.p1TeamId = p1TeamId;
     this.p2TeamId = p2TeamId;
+    this.p1JerseyId = p1JerseyId;
+    this.p2JerseyId = getDistinctJerseyId(p2JerseyId, p1JerseyId);
     this.p2Stamina = 100;
     this.p2IsChargingShot = false;
     this.p2ShotChargeValue = 0;
@@ -1301,40 +1330,7 @@ export class SceneManager {
     this.state.pausedBySlot = null;
     this.state.activeEmote = null;
 
-    this.startNewMatch('gold_cup');
-  }
-
-  /**
-   * Projects 3D world positions of P1 and P2 controlled actors to 2D normalized [0..1] viewport coordinates
-   * so the HUD can render distinct P1 / P2 floating player markers above them!
-   */
-  public getMultiplayerPlayerScreenMarkers(): {
-    p1: { xPct: number; yPct: number; number: number; name: string; visible: boolean };
-    p2: { xPct: number; yPct: number; number: number; name: string; visible: boolean };
-  } | null {
-    if (this.multiplayerRole === 'none' || !this.userActor || !this.p2Actor) {
-      return null;
-    }
-
-    const projectActor = (actor: ActorEntity) => {
-      _vec3A.set(actor.pos.x, 2.38, actor.pos.z);
-      _vec3A.project(this.camera);
-      const visible = _vec3A.z >= -1 && _vec3A.z <= 1;
-      const xPct = THREE.MathUtils.clamp((_vec3A.x * 0.5 + 0.5) * 100, 4, 96);
-      const yPct = THREE.MathUtils.clamp((-_vec3A.y * 0.5 + 0.5) * 100, 6, 92);
-      return {
-        xPct,
-        yPct,
-        number: actor.number,
-        name: actor.name,
-        visible,
-      };
-    };
-
-    return {
-      p1: projectActor(this.userActor),
-      p2: projectActor(this.p2Actor),
-    };
+    this.startNewMatch('gold_cup', this.p1JerseyId);
   }
 
   public updateAppearance(jerseyId: JerseyPresetId, playerId: string) {
@@ -1343,6 +1339,7 @@ export class SceneManager {
 
     const preset =
       JERSEY_PRESETS.find((p) => p.id === jerseyId) || JERSEY_PRESETS[0];
+    const rivalPreset = this.getRivalPresetForLevel(preset);
 
     for (const a of this.actors) {
       if (a.team === 'player' && a.role !== 'keeper') {
@@ -1355,6 +1352,20 @@ export class SceneManager {
         a.rig.jerseyMaterial.map = newTex;
         a.rig.jerseyMaterial.needsUpdate = true;
         a.rig.shortsMaterial.color.set(preset.shortsColor);
+      } else if (
+        this.multiplayerRole === 'none' &&
+        a.team === 'rival' &&
+        a.role !== 'keeper'
+      ) {
+        const newRivalTex = createJerseyTexture(
+          rivalPreset,
+          a.number,
+          this.maxAnisotropy
+        );
+        a.rig.jerseyMaterial.map?.dispose();
+        a.rig.jerseyMaterial.map = newRivalTex;
+        a.rig.jerseyMaterial.needsUpdate = true;
+        a.rig.shortsMaterial.color.set(rivalPreset.shortsColor);
       }
     }
 
