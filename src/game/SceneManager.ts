@@ -638,82 +638,87 @@ export class SceneManager {
   }
 
   /**
-   * Returns gameplay & AI tuning parameters based on the selected Cup Money Stakes Level,
-   * including a built-in Fair-Chance Hero Boost so even High-Stakes Level 3 remains fun and winnable!
+   * Returns gameplay & AI tuning parameters based on the selected Cup Money Stakes Level:
+   * - GH₵ 500 (brass_cup): Level 1 — Easy & forgiving Amateur pace
+   * - GH₵ 2,000 (gold_cup): Level 2 — Moderate & competitive Pro challenge
+   * - GH₵ 5,000 (supreme_cup): Level 3 — The Toppest Game! Relentless World-Class Legend AI
    */
   private getLevelTuning() {
     const cupId = this.state.selectedCupId;
-    const isTiedOrBehind = this.state.playerScore <= this.state.rivalScore;
 
     if (cupId === 'brass_cup') {
-      // LEVEL 1 (GH₵ 500): Flexible, Easy & High-Scoring Fun!
+      // LEVEL 1 (GH₵ 500): Easy & Forgiving Amateur Pace
       return {
         level: 1 as const,
         cupScale: 0.94,
-        rivalChaseSpeed: 4.5,
-        rivalDribbleSpeed: 4.6,
-        rivalPassChance: 0.0,
-        rivalTackleRange: 0.9,
-        rivalTackleCooldown: 2.8,
+        rivalChaseSpeed: 4.35,
+        rivalDribbleSpeed: 4.45,
+        rivalPassChance: 0.08,
+        rivalTackleRange: 1.08,
+        rivalTackleCooldown: 2.5,
         rivalCanSlide: false,
-        rivalShotSpeed: 16.5,
-        rivalWindupTime: 0.72,
-        rivalGkTrackFactor: 0.4,
-        rivalGkSpeed: 3.5,
+        rivalShotSpeed: 15.8,
+        rivalShotRange: 10.6,
+        rivalWindupTime: 0.78,
+        rivalShotSaveableProb: 0.72,
+        rivalGkTrackFactor: 0.42,
+        rivalGkSpeed: 3.6,
         rivalGkSaveRadius: 0.85,
-        userShotSpeedMult: 1.14,
-        userPassSpeedMult: 1.1,
+        userShotSpeedMult: 1.16,
+        userPassSpeedMult: 1.12,
         userStaminaDrainMult: 0.62,
-        userStandingReach: 2.85,
+        userStandingReach: 1.54,
         finesseCurveSpin: 4.2,
       };
     }
 
     if (cupId === 'supreme_cup') {
-      // LEVEL 3 (GH₵ 5,000): Advanced Players & Tiki-Taka Playstyle + Fair-Chance Player Boost!
+      // LEVEL 3 (GH₵ 5,000): The Toppest Game — High-Intensity World-Class Legend Challenge!
       return {
         level: 3 as const,
         cupScale: 1.24,
-        rivalChaseSpeed: isTiedOrBehind ? 5.55 : 5.85,
-        rivalDribbleSpeed: isTiedOrBehind ? 5.65 : 5.95,
-        rivalPassChance: 0.58, // Rivals chain crisp Tiki-Taka passes in midfield
-        rivalTackleRange: isTiedOrBehind ? 1.08 : 1.18,
-        rivalTackleCooldown: isTiedOrBehind ? 2.15 : 1.85,
-        rivalCanSlide: !isTiedOrBehind,
-        rivalShotSpeed: 21.0,
-        rivalWindupTime: isTiedOrBehind ? 0.58 : 0.48,
-        // Fair-Chance Keeper Window: when tied/behind, keeper leaves a clean far-post window open for curved shots!
-        rivalGkTrackFactor: isTiedOrBehind ? 0.54 : 0.66,
-        rivalGkSpeed: isTiedOrBehind ? 4.8 : 5.7,
-        rivalGkSaveRadius: isTiedOrBehind ? 0.96 : 1.08,
-        // Player also gets Elite Playstyle Quality (Finesse Curve Shots + Laser Passes + Wide Tag Reach)
-        userShotSpeedMult: 1.25,
-        userPassSpeedMult: 1.28,
-        userStaminaDrainMult: 0.74,
-        userStandingReach: 2.95,
+        rivalChaseSpeed: 6.85,
+        rivalDribbleSpeed: 6.65,
+        rivalPassChance: 0.82,
+        rivalTackleRange: 1.56,
+        rivalTackleCooldown: 0.78,
+        rivalCanSlide: true,
+        rivalShotSpeed: 23.8,
+        rivalShotRange: 14.8,
+        rivalWindupTime: 0.26,
+        rivalShotSaveableProb: 0.24,
+        rivalGkTrackFactor: 0.76,
+        rivalGkSpeed: 6.6,
+        rivalGkSaveRadius: 1.22,
+        userShotSpeedMult: 1.22,
+        userPassSpeedMult: 1.24,
+        userStaminaDrainMult: 0.82,
+        userStandingReach: 1.38,
         finesseCurveSpin: 5.5,
       };
     }
 
-    // LEVEL 2 (GH₵ 2,000): Balanced Pro Street Football
+    // LEVEL 2 (GH₵ 2,000): Moderate & Competitive Pro Street Football
     return {
       level: 2 as const,
       cupScale: 1.08,
-      rivalChaseSpeed: isTiedOrBehind ? 5.25 : 5.55,
-      rivalDribbleSpeed: 5.45,
-      rivalPassChance: 0.34,
-      rivalTackleRange: 1.08,
-      rivalTackleCooldown: 2.1,
+      rivalChaseSpeed: 5.95,
+      rivalDribbleSpeed: 5.85,
+      rivalPassChance: 0.46,
+      rivalTackleRange: 1.38,
+      rivalTackleCooldown: 1.25,
       rivalCanSlide: true,
-      rivalShotSpeed: 19.5,
-      rivalWindupTime: 0.56,
-      rivalGkTrackFactor: isTiedOrBehind ? 0.52 : 0.62,
-      rivalGkSpeed: 4.8,
-      rivalGkSaveRadius: 0.98,
+      rivalShotSpeed: 20.6,
+      rivalShotRange: 13.0,
+      rivalWindupTime: 0.44,
+      rivalShotSaveableProb: 0.44,
+      rivalGkTrackFactor: 0.64,
+      rivalGkSpeed: 5.4,
+      rivalGkSaveRadius: 1.04,
       userShotSpeedMult: 1.18,
       userPassSpeedMult: 1.18,
       userStaminaDrainMult: 0.76,
-      userStandingReach: 2.75,
+      userStandingReach: 1.46,
       finesseCurveSpin: 4.6,
     };
   }
@@ -733,7 +738,19 @@ export class SceneManager {
       };
     }
     if (this.state.selectedCupId === 'supreme_cup') {
-      // Level 3 Black Star Legends: Prestigious Obsidian Black & Gold Elite Kit
+      // Level 3 Black Star Legends: Contrasting Elite Kit if user wears dark FTY kit
+      if (userPreset.id === 'fty_free_the_youth') {
+        return {
+          id: 'black_stars_white',
+          name: 'Elite Legends',
+          subtitle: 'Level 3 Master Kit',
+          primaryColor: '#EFECE6',
+          secondaryColor: '#D9A74A',
+          shortsColor: '#9C8563',
+          socksColor: '#EFECE6',
+          numberColor: '#1C1917',
+        };
+      }
       return {
         id: 'black_stars_white',
         name: 'Elite Legends',
@@ -748,7 +765,7 @@ export class SceneManager {
     // Level 2: Always pick a kit distinct from userPreset
     const distinctId = getDistinctJerseyId('red_kumasi', userPreset.id);
     return (
-      JERSEY_PRESETS.find((p) => p.id === distinctId) || JERSEY_PRESETS[3]
+      JERSEY_PRESETS.find((p) => p.id === distinctId) || JERSEY_PRESETS[4]
     );
   }
 
@@ -789,16 +806,19 @@ export class SceneManager {
 
     const rivalPreset = isMultiplayer
       ? JERSEY_PRESETS.find((p) => p.id === p2ResolvedJerseyId) ||
-        JERSEY_PRESETS[3]
+        JERSEY_PRESETS[4]
       : this.getRivalPresetForLevel(userPreset);
 
     // Choose contrasting Goalkeeper kits that do not clash with either outfield squad
     const availableGkPresets = JERSEY_PRESETS.filter(
-      (p) => p.id !== userPreset.id && p.id !== rivalPreset.id
+      (p) =>
+        p.id !== userPreset.id &&
+        p.id !== rivalPreset.id &&
+        p.id !== 'fty_free_the_youth'
     );
-    const gkUserPreset = availableGkPresets[0] || JERSEY_PRESETS[2];
+    const gkUserPreset = availableGkPresets[0] || JERSEY_PRESETS[3];
     const gkRivalPreset =
-      availableGkPresets[1] || availableGkPresets[0] || JERSEY_PRESETS[1];
+      availableGkPresets[1] || availableGkPresets[0] || JERSEY_PRESETS[2];
 
     const skinTones = [0x4a2c18, 0x3d2314, 0x52321c, 0x331d10, 0x452815];
     const roles: ActorEntity['role'][] = [
@@ -2821,12 +2841,12 @@ export class SceneManager {
   }
 
   /**
-   * 1. Normal Standing Tackle / Tag (Pressed via ✕ Button or X / E Key):
-   * Effortless Magnet-Assisted Standing Tackle — automatically uses whichever teammate
-   * is closest to the ball carrier and steps in cleanly to win possession!
+   * 1. Normal Standing Tackle / Challenge (Pressed via ✕ Button or X / E Key):
+   * - Requires genuine physical proximity (`distToTarget < effectiveReach`, ~1.38m–1.54m) to dispossess the ball carrier!
+   * - If pressed from too far away, the player lunges forward and misses, giving the dribbler an opening.
    */
   public executeStandingTackle(tackler: ActorEntity) {
-    // Effortless Closest-Player Assist: if the user pressed Tackle and another teammate is closer to the ball, switch & tackle with them immediately!
+    // Only switch to a teammate if that teammate is genuinely right next to the ball carrier (< 1.85m)
     if (tackler === this.userActor) {
       const closestMate = this.actors
         .filter(
@@ -2843,9 +2863,8 @@ export class SceneManager {
       if (
         closestMate &&
         closestMate !== this.userActor &&
-        closestMate.pos.distanceTo(this.ballPos) < 3.6 &&
-        closestMate.pos.distanceTo(this.ballPos) + 0.35 <
-          this.userActor.pos.distanceTo(this.ballPos)
+        closestMate.pos.distanceTo(this.ballPos) < 1.85 &&
+        this.userActor.pos.distanceTo(this.ballPos) > 2.2
       ) {
         this.switchActivePlayer(closestMate.profileId, true);
         tackler = this.userActor;
@@ -2856,7 +2875,7 @@ export class SceneManager {
 
     const tuning = this.getLevelTuning();
     tackler.kickTimer = 0.28;
-    tackler.tackleCooldown = 0.44;
+    tackler.tackleCooldown = 0.58;
 
     const targetPos = this.ballOwner ? this.ballOwner.pos : this.ballPos;
     _vec3A.subVectors(targetPos, tackler.pos);
@@ -2870,27 +2889,33 @@ export class SceneManager {
       _vec3A.set(-Math.sin(tackler.facingAngle), 0, -Math.cos(tackler.facingAngle));
     }
 
-    // Magnetic standing step-in toward the ball carrier
-    const stepSpeed = distToTarget < 3.2 ? 9.4 : 8.0;
+    // Physical standing step-in lunge
+    const stepSpeed = distToTarget < 1.9 ? 8.2 : 6.8;
     tackler.vel.set(_vec3A.x * stepSpeed, 0, _vec3A.z * stepSpeed);
     soundEngine.playKick(0.35);
 
     const effectiveReach =
-      tackler.team === 'player' ? tuning.userStandingReach : 2.35;
+      tackler.team === 'player' ? tuning.userStandingReach : tuning.rivalTackleRange;
     if (distToTarget < effectiveReach && this.ballOwner !== tackler) {
       const prevOwner = this.ballOwner;
       if (prevOwner) {
-        prevOwner.tackleCooldown = 0.7;
+        prevOwner.tackleCooldown = 0.78;
+        prevOwner.vel.x -= _vec3A.x * 2.2;
+        prevOwner.vel.z -= _vec3A.z * 2.2;
       }
+      this.pendingPassTarget = null;
+      this.pendingPassTimer = 0;
       this.ballOwner = tackler;
-      this.ballPickupLockTimer = 0.25;
-      soundEngine.playKick(0.5);
+      this.ballPickupLockTimer = 0.28;
+      this.shakeIntensity = 0.12;
+      soundEngine.playTackle();
+      this.recordImpactCue('tackle', this.ballPos);
 
       if (tackler.team === 'player') {
         this.syncState({
           possessionTeam: 'player',
           playerTackles: this.state.playerTackles + 1,
-          statusBannerText: `STANDING TACKLE! ${tackler.name.split(' ')[1].toUpperCase()} TAGGED & WON THE BALL!`,
+          statusBannerText: `CLEAN TACKLE! ${tackler.name.split(' ')[1].toUpperCase()} WON THE BALL!`,
           statusBannerType: 'neutral',
         });
       } else {
@@ -2898,7 +2923,7 @@ export class SceneManager {
           possessionTeam: 'rival',
           rivalTackles: this.state.rivalTackles + 1,
           shotCharge: 0,
-          statusBannerText: `RIVAL WON THE STANDING CHALLENGE!`,
+          statusBannerText: `DISPOSSESSED! ${tackler.name.toUpperCase()} TOOK THE BALL!`,
           statusBannerType: 'rival_chance',
         });
       }
@@ -4110,8 +4135,8 @@ export class SceneManager {
       if (
         closestMate &&
         closestMate !== p2 &&
-        closestMate.pos.distanceTo(this.ballPos) < 4.2 &&
-        closestMate.pos.distanceTo(this.ballPos) + 0.45 <
+        closestMate.pos.distanceTo(this.ballPos) < 2.2 &&
+        closestMate.pos.distanceTo(this.ballPos) + 0.65 <
           p2.pos.distanceTo(this.ballPos)
       ) {
         this.switchP2ActivePlayer(closestMate.profileId, true);
@@ -4128,18 +4153,18 @@ export class SceneManager {
         p2.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
       }
 
-      const pressSpeed = (7.2 + p2.speedStat * 1.8) * 1.26;
+      const pressSpeed = (7.1 + p2.speedStat * 1.75) * 1.15;
       p2.vel.x = THREE.MathUtils.damp(p2.vel.x, _vec3A.x * pressSpeed, 14, dt);
       p2.vel.z = THREE.MathUtils.damp(p2.vel.z, _vec3A.z * pressSpeed, 14, dt);
 
-      if (distToBall < 1.95 && p2.tackleCooldown <= 0) {
+      if (distToBall < 1.44 && p2.tackleCooldown <= 0) {
         this.p2TackleForceContactTimer += dt;
         p2.kickTimer = Math.max(p2.kickTimer, 0.16);
         if (this.ballOwner && this.ballOwner.team === 'player') {
-          this.ballOwner.vel.multiplyScalar(0.84);
+          this.ballOwner.vel.multiplyScalar(0.86);
         }
 
-        const requiredHoldTime = this.ballOwner ? 0.2 : 0.07;
+        const requiredHoldTime = this.ballOwner ? 0.25 : 0.08;
         if (this.p2TackleForceContactTimer >= requiredHoldTime) {
           const prevOwner = this.ballOwner;
           if (prevOwner && prevOwner.team === 'player') {
@@ -4166,7 +4191,7 @@ export class SceneManager {
           this.syncState({
             possessionTeam: 'rival',
             rivalTackles: this.state.rivalTackles + 1,
-            statusBannerText: `${p2.name.toUpperCase()} WON THE BALL!`,
+            statusBannerText: `${p2.name.toUpperCase()} TACKLED & WON THE BALL!`,
             statusBannerType: 'rival_chance',
           });
           return;
@@ -4174,7 +4199,7 @@ export class SceneManager {
       } else {
         this.p2TackleForceContactTimer = Math.max(
           0,
-          this.p2TackleForceContactTimer - dt * 1.5
+          this.p2TackleForceContactTimer - dt * 1.8
         );
       }
       return;
@@ -4809,8 +4834,8 @@ export class SceneManager {
       if (
         closestMate &&
         closestMate !== u &&
-        closestMate.pos.distanceTo(this.ballPos) < 4.2 &&
-        closestMate.pos.distanceTo(this.ballPos) + 0.45 <
+        closestMate.pos.distanceTo(this.ballPos) < 2.2 &&
+        closestMate.pos.distanceTo(this.ballPos) + 0.65 <
           u.pos.distanceTo(this.ballPos)
       ) {
         this.switchActivePlayer(closestMate.profileId, true);
@@ -4827,19 +4852,20 @@ export class SceneManager {
         u.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
       }
 
-      const pressSpeed = (7.2 + u.speedStat * 1.8) * 1.26;
+      const pressSpeed = (7.1 + u.speedStat * 1.75) * 1.14;
       u.vel.x = THREE.MathUtils.damp(u.vel.x, _vec3A.x * pressSpeed, 14, dt);
       u.vel.z = THREE.MathUtils.damp(u.vel.z, _vec3A.z * pressSpeed, 14, dt);
 
-      // Physical shoulder-to-shoulder challenge while holding Tackle near the opponent
-      const challengeRange = 1.95;
+      // Physical shoulder-to-shoulder challenge while actively holding Tackle near the opponent
+      const tuning = this.getLevelTuning();
+      const challengeRange = tuning.userStandingReach;
       if (distToBall < challengeRange && u.tackleCooldown <= 0) {
         this.tackleForceContactTimer += dt;
         u.kickTimer = Math.max(u.kickTimer, 0.16);
 
         // Apply physical pressure that slows the rival ball carrier while you hold Tackle
         if (this.ballOwner && this.ballOwner.team === 'rival') {
-          this.ballOwner.vel.multiplyScalar(0.84);
+          this.ballOwner.vel.multiplyScalar(0.86);
         }
 
         if (Math.random() < 0.35) {
@@ -4851,8 +4877,14 @@ export class SceneManager {
           );
         }
 
-        // Must hold Tackle through the physical contact (~0.20s) to forcefully win the ball!
-        const requiredHoldTime = this.ballOwner ? 0.20 : 0.07;
+        // Must hold Tackle through close physical contact (~0.24s–0.30s depending on level) to win the ball!
+        const requiredHoldTime = this.ballOwner
+          ? tuning.level === 3
+            ? 0.3
+            : tuning.level === 2
+            ? 0.25
+            : 0.2
+          : 0.08;
         if (this.tackleForceContactTimer >= requiredHoldTime) {
           const prevOwner = this.ballOwner;
           if (prevOwner && prevOwner.team === 'rival') {
@@ -4879,7 +4911,7 @@ export class SceneManager {
           this.syncState({
             possessionTeam: 'player',
             playerTackles: this.state.playerTackles + 1,
-            statusBannerText: `${u.name.split(' ')[1].toUpperCase()} WON THE BALL!`,
+            statusBannerText: `${u.name.split(' ')[1].toUpperCase()} TACKLED & WON THE BALL!`,
             statusBannerType: 'player_chance',
           });
           return;
@@ -4887,7 +4919,7 @@ export class SceneManager {
       } else {
         this.tackleForceContactTimer = Math.max(
           0,
-          this.tackleForceContactTimer - dt * 1.5
+          this.tackleForceContactTimer - dt * 1.8
         );
       }
       return;
@@ -5020,33 +5052,48 @@ export class SceneManager {
         ? tuning.rivalGkSpeed * 1.12
         : 6.4;
 
-      // If goalkeeper is currently holding a caught ball in both hands on the turf, cradle it between his gloves and then punt/distribute it!
+      // If goalkeeper is currently holding a caught ball, stop sliding, recover upright before distributing, and punt cleanly!
       if (gk.gkCatchHoldTimer && gk.gkCatchHoldTimer > 0) {
         gk.gkCatchHoldTimer -= dt;
+        gk.vel.set(0, 0, 0);
         const diveSign = gk.pos.x >= 0 ? 1 : -1;
         this.ballOwner = null;
-        this.ballPos.set(
-          gk.pos.x + diveSign * 0.42,
-          0.34,
-          gk.pos.z + deflectDirZ * 0.36
-        );
+
+        // Stand back up into normal upright goalkeeper mode during the last 0.20s before punting!
+        if (gk.gkCatchHoldTimer <= 0.20) {
+          gk.tackleTimer = 0;
+          gk.facingAngle = deflectDirZ > 0 ? Math.PI : 0;
+          this.ballPos.set(
+            gk.pos.x,
+            0.55,
+            gk.pos.z + deflectDirZ * 0.42
+          );
+        } else {
+          this.ballPos.set(
+            gk.pos.x + diveSign * 0.36,
+            0.28,
+            gk.pos.z + deflectDirZ * 0.32
+          );
+        }
         this.ballVel.set(0, 0, 0);
         this.ballPickupLockTimer = 0.25;
 
         if (gk.gkCatchHoldTimer <= 0) {
           gk.gkCatchHoldTimer = 0;
+          gk.tackleTimer = 0;
+          gk.facingAngle = deflectDirZ > 0 ? Math.PI : 0;
           const clearSide = gk.pos.x >= 0 ? 1 : -1;
           this.ballPos.set(
-            gk.pos.x + clearSide * 0.35,
+            gk.pos.x + clearSide * 0.28,
             0.35,
             gk.pos.z + deflectDirZ * 0.65
           );
           this.ballVel.set(
-            clearSide * (4.5 + Math.random() * 2.5),
-            2.3,
-            deflectDirZ * (10.2 + Math.random() * 2.5)
+            clearSide * (4.2 + Math.random() * 2.2),
+            2.4,
+            deflectDirZ * (11.0 + Math.random() * 2.5)
           );
-          gk.kickTimer = 0.35;
+          gk.kickTimer = 0.34;
           soundEngine.playKick(0.58);
         }
         return;
@@ -5065,7 +5112,7 @@ export class SceneManager {
         (this.currentShotSaveable || this.lastShotOriginDist > 19.5);
 
       let targetGkX = THREE.MathUtils.clamp(
-        this.ballPos.x * trackFactor + Math.sin(elapsed * 3.2) * 0.18,
+        this.ballPos.x * trackFactor + Math.sin(elapsed * 3.2) * 0.16,
         -maxLateral,
         maxLateral
       );
@@ -5077,10 +5124,8 @@ export class SceneManager {
         const predictedX = this.ballPos.x + this.ballVel.x * timeToGoal;
 
         if (shouldSaveThisShot) {
-          // Keeper reads the shot and throws himself toward the exact interception point!
           targetGkX = THREE.MathUtils.clamp(predictedX, -2.35, 2.35);
         } else {
-          // Keeper still leaps & throws himself toward the corner, but the clinical strike beats his reach!
           targetGkX = THREE.MathUtils.clamp(
             gk.pos.x * 0.52 + predictedX * 0.48,
             -1.58,
@@ -5089,13 +5134,31 @@ export class SceneManager {
         }
         targetGkZ = goalZ + deflectDirZ * 0.32;
 
-        // Trigger athletic aerial jump & horizontal dive (`gk.tackleTimer`) as the shot enters the box!
-        if (distZ < 10.2 && gk.tackleTimer <= 0.15) {
-          gk.tackleTimer = 0.92;
+        // Only trigger the horizontal dive right as the shot reaches the goalmouth (< 4.6m) so the keeper never dives early or hangs!
+        if (distZ < 4.6 && gk.tackleTimer <= 0 && gk.tackleCooldown <= 0) {
+          gk.tackleTimer = 0.44;
+          gk.tackleCooldown = 0.65;
         }
       } else {
+        // As soon as the ball is no longer an incoming shot, ensure the goalkeeper returns to upright ready mode!
+        if (gk.tackleTimer > 0.18 && (!gk.gkCatchHoldTimer || gk.gkCatchHoldTimer <= 0)) {
+          gk.tackleTimer = Math.min(gk.tackleTimer, 0.16);
+        }
         const distFromGoal = Math.abs(this.ballPos.z - goalZ);
-        if (distFromGoal < 12.5) {
+        const attackingTeam = isRivalGk ? 'player' : 'rival';
+        const isDribblerInBox =
+          this.ballOwner !== null &&
+          this.ballOwner.team === attackingTeam &&
+          distFromGoal < 4.8;
+
+        if (isDribblerInBox && this.ballOwner) {
+          targetGkX = THREE.MathUtils.clamp(this.ballOwner.pos.x * 0.88, -2.2, 2.2);
+          targetGkZ = THREE.MathUtils.lerp(
+            goalZ,
+            this.ballOwner.pos.z,
+            0.48
+          );
+        } else if (distFromGoal < 12.5) {
           const stepOut = THREE.MathUtils.clamp(
             (12.5 - distFromGoal) * 0.075,
             0,
@@ -5109,7 +5172,7 @@ export class SceneManager {
         ? shouldSaveThisShot
           ? baseReactSpeed * 1.72
           : baseReactSpeed * 0.92
-        : baseReactSpeed;
+        : baseReactSpeed * 1.12;
 
       gk.vel.x = (targetGkX - gk.pos.x) * activeSpeed;
       gk.vel.z = (targetGkZ - gk.pos.z) * 6.0;
@@ -5123,8 +5186,68 @@ export class SceneManager {
         gk.pos.z - this.ballPos.z
       );
 
-      // Reach envelope: when shouldSaveThisShot is true, keeper has full outstretched glove reach;
-      // when false (an open-lane charged shot or clinical header), only a shot hit directly at the keeper's torso is stopped!
+      // 1v1 Sweeper-Keeper Foot-Dive Challenge against an attacker trying to dribble into the goal
+      const attackingTeam = isRivalGk ? 'player' : 'rival';
+      if (
+        this.ballOwner &&
+        this.ballOwner.team === attackingTeam &&
+        gkDist2D < 1.08 &&
+        gk.tackleCooldown <= 0
+      ) {
+        const dribbler = this.ballOwner;
+        gk.tackleCooldown = 1.05;
+        gk.tackleTimer = 0.45;
+
+        const isDribblerSkillingOrRounding =
+          Math.abs(dribbler.vel.x) > 3.4 ||
+          (dribbler === this.userActor && this.skillDribbleStepTimer > 0) ||
+          (dribbler === this.p2Actor && this.p2SkillDribbleStepTimer > 0);
+
+        const dribblerEvadesKeeper = isDribblerSkillingOrRounding
+          ? Math.random() < 0.72
+          : Math.random() < 0.32;
+
+        if (dribblerEvadesKeeper) {
+          soundEngine.playKick(0.35);
+          this.spawnParticleBurst(
+            dribbler.pos,
+            8,
+            [0xf5d08a, 0xb06835],
+            2.2
+          );
+        } else {
+          dribbler.tackleCooldown = 0.75;
+          this.ballOwner = null;
+          gk.gkCatchHoldTimer = 0.46;
+          gk.vel.set(0, 0, 0);
+          const diveSign = gk.pos.x >= 0 ? 1 : -1;
+          this.ballPos.set(
+            gk.pos.x + diveSign * 0.36,
+            0.28,
+            gk.pos.z + deflectDirZ * 0.32
+          );
+          this.ballVel.set(0, 0, 0);
+          this.ballPickupLockTimer = 0.6;
+          this.shakeIntensity = 0.14;
+          soundEngine.playTackle();
+          this.recordImpactCue('gk_save', this.ballPos);
+          this.spawnParticleBurst(
+            this.ballPos,
+            10,
+            [0x38bdf8, 0xf5d08a, 0xf8fafc],
+            2.6
+          );
+          this.syncState({
+            possessionTeam: 'loose',
+            statusBannerText: isRivalGk
+              ? 'GOALKEEPER DIVED AT YOUR FEET TO SMOTHER THE BALL!'
+              : 'YOUR GOALKEEPER SMOTHERED THE 1V1 DRIBBLE!',
+            statusBannerType: isRivalGk ? 'rival_chance' : 'player_chance',
+          });
+          return;
+        }
+      }
+
       const effectiveSaveRadius = shouldSaveThisShot
         ? this.lastShotOriginDist > 19.5
           ? 2.25
@@ -5136,25 +5259,24 @@ export class SceneManager {
         this.ballPos.y < 2.4 &&
         isIncomingShot
       ) {
-        // Goalkeeper throws himself horizontally (`tackleTimer = 1.25`) and catches/parries with his hands!
-        gk.tackleTimer = 1.25;
-        gk.kickTimer = 0.42;
+        gk.tackleTimer = 0.46;
+        gk.kickTimer = 0.32;
 
         const shotSpeed = Math.hypot(this.ballVel.x, this.ballVel.z);
         const isCleanCatch =
           shotSpeed < 23.0 || this.lastShotOriginDist > 18.0 || Math.random() < 0.62;
 
         if (isCleanCatch) {
-          // Keeper jumps, catches the ball with both hands in mid-air, and holds it on the turf for 0.52s before clearing!
-          gk.gkCatchHoldTimer = 0.52;
+          gk.gkCatchHoldTimer = 0.46;
+          gk.vel.set(0, 0, 0);
           const diveSign = gk.pos.x >= 0 ? 1 : -1;
           this.ballPos.set(
-            gk.pos.x + diveSign * 0.42,
-            0.38,
-            gk.pos.z + deflectDirZ * 0.36
+            gk.pos.x + diveSign * 0.36,
+            0.28,
+            gk.pos.z + deflectDirZ * 0.32
           );
           this.ballVel.set(0, 0, 0);
-          this.ballPickupLockTimer = 0.65;
+          this.ballPickupLockTimer = 0.6;
           this.shakeIntensity = 0.15;
           soundEngine.playKick(0.68);
           this.recordImpactCue('gk_save', this.ballPos);
@@ -5166,12 +5288,11 @@ export class SceneManager {
           );
           this.syncState({
             statusBannerText: isRivalGk
-              ? 'GOALKEEPER LEAPS & CATCHES WITH BOTH HANDS!'
-              : 'YOUR GOALKEEPER LEAPS & CATCHES WITH BOTH HANDS!',
+              ? 'GOALKEEPER CATCHES & QUICKLY RECOVERS!'
+              : 'YOUR GOALKEEPER CATCHES & QUICKLY RECOVERS!',
             statusBannerType: isRivalGk ? 'rival_chance' : 'player_chance',
           });
         } else {
-          // Powerful close-range rocket: Acrobatic two-handed parry wide of the posts!
           const parrySide =
             Math.abs(this.ballPos.x) > 0.25
               ? Math.sign(this.ballPos.x)
@@ -5201,7 +5322,8 @@ export class SceneManager {
       }
     });
 
-    // 2. User's 3 Non-Controlled Outfield Teammates (Continuous Movement & Shadow Pressing)
+    // 2. User's 3 Non-Controlled Outfield Teammates (Continuous Movement & Shadow Marking)
+    // IMPORTANT: Teammates NEVER steal the ball automatically unless the user is explicitly holding Tackle (✕ / X)!
     const teammates = this.actors.filter(
       (a) => a.team === 'player' && !a.isUserControlled && a.role !== 'keeper'
     );
@@ -5228,7 +5350,6 @@ export class SceneManager {
       let moveSpeed = 5.9 + tuning.level * 0.15;
 
       if (playerTeamAttacking) {
-        // Attacking passing triangles & open lanes (kept clear of the goalposts so passes circulate between teammates cleanly!)
         const laneOffset =
           mate.role === 'left_wing'
             ? -6.4
@@ -5248,11 +5369,41 @@ export class SceneManager {
           advanceZ + Math.cos(elapsed * 2.1 + mate.number) * 1.25;
         moveSpeed = 6.3 + tuning.level * 0.15;
       } else {
-        // Defending: closest teammate shadows/jockeys near the ball carrier so the user can hold ✕ to tackle or Q to switch
-        if (mate === pressingMate) {
-          targetX = this.ballPos.x;
-          targetZ = this.ballPos.z + 1.05;
-          moveSpeed = 6.1;
+        const rivalDribblingInDangerZone =
+          this.ballOwner &&
+          this.ballOwner.team === 'rival' &&
+          this.ballPos.z > 6.5;
+
+        // Explicit Tackle Requirement: Only tackle if the user is actively holding down the Tackle button!
+        const isUserActivelyHoldingTackle =
+          this.touchTackleHeld ||
+          this.keysHeld.has('KeyX') ||
+          this.keysHeld.has('KeyE') ||
+          this.keysHeld.has('KeyJ');
+
+        if (mate === pressingMate || (rivalDribblingInDangerZone && mate.role === 'defender')) {
+          if (rivalDribblingInDangerZone) {
+            targetX = this.ballPos.x * 0.84;
+            targetZ = isUserActivelyHoldingTackle
+              ? this.ballPos.z
+              : THREE.MathUtils.clamp(this.ballPos.z + 1.15, 7.0, 15.3);
+            moveSpeed = 6.6;
+
+            if (
+              isUserActivelyHoldingTackle &&
+              this.ballOwner &&
+              mate.tackleCooldown <= 0 &&
+              mate.pos.distanceTo(this.ballOwner.pos) < 1.48 &&
+              this.ballPickupLockTimer <= 0
+            ) {
+              this.executeStandingTackle(mate);
+              return;
+            }
+          } else {
+            targetX = this.ballPos.x;
+            targetZ = this.ballPos.z + 1.35;
+            moveSpeed = 6.0;
+          }
         } else {
           targetX =
             mate.homePos.x * 0.75 +
@@ -5261,7 +5412,7 @@ export class SceneManager {
           targetZ = THREE.MathUtils.clamp(
             this.ballPos.z + (mate.role === 'defender' ? 5.5 : 2.5),
             -6.0,
-            12.0
+            13.2
           );
           moveSpeed = 5.7;
         }
@@ -5287,14 +5438,17 @@ export class SceneManager {
       (a, b) => a.pos.distanceTo(this.ballPos) - b.pos.distanceTo(this.ballPos)
     );
     const primaryPresser = sortedRivalsByBall[0];
+    const secondaryPresser = sortedRivalsByBall[1];
 
     if (isMultiplayer) {
-      // SYMMETRICAL 2-PEER TEAMMATE AI FOR PLAYER 2 ('Play With a Friend'):
-      // P2's 3 non-controlled outfield teammates make intelligent attacking runs toward South Goal (+Z)
-      // and jockey/shadow defensively without ever auto-tackling or auto-shooting for P2!
       const p2TeamAttacking =
         (this.ballOwner && this.ballOwner.team === 'rival') ||
         (this.pendingPassTarget && this.pendingPassTarget.team === 'rival');
+
+      const p1DribblingInDangerZone =
+        this.ballOwner &&
+        this.ballOwner.team === 'player' &&
+        this.ballPos.z < -6.5;
 
       rivals.forEach((mate, idx) => {
         if (mate.fallTimer > 0 || mate.tackleTimer > 0) return;
@@ -5317,7 +5471,6 @@ export class SceneManager {
               : mate.role === 'defender'
               ? 0
               : (idx - 1) * 4.6;
-          // P2 attacks South (+Z)
           const advanceZ =
             mate.role === 'defender'
               ? THREE.MathUtils.clamp(this.ballPos.z - 5.0, -10.5, 3.5)
@@ -5327,10 +5480,29 @@ export class SceneManager {
           targetZ = advanceZ + Math.cos(elapsed * 2.1 + mate.number) * 1.25;
           moveSpeed = 6.6;
         } else {
-          if (mate === primaryPresser) {
-            targetX = this.ballPos.x;
-            targetZ = this.ballPos.z - 1.05;
-            moveSpeed = 6.1;
+          if (mate === primaryPresser || (p1DribblingInDangerZone && mate.role === 'defender')) {
+            if (p1DribblingInDangerZone) {
+              targetX = this.ballPos.x * 0.84;
+              targetZ = this.remoteP2Input.tackleHeld
+                ? this.ballPos.z
+                : THREE.MathUtils.clamp(this.ballPos.z - 1.15, -16.2, -7.0);
+              moveSpeed = 6.6;
+
+              if (
+                this.remoteP2Input.tackleHeld &&
+                this.ballOwner &&
+                mate.tackleCooldown <= 0 &&
+                mate.pos.distanceTo(this.ballOwner.pos) < 1.48 &&
+                this.ballPickupLockTimer <= 0
+              ) {
+                this.executeStandingTackle(mate);
+                return;
+              }
+            } else {
+              targetX = this.ballPos.x;
+              targetZ = this.ballPos.z - 1.35;
+              moveSpeed = 6.0;
+            }
           } else {
             targetX =
               mate.homePos.x * 0.75 +
@@ -5338,7 +5510,7 @@ export class SceneManager {
               Math.sin(elapsed * 2.2 + mate.number) * 1.4;
             targetZ = THREE.MathUtils.clamp(
               this.ballPos.z - (mate.role === 'defender' ? 5.5 : 2.5),
-              -12.0,
+              -14.2,
               6.0
             );
             moveSpeed = 5.7;
@@ -5354,7 +5526,6 @@ export class SceneManager {
         }
       });
 
-      // Mutual 1v1 Peer Physical Body-Check & 50/50 Jostle between P1 and P2 actors
       if (
         this.userActor &&
         this.p2Actor &&
@@ -5377,57 +5548,105 @@ export class SceneManager {
       return;
     }
 
-    // SINGLE-PLAYER COMPUTER AI ('Play Against Computer' — 100% original Cup Stakes AI)
+    // SINGLE-PLAYER COMPUTER AI ('Play Against Computer' — Scales from GH₵ 500 Easy -> GH₵ 2,000 Moderate -> GH₵ 5,000 Hardest!)
+    const playerDribblingNearNorthGoal =
+      this.ballOwner &&
+      this.ballOwner.team === 'player' &&
+      this.ballPos.z < -6.5;
+
+    const computerManStopper =
+      rivals.find((r) => r.role === 'defender' && r.fallTimer <= 0) ||
+      primaryPresser;
+
+    // Physical Body Shielding when non-tackling user bumps into a rival ball-carrier:
+    // Walking into the ball-carrier without pressing Tackle will NOT take the ball; the carrier shields and pushes past!
+    if (
+      this.ballOwner &&
+      this.ballOwner.team === 'rival' &&
+      this.userActor &&
+      this.userActor.fallTimer <= 0 &&
+      !this.touchTackleHeld &&
+      !this.keysHeld.has('KeyX') &&
+      !this.keysHeld.has('KeyE') &&
+      !this.keysHeld.has('KeyJ')
+    ) {
+      const dx = this.userActor.pos.x - this.ballOwner.pos.x;
+      const dz = this.userActor.pos.z - this.ballOwner.pos.z;
+      const bumpDist = Math.hypot(dx, dz);
+      if (bumpDist > 0.01 && bumpDist < 0.85) {
+        const nx = dx / bumpDist;
+        const nz = dz / bumpDist;
+        const push = (0.85 - bumpDist) * 0.75;
+        this.userActor.pos.x += nx * push;
+        this.userActor.pos.z += nz * push;
+        this.userActor.vel.x += nx * 2.2;
+        this.userActor.vel.z += nz * 2.2;
+      }
+    }
+
     rivals.forEach((rival, idx) => {
       if (rival.fallTimer > 0 || rival.tackleTimer > 0) return;
 
       if (this.ballOwner === rival) {
-        // In Level 2 & Level 3, if a player defender presses close, the rival can play a Tiki-Taka pass to an open rival teammate!
-        const nearestPlayerDefenderDist = this.actors
+        const nearestPlayerDefender = this.actors
           .filter((a) => a.team === 'player' && a.role !== 'keeper' && a.fallTimer <= 0)
-          .reduce((minD, a) => Math.min(minD, a.pos.distanceTo(rival.pos)), 99);
+          .sort((a, b) => a.pos.distanceTo(rival.pos) - b.pos.distanceTo(rival.pos))[0];
+        const nearestPlayerDefenderDist = nearestPlayerDefender
+          ? nearestPlayerDefender.pos.distanceTo(rival.pos)
+          : 99;
 
+        // Tiki-Taka & Forward Through-Balls in Level 2 (GH₵ 2,000) and Level 3 (GH₵ 5,000)
         if (
           tuning.rivalPassChance > 0 &&
-          nearestPlayerDefenderDist < 3.4 &&
+          nearestPlayerDefenderDist < (tuning.level === 3 ? 3.8 : 3.2) &&
           rival.tackleCooldown <= 0 &&
-          Math.random() < tuning.rivalPassChance * dt * 3.5
+          Math.random() < tuning.rivalPassChance * dt * 4.2
         ) {
           const openRivalMate = rivals
-            .filter((r) => r !== rival && r.fallTimer <= 0 && r.pos.z > rival.pos.z - 2.5)
+            .filter((r) => r !== rival && r.fallTimer <= 0 && r.pos.z > rival.pos.z - 2.0)
             .sort((a, b) => b.pos.z - a.pos.z)[0];
 
           if (openRivalMate) {
-            rival.tackleCooldown = 1.4;
+            rival.tackleCooldown = tuning.level === 3 ? 0.85 : 1.3;
             this.executePass(rival, openRivalMate, false);
             return;
           }
         }
 
-        const weaveAmp = tuning.level === 3 ? 2.8 : tuning.level === 2 ? 2.1 : 1.1;
-        const weaveX = Math.sin(elapsed * 2.8 + idx) * weaveAmp;
-        const targetX = weaveX;
+        // Evasive Dribbling away from the closest player defender on Level 2 & Level 3
+        let evadeX = 0;
+        if (nearestPlayerDefender && nearestPlayerDefenderDist < 3.6 && tuning.level >= 2) {
+          const awaySign = rival.pos.x >= nearestPlayerDefender.pos.x ? 1 : -1;
+          evadeX = awaySign * (tuning.level === 3 ? 3.2 : 1.8);
+          if (Math.abs(rival.pos.x + evadeX) > 10.2) {
+            evadeX = -evadeX;
+          }
+        }
+
+        const weaveAmp = tuning.level === 3 ? 2.6 : tuning.level === 2 ? 1.9 : 1.0;
+        const weaveX = Math.sin(elapsed * 3.1 + idx) * weaveAmp + evadeX;
+        const targetX = THREE.MathUtils.clamp(weaveX, -9.5, 9.5);
         const targetZ = 16.0;
         _vec3A.set(targetX - rival.pos.x, 0, targetZ - rival.pos.z);
-        const distToSouthGoal = _vec3A.length();
+        const distToSouthGoal = Math.hypot(rival.pos.x, 16.0 - rival.pos.z);
         _vec3A.normalize();
 
         const dribbleSpeed = tuning.rivalDribbleSpeed;
         rival.vel.x = THREE.MathUtils.damp(
           rival.vel.x,
           _vec3A.x * dribbleSpeed,
-          8,
+          10,
           dt
         );
         rival.vel.z = THREE.MathUtils.damp(
           rival.vel.z,
           _vec3A.z * dribbleSpeed,
-          8,
+          10,
           dt
         );
         rival.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
 
-        if (distToSouthGoal < 11.2) {
+        if (distToSouthGoal < tuning.rivalShotRange) {
           rival.aiWindupTimer += dt;
           if (rival.aiWindupTimer > tuning.rivalWindupTime) {
             rival.aiWindupTimer = 0;
@@ -5435,74 +5654,151 @@ export class SceneManager {
             this.ballPickupLockTimer = 0.32;
             rival.kickTimer = 0.38;
             this.lastShotOriginDist = distToSouthGoal;
-            this.currentShotSaveable = Math.random() < 0.52;
+            this.currentShotSaveable = Math.random() < tuning.rivalShotSaveableProb;
 
-            const aimSpotX = (Math.random() - 0.5) * 3.4;
+            // Level 2 & Level 3 aim purposefully at the open corner away from the player's goalkeeper!
+            const openCorner =
+              this.playerKeeper && this.playerKeeper.pos.x >= 0 ? -1.92 : 1.92;
+            const aimSpotX =
+              tuning.level === 3
+                ? openCorner + (Math.random() - 0.5) * 0.35
+                : tuning.level === 2
+                ? openCorner * 0.8 + (Math.random() - 0.5) * 0.9
+                : (Math.random() - 0.5) * 3.2;
+
             _vec3B.set(aimSpotX - rival.pos.x, 0, 16.0 - rival.pos.z).normalize();
             this.ballVel.set(
               _vec3B.x * tuning.rivalShotSpeed,
-              2.8,
+              tuning.level === 3 ? 2.15 : 2.55,
               _vec3B.z * tuning.rivalShotSpeed
             );
-            soundEngine.playKick(0.72);
-            this.syncState({ possessionTeam: 'loose' });
+            this.ballSpin =
+              tuning.level >= 2
+                ? aimSpotX < 0
+                  ? -tuning.finesseCurveSpin * 0.7
+                  : tuning.finesseCurveSpin * 0.7
+                : 0;
+            soundEngine.playKick(0.78);
+            this.recordImpactCue('shot', this.ballPos);
+            this.syncState({
+              possessionTeam: 'loose',
+              statusBannerText:
+                tuning.level === 3
+                  ? `LETHAL STRIKE BY ${rival.name.toUpperCase()}!`
+                  : `${rival.name.toUpperCase()} SHOOTS AT GOAL!`,
+              statusBannerType: 'rival_chance',
+            });
           }
         } else {
-          rival.aiWindupTimer = 0;
+          rival.aiWindupTimer = Math.max(0, rival.aiWindupTimer - dt * 0.5);
         }
       } else {
         rival.aiWindupTimer = 0;
         let targetX = rival.homePos.x;
         let targetZ = rival.homePos.z;
-        let chaseSpeed = tuning.rivalChaseSpeed * 0.94;
+        let chaseSpeed = tuning.rivalChaseSpeed * 0.95;
 
-        if (rival === primaryPresser) {
-          targetX = this.ballPos.x;
-          targetZ = this.ballPos.z;
-          chaseSpeed = tuning.rivalChaseSpeed;
+        const isActingManStopper =
+          playerDribblingNearNorthGoal &&
+          (rival === computerManStopper || rival === primaryPresser);
 
-          // Rival challenge scales with Cup Stake Level
+        // On Level 2 & Level 3, both primaryPresser AND secondaryPresser hunt the ball carrier aggressively!
+        const isActiveHunter =
+          rival === primaryPresser ||
+          isActingManStopper ||
+          (tuning.level >= 2 && rival === secondaryPresser && this.ballOwner?.team === 'player');
+
+        if (isActiveHunter) {
+          if (isActingManStopper && this.ballOwner) {
+            targetX = this.ballOwner.pos.x * 0.88;
+            targetZ = THREE.MathUtils.clamp(
+              this.ballOwner.pos.z - 0.55,
+              -16.4,
+              this.ballOwner.pos.z
+            );
+            chaseSpeed = tuning.rivalChaseSpeed * 1.15;
+          } else if (rival === secondaryPresser && this.ballOwner && tuning.level >= 2) {
+            // Secondary presser cuts off the inside dribble/passing lane while closing in
+            targetX = this.ballOwner.pos.x * 0.65;
+            targetZ = this.ballOwner.pos.z - 1.1;
+            chaseSpeed = tuning.rivalChaseSpeed * 1.02;
+          } else {
+            targetX = this.ballPos.x;
+            targetZ = this.ballPos.z;
+            chaseSpeed = tuning.rivalChaseSpeed;
+          }
+
+          const effectiveTackleRange = isActingManStopper
+            ? Math.max(1.62, tuning.rivalTackleRange + 0.18)
+            : tuning.rivalTackleRange;
+
           if (
             this.ballOwner &&
             this.ballOwner.team === 'player' &&
             rival.tackleCooldown <= 0 &&
-            rival.pos.distanceTo(this.ballOwner.pos) < tuning.rivalTackleRange &&
+            rival.pos.distanceTo(this.ballOwner.pos) < effectiveTackleRange &&
             this.ballPickupLockTimer <= 0
           ) {
-            if (
-              tuning.rivalCanSlide &&
+            const userSkilling =
+              this.skillDribbleStepTimer > 0 ||
+              Math.abs(this.ballOwner.vel.x) > 4.6;
+            const evadeTackleChance = userSkilling
+              ? tuning.level === 3
+                ? 0.46
+                : tuning.level === 2
+                ? 0.58
+                : 0.72
+              : tuning.level === 3
+              ? 0.08
+              : tuning.level === 2
+              ? 0.16
+              : 0.34;
+
+            if (Math.random() < evadeTackleChance) {
+              rival.tackleCooldown = tuning.level === 3 ? 0.68 : 0.95;
+              rival.kickTimer = 0.28;
+              rival.vel.multiplyScalar(0.35);
+              soundEngine.playKick(0.3);
+            } else if (
+              (tuning.rivalCanSlide || isActingManStopper) &&
               this.rivalTeamSlideCooldown <= 0 &&
-              Math.random() < 0.18
+              Math.random() < (tuning.level === 3 ? 0.36 : isActingManStopper ? 0.28 : 0.18)
             ) {
-              this.rivalTeamSlideCooldown = 11.0;
+              this.rivalTeamSlideCooldown = tuning.level === 3 ? 4.2 : 7.5;
               this.executeSlideTackle(rival, 'normal');
+              return;
             } else {
               this.executeStandingTackle(rival);
               rival.tackleCooldown = tuning.rivalTackleCooldown;
+              return;
             }
-            return;
           }
         } else if (this.ballOwner && this.ballOwner.team === 'rival') {
-          targetX =
-            rival.homePos.x + Math.sin(elapsed * 2.5 + idx) * 1.9;
+          // Off-the-ball attacking runs toward South Goal (+Z)
+          const laneX =
+            rival.role === 'left_wing'
+              ? -6.2
+              : rival.role === 'right_wing'
+              ? 6.2
+              : rival.homePos.x;
+          targetX = laneX + Math.sin(elapsed * 2.6 + idx) * 1.8;
           targetZ = THREE.MathUtils.clamp(
-            this.ballPos.z + (rival.role === 'defender' ? -4.2 : 4.6),
-            -12.0,
-            13.0
+            this.ballPos.z + (rival.role === 'defender' ? -3.8 : 5.2),
+            -11.0,
+            13.5
           );
-          chaseSpeed = tuning.rivalChaseSpeed;
+          chaseSpeed = tuning.rivalChaseSpeed * 1.02;
         } else {
-          // Defensive marking + continuous footwork
           targetX =
-            rival.homePos.x * 0.7 +
-            this.ballPos.x * 0.3 +
+            rival.homePos.x * 0.68 +
+            this.ballPos.x * 0.32 +
             Math.cos(elapsed * 2.3 + idx) * 1.4;
           targetZ = THREE.MathUtils.clamp(
-            this.ballPos.z - (rival.role === 'defender' ? 5.5 : 2.5),
-            -13.5,
+            this.ballPos.z - (rival.role === 'defender' ? 5.2 : 2.2),
+            -15.2,
             8.0
           );
-          chaseSpeed = tuning.rivalChaseSpeed * 0.9;
+          chaseSpeed = tuning.rivalChaseSpeed * 0.92;
         }
 
         _vec3A.set(targetX - rival.pos.x, 0, targetZ - rival.pos.z);
@@ -5511,13 +5807,13 @@ export class SceneManager {
           rival.vel.x = THREE.MathUtils.damp(
             rival.vel.x,
             _vec3A.x * chaseSpeed,
-            8,
+            9,
             dt
           );
           rival.vel.z = THREE.MathUtils.damp(
             rival.vel.z,
             _vec3A.z * chaseSpeed,
-            8,
+            9,
             dt
           );
           rival.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
@@ -5528,6 +5824,7 @@ export class SceneManager {
 
   private updateActorKinematics(dt: number) {
     const elapsed = this.clock.getElapsedTime();
+    const halfGoalW = (this.northGoalRig?.goalWidth || 4.9) / 2;
 
     for (const a of this.actors) {
       if (a.fallTimer > 0) {
@@ -5551,9 +5848,23 @@ export class SceneManager {
       a.pos.x += a.vel.x * dt;
       a.pos.z += a.vel.z * dt;
 
-      // Keep players inside the park gutter perimeter
+      // Allow players who are aligned between the goalposts (`Math.abs(a.pos.x) < halfGoalW - 0.16`)
+      // to physically dribble/walk right across the goal line into the goal ("pool") to score!
+      const isAlignedWithGoalMouth = Math.abs(a.pos.x) < halfGoalW - 0.16;
+      const minZ = isAlignedWithGoalMouth ? -18.55 : -16.85;
+      const maxZ = isAlignedWithGoalMouth ? 17.55 : 15.85;
+
       a.pos.x = THREE.MathUtils.clamp(a.pos.x, -12.8, 13.4);
-      a.pos.z = THREE.MathUtils.clamp(a.pos.z, -16.6, 15.6);
+      a.pos.z = THREE.MathUtils.clamp(a.pos.z, minZ, maxZ);
+
+      // If the player has already stepped inside the goal net depth, keep them inside the side netting
+      if (a.pos.z < -16.88 || a.pos.z > 15.88) {
+        a.pos.x = THREE.MathUtils.clamp(
+          a.pos.x,
+          -halfGoalW + 0.18,
+          halfGoalW - 0.18
+        );
+      }
 
       const speed = Math.hypot(a.vel.x, a.vel.z);
       a.animPhase += dt * (2.8 + speed * 1.7);
@@ -5620,7 +5931,7 @@ export class SceneManager {
 
     if (tackleTimer > 0) {
       if (actor.role === 'keeper') {
-        // Realistic Goalkeeper Aerial Jump, Full-Stretch Throw & Two-Handed Catch on the Turf!
+        // Grounded Goalkeeper Dive & Catch on the Turf (never hangs in mid-air; immediately recovers when tackleTimer ends!)
         const diveSign =
           Math.abs(actor.vel.x) > 0.2
             ? Math.sign(actor.vel.x)
@@ -5628,42 +5939,39 @@ export class SceneManager {
             ? 1
             : -1;
         const localDiveRoll =
-          (actor.team === 'rival' ? 1 : -1) * diveSign * (Math.PI / 2.08);
+          (actor.team === 'rival' ? 1 : -1) * diveSign * (Math.PI / 2.32);
 
         rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
           rig.bodyPoseGroup.rotation.z,
           localDiveRoll,
-          20,
+          22,
           0.016
         );
         rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
           rig.bodyPoseGroup.rotation.x,
-          0.16,
-          14,
-          0.016
-        );
-
-        // Parabolic aerial leap at the start of the dive (jumping up to 0.68m in the air), then landing flat on the turf (0.24m) cradling the ball!
-        const isHoldingBall = Boolean(actor.gkCatchHoldTimer && actor.gkCatchHoldTimer > 0);
-        const airPhase = THREE.MathUtils.clamp((tackleTimer - 0.45) / 0.75, 0, 1);
-        const jumpHeight = isHoldingBall && tackleTimer < 0.75
-          ? 0.24
-          : 0.24 + Math.sin(airPhase * Math.PI) * 0.56;
-
-        rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
-          rig.bodyPoseGroup.position.y,
-          jumpHeight,
+          0.12,
           18,
           0.016
         );
 
-        // Both hands stretched out together to catch and hold the ball!
-        rig.leftArm.rotation.x = isHoldingBall ? -2.35 : -2.85;
-        rig.rightArm.rotation.x = isHoldingBall ? -2.35 : -2.85;
-        rig.leftArm.rotation.z = isHoldingBall ? -0.08 : -0.22;
-        rig.rightArm.rotation.z = isHoldingBall ? 0.08 : 0.22;
-        rig.leftLeg.rotation.x = 0.35;
-        rig.rightLeg.rotation.x = -0.25;
+        // Quick spring during initial 0.16s of the dive, then grounded flat on the turf (0.04m)
+        const isInitialLeap = tackleTimer > 0.30;
+        const targetDiveY = isInitialLeap ? 0.16 : 0.04;
+
+        rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
+          rig.bodyPoseGroup.position.y,
+          targetDiveY,
+          22,
+          0.016
+        );
+
+        const isHoldingBall = Boolean(actor.gkCatchHoldTimer && actor.gkCatchHoldTimer > 0);
+        rig.leftArm.rotation.x = isHoldingBall ? -2.15 : -2.65;
+        rig.rightArm.rotation.x = isHoldingBall ? -2.15 : -2.65;
+        rig.leftArm.rotation.z = isHoldingBall ? -0.06 : -0.18;
+        rig.rightArm.rotation.z = isHoldingBall ? 0.06 : 0.18;
+        rig.leftLeg.rotation.x = 0.25;
+        rig.rightLeg.rotation.x = -0.2;
         return;
       }
 
@@ -5687,35 +5995,36 @@ export class SceneManager {
       return;
     }
 
-    // Smoothly recover upright posture (and reset goalkeeper horizontal dive roll)
+    // Rapidly recover upright posture so the goalkeeper immediately returns to his ready mode after a catch or dive
+    const recoverSpeed = actor.role === 'keeper' ? 24 : 14;
     rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
       rig.bodyPoseGroup.rotation.z,
       0,
-      12,
+      recoverSpeed,
       0.016
     );
     rig.leftArm.rotation.z = THREE.MathUtils.damp(
       rig.leftArm.rotation.z,
       actor.role === 'keeper' ? 0.36 : 0,
-      12,
+      recoverSpeed,
       0.016
     );
     rig.rightArm.rotation.z = THREE.MathUtils.damp(
       rig.rightArm.rotation.z,
       actor.role === 'keeper' ? -0.36 : 0,
-      12,
+      recoverSpeed,
       0.016
     );
     rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
       rig.bodyPoseGroup.rotation.x,
-      actor.role === 'keeper' ? 0.18 : 0,
-      14,
+      actor.role === 'keeper' ? 0.16 : 0,
+      recoverSpeed,
       0.016
     );
     rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
       rig.bodyPoseGroup.position.y,
-      actor.role === 'keeper' ? -0.06 : 0,
-      14,
+      actor.role === 'keeper' ? -0.04 : 0,
+      recoverSpeed,
       0.016
     );
 
@@ -5779,6 +6088,33 @@ export class SceneManager {
           this.ballVel.copy(owner.vel);
           this.ballMesh.rotation.x += owner.vel.z * dt * 2.8;
           this.ballMesh.rotation.z -= owner.vel.x * dt * 2.8;
+
+          // WALK-IN / DRIBBLE-IN GOAL DETECTION:
+          // Once a player dribbles the ball across the goal line into the pool without being stopped,
+          // allow them to enter and immediately award the GOAL!
+          const halfGoalW = this.northGoalRig.goalWidth / 2;
+          if (this.state.phase === 'playing') {
+            if (
+              (this.ballPos.z < -16.86 || owner.pos.z < -16.92) &&
+              Math.abs(this.ballPos.x) < halfGoalW - 0.1
+            ) {
+              this.ballOwner = null;
+              this.ballPos.z = Math.min(this.ballPos.z, -17.35);
+              this.ballVel.set(owner.vel.x * 0.35, 0.2, -3.5);
+              this.handleGoalScored('player', -17.0);
+              return;
+            }
+            if (
+              (this.ballPos.z > 15.86 || owner.pos.z > 15.92) &&
+              Math.abs(this.ballPos.x) < halfGoalW - 0.1
+            ) {
+              this.ballOwner = null;
+              this.ballPos.z = Math.max(this.ballPos.z, 16.35);
+              this.ballVel.set(owner.vel.x * 0.35, 0.2, 3.5);
+              this.handleGoalScored('rival', 16.0);
+              return;
+            }
+          }
         }
       }
 
@@ -5903,17 +6239,17 @@ export class SceneManager {
           // Inside Goal Net Detection
           const inDepth =
             sign === -1
-              ? this.ballPos.z < goalZ - 0.12 &&
-                this.ballPos.z > goalZ - goalDepth - 0.55
-              : this.ballPos.z > goalZ + 0.12 &&
-                this.ballPos.z < goalZ + goalDepth + 0.55;
+              ? this.ballPos.z < goalZ - 0.04 &&
+                this.ballPos.z > goalZ - goalDepth - 0.65
+              : this.ballPos.z > goalZ + 0.04 &&
+                this.ballPos.z < goalZ + goalDepth + 0.65;
 
           if (
             this.state.phase === 'playing' &&
             !this.pendingPassTarget &&
             inDepth &&
-            Math.abs(this.ballPos.x) < halfW - 0.12 &&
-            this.ballPos.y < goalH - 0.05
+            Math.abs(this.ballPos.x) < halfW - 0.1 &&
+            this.ballPos.y < goalH - 0.04
           ) {
             this.ballVel.multiplyScalar(0.25);
             this.handleGoalScored(scoringTeam, goalZ);

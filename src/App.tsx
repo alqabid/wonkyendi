@@ -25,8 +25,8 @@ import {
 
 const INITIAL_GAME_STATE: GutterMatchState = {
   phase: 'title',
-  selectedCupId: 'gold_cup',
-  matchTimeRemaining: 120,
+  selectedCupId: 'brass_cup',
+  matchTimeRemaining: 90,
   isOvertime: false,
   playerScore: 0,
   rivalScore: 0,
@@ -34,13 +34,13 @@ const INITIAL_GAME_STATE: GutterMatchState = {
   rivalTackles: 0,
   possessionTeam: 'player',
   activePlayerId: 'kudus_nii',
-  autoTackleEnabled: true,
+  autoTackleEnabled: false,
   stamina: 100,
   shotCharge: 0,
   statusBannerText: '',
   statusBannerSubtext: '',
   statusBannerType: 'neutral',
-  selectedJersey: 'green_accra',
+  selectedJersey: 'fty_free_the_youth',
   isMuted: false,
   cameraPreset: 'street_follow',
   activeCameraZone: 'Broadcast',
@@ -128,12 +128,15 @@ function TrophyCupSvg({
 function JerseyLogoSvg({
   fillColor = '#1E7A4C',
   trimColor = '#F5D08A',
+  kitId,
   className = 'w-5 h-5',
 }: {
   fillColor?: string;
   trimColor?: string;
+  kitId?: JerseyPresetId;
   className?: string;
 }) {
+  const isFty = kitId === 'fty_free_the_youth';
   return (
     <svg
       viewBox="0 0 24 24"
@@ -143,17 +146,31 @@ function JerseyLogoSvg({
     >
       <path
         d="M8.5 3.5L4 6.2L2.2 11.2L6.2 12.6L7.2 9.5V20.5H16.8V9.5L17.8 12.6L21.8 11.2L20 6.2L15.5 3.5C14.7 5.1 13.4 6 12 6C10.6 6 9.3 5.1 8.5 3.5Z"
-        fill={fillColor}
+        fill={isFty ? '#141413' : fillColor}
         stroke={trimColor}
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
-      <path
-        d="M9 11.5H15"
-        stroke={trimColor}
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
+      {isFty ? (
+        <>
+          <rect x="7.8" y="7.2" width="2.6" height="12.2" fill="#16A34A" opacity="0.85" />
+          <rect x="10.4" y="7.2" width="2.8" height="12.2" fill="#FACC15" opacity="0.85" />
+          <rect x="13.2" y="7.2" width="3.0" height="12.2" fill="#DC2626" opacity="0.85" />
+          <polygon
+            points="12,8.2 13.3,11.6 16.8,11.6 14.0,13.7 15.1,17.2 12,15.1 8.9,17.2 10.0,13.7 7.2,11.6 10.7,11.6"
+            fill="#09090B"
+            stroke="#E11D48"
+            strokeWidth="1.2"
+          />
+        </>
+      ) : (
+        <path
+          d="M9 11.5H15"
+          stroke={trimColor}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      )}
     </svg>
   );
 }
@@ -1348,6 +1365,7 @@ export default function App() {
                           <JerseyLogoSvg
                             fillColor={currentKit.primaryColor}
                             trimColor="#F5D08A"
+                            kitId={currentKit.id}
                             className="w-4 h-4"
                           />
                           {currentKit.name}
@@ -1484,15 +1502,15 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* 4-Jersey Selector Row */}
+                    {/* 5-Jersey Selector Row */}
                     <div>
                       <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-stone-400 mb-1">
                         <span>Jersey</span>
-                        <span className="text-[#F5D08A] font-medium">
+                        <span className="text-[#F5D08A] font-medium truncate max-w-[130px]">
                           {currentKit.name}
                         </span>
                       </div>
-                      <div className="grid grid-cols-4 gap-1">
+                      <div className="grid grid-cols-5 gap-1">
                         {JERSEY_PRESETS.map((kit) => {
                           const active = kit.id === gameState.selectedJersey;
                           return (
@@ -1500,7 +1518,7 @@ export default function App() {
                               key={kit.id}
                               type="button"
                               onClick={() => handleSelectJersey(kit.id)}
-                              className={`py-1.5 rounded-lg flex items-center justify-center cursor-pointer border transition-all ${
+                              className={`py-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer border transition-all ${
                                 active
                                   ? 'bg-[#F5D08A]/25 border-[#F5D08A]'
                                   : 'bg-black/35 border-white/10 opacity-75 hover:opacity-100'
@@ -1510,8 +1528,12 @@ export default function App() {
                               <JerseyLogoSvg
                                 fillColor={kit.primaryColor}
                                 trimColor={active ? '#F5D08A' : '#E7E5E4'}
+                                kitId={kit.id}
                                 className="w-4 h-4"
                               />
+                              <span className="text-[7px] font-bold uppercase text-stone-200 leading-none">
+                                {kit.shortLabel || kit.name.split(' ')[0]}
+                              </span>
                             </button>
                           );
                         })}
@@ -1562,6 +1584,7 @@ export default function App() {
                   <JerseyLogoSvg
                     fillColor={currentKit.primaryColor}
                     trimColor="#F5D08A"
+                    kitId={currentKit.id}
                     className="w-4 h-4 shrink-0"
                   />
                   <div className="text-left">
@@ -2760,7 +2783,7 @@ export default function App() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-1.5">
+                      <div className="grid grid-cols-5 gap-1">
                         {JERSEY_PRESETS.map((kit) => {
                           const active = selectedMpJerseyId === kit.id;
                           return (
@@ -2778,10 +2801,11 @@ export default function App() {
                               <JerseyLogoSvg
                                 fillColor={kit.primaryColor}
                                 trimColor={active ? '#F5D08A' : '#E7E5E4'}
+                                kitId={kit.id}
                                 className="w-4 h-4"
                               />
                               <span className="text-[8px] text-stone-200 truncate">
-                                {kit.name.split(' ')[0]}
+                                {kit.shortLabel || kit.name.split(' ')[0]}
                               </span>
                             </button>
                           );
@@ -2931,6 +2955,7 @@ export default function App() {
                                     <JerseyLogoSvg
                                       fillColor={kitObj.primaryColor}
                                       trimColor={kitObj.secondaryColor}
+                                      kitId={kitObj.id}
                                       className="w-4 h-4 shrink-0"
                                     />
                                     <span className="text-[11px] text-[#F5D08A] font-medium truncate">
@@ -2977,7 +3002,7 @@ export default function App() {
                                     </div>
                                   </div>
 
-                                  <div className="grid grid-cols-4 gap-1">
+                                  <div className="grid grid-cols-5 gap-1">
                                     {JERSEY_PRESETS.map((kit) => {
                                       const isSelected =
                                         info.jerseyId === kit.id;
@@ -3010,12 +3035,14 @@ export default function App() {
                                             trimColor={
                                               isSelected ? '#F5D08A' : '#E7E5E4'
                                             }
+                                            kitId={kit.id}
                                             className="w-3.5 h-3.5"
                                           />
                                           <span className="truncate max-w-full px-0.5">
                                             {isTakenByFriend
                                               ? 'Taken'
-                                              : kit.name.split(' ')[0]}
+                                              : kit.shortLabel ||
+                                                kit.name.split(' ')[0]}
                                           </span>
                                         </button>
                                       );
@@ -3242,7 +3269,7 @@ export default function App() {
                         {currentKit.name}
                       </span>
                     </div>
-                    <div className="grid grid-cols-4 gap-1.5">
+                    <div className="grid grid-cols-5 gap-1.5">
                       {JERSEY_PRESETS.map((kit) => {
                         const active = kit.id === gameState.selectedJersey;
                         return (
@@ -3255,19 +3282,49 @@ export default function App() {
                                 ? 'bg-white/20 border-[#F5D08A]'
                                 : 'bg-black/30 border-white/10 opacity-75 hover:opacity-100'
                             }`}
+                            title={kit.name}
                           >
                             <JerseyLogoSvg
                               fillColor={kit.primaryColor}
                               trimColor={active ? '#F5D08A' : '#E7E5E4'}
+                              kitId={kit.id}
                               className="w-4 h-4"
                             />
                             <span className="text-[8px] font-bold uppercase text-stone-200">
-                              {kit.name.split(' ')[0]}
+                              {kit.shortLabel || kit.name.split(' ')[0]}
                             </span>
                           </button>
                         );
                       })}
                     </div>
+                    {currentKit.imageUrl && (
+                      <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                        <div className="text-[10px] text-stone-300 leading-tight">
+                          <div className="font-display font-bold text-[#F5D08A] uppercase">
+                            FTY · Free The Youth
+                          </div>
+                          <div className="text-[9px] text-stone-400">
+                            Front Star &amp; Back Youth Edition
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="w-9 h-9 rounded-lg bg-white/95 p-0.5 overflow-hidden border border-[#F5D08A]/50">
+                            <img
+                              src={currentKit.imageUrl}
+                              alt="FTY Jersey Front"
+                              className="w-full h-[180%] object-cover object-top"
+                            />
+                          </div>
+                          <div className="w-9 h-9 rounded-lg bg-white/95 p-0.5 overflow-hidden border border-[#F5D08A]/50">
+                            <img
+                              src={currentKit.imageUrl}
+                              alt="FTY Jersey Back"
+                              className="w-full h-[180%] object-cover object-bottom"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* 5. Captain Selector */}

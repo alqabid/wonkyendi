@@ -157,17 +157,24 @@ export interface CupStakeOption {
   accentColor: string;
 }
 
-export type JerseyPresetId = 'green_accra' | 'black_stars_white' | 'gold_star' | 'red_kumasi';
+export type JerseyPresetId =
+  | 'fty_free_the_youth'
+  | 'green_accra'
+  | 'black_stars_white'
+  | 'gold_star'
+  | 'red_kumasi';
 
 export interface JerseyPreset {
   id: JerseyPresetId;
   name: string;
+  shortLabel?: string;
   subtitle: string;
   primaryColor: string;
   secondaryColor: string;
   shortsColor: string;
   socksColor: string;
   numberColor: string;
+  imageUrl?: string;
 }
 
 export interface PlayerProfile {
@@ -255,9 +262,9 @@ export const CUP_STAKES: CupStakeOption[] = [
     level: 1,
     levelBadge: 'Level 1',
     difficultyTag: 'Easy',
-    playstyleLabel: 'Amateur',
+    playstyleLabel: 'Easy · Amateur',
     rivalSquadName: 'Accra Stars',
-    rivalOvr: 75,
+    rivalOvr: 74,
     name: 'Bronze Cup',
     subtitle: 'GH₵ 500',
     stakeAmountGhc: 500,
@@ -269,10 +276,10 @@ export const CUP_STAKES: CupStakeOption[] = [
     id: 'gold_cup',
     level: 2,
     levelBadge: 'Level 2',
-    difficultyTag: 'Pro',
-    playstyleLabel: 'Professional',
+    difficultyTag: 'Moderate',
+    playstyleLabel: 'Moderate · Tough',
     rivalSquadName: 'Kumasi United',
-    rivalOvr: 83,
+    rivalOvr: 84,
     name: 'Gold Cup',
     subtitle: 'GH₵ 2,000',
     stakeAmountGhc: 2000,
@@ -284,10 +291,10 @@ export const CUP_STAKES: CupStakeOption[] = [
     id: 'supreme_cup',
     level: 3,
     levelBadge: 'Level 3',
-    difficultyTag: 'Legend',
-    playstyleLabel: 'World Class',
+    difficultyTag: 'Hardest',
+    playstyleLabel: 'Toppest · Legend',
     rivalSquadName: 'Black Stars XI',
-    rivalOvr: 89,
+    rivalOvr: 94,
     name: 'Champions Cup',
     subtitle: 'GH₵ 5,000',
     stakeAmountGhc: 5000,
@@ -299,8 +306,21 @@ export const CUP_STAKES: CupStakeOption[] = [
 
 export const JERSEY_PRESETS: JerseyPreset[] = [
   {
+    id: 'fty_free_the_youth',
+    name: 'FTY — Free The Youth',
+    shortLabel: 'FTY',
+    subtitle: 'Free The Youth Jersey',
+    primaryColor: '#141413',
+    secondaryColor: '#E11D48',
+    shortsColor: '#18181B',
+    socksColor: '#141413',
+    numberColor: '#E11D48',
+    imageUrl: '/assets/aistudio/image_b1381759.png',
+  },
+  {
     id: 'green_accra',
     name: 'Green Kit',
+    shortLabel: 'Green',
     subtitle: 'Home Kit',
     primaryColor: '#4F6D44',
     secondaryColor: '#D9C398',
@@ -311,6 +331,7 @@ export const JERSEY_PRESETS: JerseyPreset[] = [
   {
     id: 'black_stars_white',
     name: 'White Kit',
+    shortLabel: 'White',
     subtitle: 'Away Kit',
     primaryColor: '#EFECE6',
     secondaryColor: '#D9B36C',
@@ -321,6 +342,7 @@ export const JERSEY_PRESETS: JerseyPreset[] = [
   {
     id: 'gold_star',
     name: 'Gold Kit',
+    shortLabel: 'Gold',
     subtitle: 'Third Kit',
     primaryColor: '#D9A74A',
     secondaryColor: '#4F6D44',
@@ -331,6 +353,7 @@ export const JERSEY_PRESETS: JerseyPreset[] = [
   {
     id: 'red_kumasi',
     name: 'Red Kit',
+    shortLabel: 'Red',
     subtitle: 'Classic Kit',
     primaryColor: '#A8423F',
     secondaryColor: '#E6D5A7',
@@ -342,6 +365,7 @@ export const JERSEY_PRESETS: JerseyPreset[] = [
 
 export function isValidJerseyPresetId(val: unknown): val is JerseyPresetId {
   return (
+    val === 'fty_free_the_youth' ||
     val === 'green_accra' ||
     val === 'black_stars_white' ||
     val === 'gold_star' ||
@@ -359,11 +383,12 @@ export function getDistinctJerseyId(
 ): JerseyPresetId {
   const validPreferred: JerseyPresetId = isValidJerseyPresetId(preferred)
     ? preferred
-    : 'green_accra';
+    : 'fty_free_the_youth';
   if (!takenByOther || validPreferred !== takenByOther) {
     return validPreferred;
   }
   const fallbackOrder: JerseyPresetId[] = [
+    'fty_free_the_youth',
     'red_kumasi',
     'green_accra',
     'black_stars_white',

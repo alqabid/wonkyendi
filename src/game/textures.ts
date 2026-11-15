@@ -73,15 +73,343 @@ export function createGhanaFlagTexture(maxAnisotropy: number = 4): THREE.CanvasT
   return tex;
 }
 
+function drawOutlinedFivePointStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerRadius: number,
+  innerRadius: number,
+  fillColor: string,
+  strokeColor: string,
+  lineWidth: number
+) {
+  let rot = (Math.PI / 2) * 3;
+  const spikes = 5;
+  const step = Math.PI / spikes;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - outerRadius);
+  for (let i = 0; i < spikes; i++) {
+    const x1 = cx + Math.cos(rot) * outerRadius;
+    const y1 = cy + Math.sin(rot) * outerRadius;
+    ctx.lineTo(x1, y1);
+    rot += step;
+
+    const x2 = cx + Math.cos(rot) * innerRadius;
+    const y2 = cy + Math.sin(rot) * innerRadius;
+    ctx.lineTo(x2, y2);
+    rot += step;
+  }
+  ctx.closePath();
+  ctx.fillStyle = fillColor;
+  ctx.fill();
+  if (lineWidth > 0) {
+    ctx.lineWidth = lineWidth;
+    ctx.strokeStyle = strokeColor;
+    ctx.lineJoin = 'miter';
+    ctx.miterLimit = 10;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+let cachedFtyImage: HTMLImageElement | null = null;
+let cachedFtyImageLoaded = false;
+const ftyPendingCallbacks: Array<(img: HTMLImageElement) => void> = [];
+
+function loadFtyReferenceImage(onReady: (img: HTMLImageElement) => void) {
+  if (typeof window === 'undefined') return;
+  if (cachedFtyImage && cachedFtyImageLoaded) {
+    onReady(cachedFtyImage);
+    return;
+  }
+  ftyPendingCallbacks.push(onReady);
+  if (!cachedFtyImage) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      cachedFtyImageLoaded = true;
+      while (ftyPendingCallbacks.length > 0) {
+        const cb = ftyPendingCallbacks.shift();
+        if (cb) cb(img);
+      }
+    };
+    img.src = '/assets/aistudio/image_b1381759.png';
+    cachedFtyImage = img;
+  }
+}
+
+function renderFtyJerseyCanvas(
+  ctx: CanvasRenderingContext2D,
+  playerNumber: number
+) {
+  const W = 1024;
+  const H = 1024;
+
+  // 1. Deep jet-black streetwear fabric base
+  ctx.fillStyle = '#0E0E0E';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle yellow-green street-art airbrush haloes
+  const glowSpots = [
+    [160, 260, 140],
+    [350, 220, 130],
+    [140, 680, 150],
+    [370, 620, 140],
+    [660, 280, 150],
+    [880, 320, 140],
+    [680, 700, 150],
+    [860, 680, 140],
+  ];
+  for (const [gx, gy, gr] of glowSpots) {
+    const rad = ctx.createRadialGradient(gx, gy, 10, gx, gy, gr);
+    rad.addColorStop(0, 'rgba(250, 204, 21, 0.32)');
+    rad.addColorStop(0.55, 'rgba(34, 197, 94, 0.18)');
+    rad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = rad;
+    ctx.beginPath();
+    ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 2. All-over stacked block typography ("FREE THE YOUTH" / "THE YOUTH")
+  const drawBlockWord = (
+    word: string,
+    x: number,
+    y: number,
+    fontSize: number,
+    colors: string[]
+  ) => {
+    ctx.save();
+    ctx.font = `900 ${fontSize}px "Impact", "Arial Black", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    let cursorX = x;
+    for (let i = 0; i < word.length; i++) {
+      const ch = word[i];
+      const color = colors[i % colors.length];
+      // 3D white & black block extrusion
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(ch, cursorX + 4, y + 3);
+      ctx.fillStyle = '#09090B';
+      ctx.fillText(ch, cursorX - 3, y - 2);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#09090B';
+      ctx.strokeText(ch, cursorX, y);
+      ctx.fillStyle = color;
+      ctx.fillText(ch, cursorX, y);
+      cursorX += ctx.measureText(ch).width * 0.96 + 2;
+    }
+    ctx.restore();
+  };
+
+  // Fill wrap-around background columns (front, sides, sleeves, back)
+  for (let row = 0; row < 12; row++) {
+    const y = 115 + row * 72;
+    const isAlt = row % 2 === 0;
+    // Front left & right columns
+    drawBlockWord(
+      isAlt ? 'THE' : 'FREE',
+      28,
+      y,
+      62,
+      ['#00843D', '#16A34A', '#FACC15']
+    );
+    drawBlockWord(
+      isAlt ? 'FREE' : 'YOUTH',
+      250,
+      y,
+      62,
+      ['#FACC15', '#F59E0B', '#16A34A', '#00843D']
+    );
+
+    // Back "THE" + "YOUTH" vertical columns (centered around x = 768)
+    drawBlockWord(
+      'THE',
+      565,
+      y,
+      66,
+      ['#00843D', '#22C55E', '#FACC15']
+    );
+    drawBlockWord(
+      'YOUTH',
+      732,
+      y,
+      66,
+      ['#FACC15', '#F97316', '#EF4444', '#DC2626', '#B91C1C']
+    );
+  }
+
+  // Scattered yellow & green accent stars across the pattern
+  const accentStars = [
+    [92, 210, 22],
+    [395, 295, 24],
+    [388, 560, 26],
+    [115, 760, 22],
+    [605, 195, 22],
+    [935, 360, 24],
+    [610, 620, 22],
+    [920, 810, 24],
+  ];
+  for (const [sx, sy, sr] of accentStars) {
+    drawFivePointStar(ctx, sx, sy, 5, sr, sr * 0.4, '#FDE047');
+  }
+
+  // 3. FRONT CENTERPIECE (centered at x = 256, y = 515)
+  // Giant black 5-point star with bold crimson-red border
+  drawOutlinedFivePointStar(
+    ctx,
+    256,
+    515,
+    235,
+    94,
+    '#0E0E0E',
+    '#DC2626',
+    26
+  );
+
+  // Three smaller jet-black stars with crisp white borders on the left points
+  drawOutlinedFivePointStar(ctx, 212, 365, 66, 26, '#0E0E0E', '#FFFFFF', 7);
+  drawOutlinedFivePointStar(ctx, 128, 438, 46, 18, '#0E0E0E', '#FFFFFF', 6);
+  drawOutlinedFivePointStar(ctx, 184, 562, 74, 30, '#0E0E0E', '#FFFFFF', 7);
+
+  // Front right-chest red number ("23" or player number) with black border
+  const frontNumStr = String(playerNumber || 23);
+  ctx.save();
+  ctx.font = '900 84px "Impact", "Arial Black", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = '#09090B';
+  ctx.strokeText(frontNumStr, 346, 368);
+  ctx.fillStyle = '#DC2626';
+  ctx.fillText(frontNumStr, 346, 368);
+  ctx.restore();
+
+  // Front V-neck black polo placket with white star
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(195, 64);
+  ctx.lineTo(317, 64);
+  ctx.lineTo(282, 148);
+  ctx.lineTo(230, 148);
+  ctx.closePath();
+  ctx.fillStyle = '#0E0E0E';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.stroke();
+  drawFivePointStar(ctx, 256, 112, 5, 16, 6.5, '#FFFFFF');
+  ctx.restore();
+
+  // Woven jock-tag patch at bottom-left front hem
+  ctx.fillStyle = '#DC2626';
+  ctx.fillRect(68, 845, 34, 32);
+  ctx.fillStyle = '#18181B';
+  ctx.fillRect(102, 845, 34, 32);
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(68, 845, 68, 32);
+
+  // 4. BACK GRAPHIC (centered at x = 768)
+  // Three black stars with crisp white outlines cascading down the right side of the back
+  drawOutlinedFivePointStar(ctx, 862, 295, 62, 25, '#0E0E0E', '#FFFFFF', 7);
+  drawOutlinedFivePointStar(ctx, 792, 515, 68, 27, '#0E0E0E', '#FFFFFF', 7);
+  drawOutlinedFivePointStar(ctx, 858, 725, 76, 30, '#0E0E0E', '#FFFFFF', 7);
+
+  // Back squad number with crisp contrast outline
+  ctx.save();
+  ctx.font = '900 120px "Impact", "Arial Black", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = '#09090B';
+  ctx.strokeText(String(playerNumber), 685, 510);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(String(playerNumber), 685, 510);
+  ctx.restore();
+
+  // 5. Black Polo Collar & "AIR FREE" Sleeve Cuffs Trim
+  ctx.fillStyle = '#0E0E0E';
+  ctx.fillRect(0, 0, W, 68);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 62, W, 5);
+  ctx.fillStyle = '#DC2626';
+  ctx.fillRect(0, 0, W, 10);
+
+  // Bottom cuff band ("AIR FREE AIR FREE")
+  ctx.fillStyle = '#0E0E0E';
+  ctx.fillRect(0, H - 72, W, 72);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, H - 72, W, 4);
+  ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let cx = 64; cx < W; cx += 128) {
+    ctx.fillText('AIR FREE', cx, H - 36);
+  }
+}
+
 export function createJerseyTexture(
   preset: JerseyPreset,
   playerNumber: number,
   maxAnisotropy: number = 4
 ): THREE.CanvasTexture {
+  const isFty = preset.id === 'fty_free_the_youth';
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = isFty ? 1024 : 512;
+  canvas.height = isFty ? 1024 : 512;
   const ctx = canvas.getContext('2d')!;
+
+  if (isFty) {
+    renderFtyJerseyCanvas(ctx, playerNumber);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAnisotropy;
+
+    // Also composite the exact uploaded FTY front & back jersey artwork once loaded
+    loadFtyReferenceImage((img) => {
+      try {
+        const off = document.createElement('canvas');
+        off.width = img.width;
+        off.height = img.height;
+        const offCtx = off.getContext('2d');
+        if (!offCtx) return;
+        offCtx.drawImage(img, 0, 0);
+        const imgData = offCtx.getImageData(0, 0, img.width, img.height);
+        const data = imgData.data;
+        // Key out the light studio background (near-white pixels)
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          if (r > 234 && g > 234 && b > 234) {
+            data[i + 3] = 0;
+          }
+        }
+        offCtx.putImageData(imgData, 0, 0);
+
+        // Draw front torso crop centered at x = 256 (u = 0.25)
+        ctx.drawImage(off, 118, 82, 232, 256, 36, 68, 440, 810);
+        // Draw back torso crop centered at x = 768 (u = 0.75)
+        ctx.drawImage(off, 120, 598, 232, 276, 548, 68, 440, 810);
+
+        // Re-assert crisp collar & cuff bands
+        ctx.fillStyle = '#0E0E0E';
+        ctx.fillRect(0, 0, 1024, 62);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 58, 1024, 4);
+        tex.needsUpdate = true;
+      } catch {
+        // Fallback to procedural FTY canvas already rendered
+      }
+    });
+
+    return tex;
+  }
 
   // Soft cotton/knit fabric base
   ctx.fillStyle = preset.primaryColor;

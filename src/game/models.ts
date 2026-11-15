@@ -272,6 +272,7 @@ export function createGhanaianPlayerMesh(
   const torsoGeo = new THREE.CylinderGeometry(0.28, 0.31, 0.64, 24);
   const torso = new THREE.Mesh(torsoGeo, jerseyMaterial);
   torso.position.y = 1.06;
+  torso.rotation.y = Math.PI / 2;
   torso.castShadow = true;
   torso.receiveShadow = true;
   bodyPoseGroup.add(torso);
