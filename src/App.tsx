@@ -386,8 +386,54 @@ function GlassVirtualJoystick({
     x: 0,
     y: 0,
   });
+  const [isActive, setIsActive] = useState<boolean>(false);
   const activePointerId = useRef<number | null>(null);
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
   const maxRadius = 34;
+
+  const resetStick = () => {
+    if (activePointerId.current !== null) {
+      activePointerId.current = null;
+    }
+    setIsActive(false);
+    setKnobOffset({ x: 0, y: 0 });
+    onMoveRef.current(0, 0);
+  };
+
+  useEffect(() => {
+    const handleGlobalPointerUp = (e: PointerEvent) => {
+      if (
+        activePointerId.current !== null &&
+        e.pointerId === activePointerId.current
+      ) {
+        resetStick();
+      }
+    };
+    const handleGlobalTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0 && activePointerId.current !== null) {
+        resetStick();
+      }
+    };
+    const handleWindowBlur = () => {
+      resetStick();
+    };
+
+    window.addEventListener('pointerup', handleGlobalPointerUp, true);
+    window.addEventListener('pointercancel', handleGlobalPointerUp, true);
+    window.addEventListener('touchend', handleGlobalTouchEnd, true);
+    window.addEventListener('touchcancel', handleGlobalTouchEnd, true);
+    window.addEventListener('blur', handleWindowBlur);
+
+    return () => {
+      window.removeEventListener('pointerup', handleGlobalPointerUp, true);
+      window.removeEventListener('pointercancel', handleGlobalPointerUp, true);
+      window.removeEventListener('touchend', handleGlobalTouchEnd, true);
+      window.removeEventListener('touchcancel', handleGlobalTouchEnd, true);
+      window.removeEventListener('blur', handleWindowBlur);
+      onMoveRef.current(0, 0);
+    };
+  }, []);
 
   const updateVectorFromClient = (clientX: number, clientY: number) => {
     const el = padRef.current;
@@ -401,16 +447,24 @@ function GlassVirtualJoystick({
     const rawX = isRotatedLandscape ? dScreenY : dScreenX;
     const rawY = isRotatedLandscape ? -dScreenX : dScreenY;
     const dist = Math.hypot(rawX, rawY);
+    if (dist < 3) {
+      setKnobOffset({ x: 0, y: 0 });
+      onMoveRef.current(0, 0);
+      return;
+    }
     const clampedDist = Math.min(maxRadius, dist);
     const angle = Math.atan2(rawY, rawX);
     const kx = Math.cos(angle) * clampedDist;
     const ky = Math.sin(angle) * clampedDist;
     setKnobOffset({ x: kx, y: ky });
-    onMove(kx / maxRadius, ky / maxRadius);
+    onMoveRef.current(kx / maxRadius, ky / maxRadius);
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (activePointerId.current !== null && activePointerId.current !== e.pointerId) {
+    if (
+      activePointerId.current !== null &&
+      activePointerId.current !== e.pointerId
+    ) {
       return;
     }
     e.stopPropagation();
@@ -420,6 +474,7 @@ function GlassVirtualJoystick({
       // Ignore capture errors on synthetic events
     }
     activePointerId.current = e.pointerId;
+    setIsActive(true);
     updateVectorFromClient(e.clientX, e.clientY);
   };
 
@@ -439,9 +494,7 @@ function GlassVirtualJoystick({
     } catch {
       // Ignore
     }
-    activePointerId.current = null;
-    setKnobOffset({ x: 0, y: 0 });
-    onMove(0, 0);
+    resetStick();
   };
 
   return (
@@ -452,30 +505,32 @@ function GlassVirtualJoystick({
       onPointerUp={handlePointerUpOrCancel}
       onPointerCancel={handlePointerUpOrCancel}
       onLostPointerCapture={() => {
-        activePointerId.current = null;
-        setKnobOffset({ x: 0, y: 0 });
-        onMove(0, 0);
+        resetStick();
       }}
       className="relative w-26 h-26 sm:w-28 sm:h-28 rounded-full glass-panel flex items-center justify-center touch-none select-none cursor-pointer"
       aria-label="Movement Joystick"
     >
-      <span className="absolute top-1.5 text-[9px] text-white/45 pointer-events-none">
+      <span className="absolute top-1.5 left-1/2 -translate-x-1/2 text-[9px] text-white/45 pointer-events-none">
         ▲
       </span>
-      <span className="absolute bottom-1.5 text-[9px] text-white/45 pointer-events-none">
+      <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[9px] text-white/45 pointer-events-none">
         ▼
       </span>
-      <span className="absolute left-2 text-[9px] text-white/45 pointer-events-none">
+      <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[9px] text-white/45 pointer-events-none">
         ◄
       </span>
-      <span className="absolute right-2 text-[9px] text-white/45 pointer-events-none">
+      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-white/45 pointer-events-none">
         ►
       </span>
 
-      <div className="w-12 h-12 rounded-full border border-white/10 pointer-events-none" />
+      <div className="absolute inset-0 m-auto w-12 h-12 rounded-full border border-white/15 pointer-events-none" />
 
       <div
-        className="w-10 h-10 rounded-full bg-[#F5D08A]/90 border border-white/60 flex items-center justify-center pointer-events-none shadow-lg"
+        className={`absolute left-1/2 top-1/2 -ml-5 -mt-5 w-10 h-10 rounded-full flex items-center justify-center pointer-events-none shadow-lg transition-colors duration-100 ${
+          isActive
+            ? 'bg-[#F5D08A] border border-white/80'
+            : 'bg-white/80 border border-white/45'
+        }`}
         style={{
           transform: `translate3d(${knobOffset.x}px, ${knobOffset.y}px, 0)`,
         }}
@@ -499,7 +554,9 @@ export default function App() {
   );
   const [isHowToPlayOpen, setIsHowToPlayOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
-  const [isHoldingTackleBtn, setIsHoldingTackleBtn] = useState<boolean>(false);
+  const [activePadBtn, setActivePadBtn] = useState<
+    'triangle' | 'square' | 'circle' | 'cross' | null
+  >(null);
   const [inEngineIconUrl, setInEngineIconUrl] = useState<string>(
     '/wonkyendi-icon.svg'
   );
@@ -555,6 +612,42 @@ export default function App() {
       window.removeEventListener('orientationchange', updateSize);
     };
   }, []);
+
+  // Ensure action buttons never stay stuck if a finger slides off or match phase changes
+  useEffect(() => {
+    const clearAllButtons = () => {
+      setActivePadBtn((prev) => {
+        if (prev === 'square') {
+          sceneManagerRef.current?.endTouchSquareShot();
+        } else if (prev === 'cross') {
+          sceneManagerRef.current?.endTouchPassOrHoldTackle();
+        }
+        return null;
+      });
+    };
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) {
+        clearAllButtons();
+      }
+    };
+    window.addEventListener('blur', clearAllButtons);
+    window.addEventListener('touchend', handleTouchEnd, true);
+    window.addEventListener('touchcancel', handleTouchEnd, true);
+    return () => {
+      window.removeEventListener('blur', clearAllButtons);
+      window.removeEventListener('touchend', handleTouchEnd, true);
+      window.removeEventListener('touchcancel', handleTouchEnd, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (gameState.phase !== 'playing') {
+      setActivePadBtn(null);
+      sceneManagerRef.current?.setTouchJoystick(0, 0);
+      sceneManagerRef.current?.endTouchSquareShot();
+      sceneManagerRef.current?.endTouchPassOrHoldTackle();
+    }
+  }, [gameState.phase]);
 
   useEffect(() => {
     document.title = 'Wonkyendi';
@@ -1742,7 +1835,7 @@ export default function App() {
                 />
               </div>
 
-              {/* RIGHT: Multi-Touch Geometric Console Action Pad (△ Top, □ Left, ◯ Right, ✕ Bottom — Symbols Only) */}
+              {/* RIGHT: Multi-Touch Geometric Console Action Pad (△ Top, □ Left, ◯ Right, ✕ Bottom — Neutral until touched!) */}
               <div className="relative w-32 h-32 sm:w-36 sm:h-36 pointer-events-auto touch-none select-none">
                 {/* TOP: △ Triangle (Long Through Pass when attacking | Switch Player when defending) */}
                 <button
@@ -1755,6 +1848,7 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
+                    setActivePadBtn('triangle');
                     sceneManagerRef.current?.triggerTouchTriangleThroughOrSwitch();
                   }}
                   onPointerUp={(e) => {
@@ -1766,11 +1860,26 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
+                    setActivePadBtn((prev) =>
+                      prev === 'triangle' ? null : prev
+                    );
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
+                    setActivePadBtn((prev) =>
+                      prev === 'triangle' ? null : prev
+                    );
                   }}
-                  className="absolute top-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex items-center justify-center touch-none select-none cursor-pointer"
+                  onLostPointerCapture={() => {
+                    setActivePadBtn((prev) =>
+                      prev === 'triangle' ? null : prev
+                    );
+                  }}
+                  className={`absolute top-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel flex items-center justify-center touch-none select-none cursor-pointer transition-transform ${
+                    activePadBtn === 'triangle'
+                      ? 'glass-warm-ring text-[#F5D08A] scale-95'
+                      : 'text-white'
+                  }`}
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -1785,7 +1894,7 @@ export default function App() {
                   </svg>
                 </button>
 
-                {/* LEFT: □ Box / Square (Shot on Target for Scoring!) */}
+                {/* LEFT: □ Box / Square (Shot on Target for Scoring! Neutral until touched) */}
                 <button
                   type="button"
                   aria-label="Square Button"
@@ -1796,6 +1905,7 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
+                    setActivePadBtn('square');
                     sceneManagerRef.current?.startTouchSquareShot();
                   }}
                   onPointerUp={(e) => {
@@ -1807,16 +1917,23 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
+                    setActivePadBtn((prev) => (prev === 'square' ? null : prev));
                     sceneManagerRef.current?.endTouchSquareShot();
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
+                    setActivePadBtn((prev) => (prev === 'square' ? null : prev));
                     sceneManagerRef.current?.endTouchSquareShot();
                   }}
                   onLostPointerCapture={() => {
+                    setActivePadBtn((prev) => (prev === 'square' ? null : prev));
                     sceneManagerRef.current?.endTouchSquareShot();
                   }}
-                  className="absolute left-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel glass-warm-ring active:scale-92 text-[#F5D08A] flex items-center justify-center touch-none select-none cursor-pointer"
+                  className={`absolute left-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel flex items-center justify-center touch-none select-none cursor-pointer transition-transform ${
+                    activePadBtn === 'square'
+                      ? 'glass-warm-ring text-[#F5D08A] scale-95'
+                      : 'text-white'
+                  }`}
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -1831,7 +1948,7 @@ export default function App() {
                   </svg>
                 </button>
 
-                {/* RIGHT: ◯ Circle (Cut / Slide when defending | Lob / Off-Target Shot when attacking) */}
+                {/* RIGHT: ◯ Circle (Skill Dribble Cut when dribbling | Cut & Slide when defending) */}
                 <button
                   type="button"
                   aria-label="Circle Button"
@@ -1842,6 +1959,7 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
+                    setActivePadBtn('circle');
                     sceneManagerRef.current?.triggerTouchCircleCutOrLob();
                   }}
                   onPointerUp={(e) => {
@@ -1853,11 +1971,20 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
+                    setActivePadBtn((prev) => (prev === 'circle' ? null : prev));
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
+                    setActivePadBtn((prev) => (prev === 'circle' ? null : prev));
                   }}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 text-white flex items-center justify-center touch-none select-none cursor-pointer"
+                  onLostPointerCapture={() => {
+                    setActivePadBtn((prev) => (prev === 'circle' ? null : prev));
+                  }}
+                  className={`absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel flex items-center justify-center touch-none select-none cursor-pointer transition-transform ${
+                    activePadBtn === 'circle'
+                      ? 'glass-warm-ring text-[#F5D08A] scale-95'
+                      : 'text-white'
+                  }`}
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -1881,7 +2008,7 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
-                    setIsHoldingTackleBtn(true);
+                    setActivePadBtn('cross');
                     sceneManagerRef.current?.startTouchPassOrHoldTackle();
                   }}
                   onPointerUp={(e) => {
@@ -1893,20 +2020,20 @@ export default function App() {
                     } catch {
                       // Ignore
                     }
-                    setIsHoldingTackleBtn(false);
+                    setActivePadBtn((prev) => (prev === 'cross' ? null : prev));
                     sceneManagerRef.current?.endTouchPassOrHoldTackle();
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
-                    setIsHoldingTackleBtn(false);
+                    setActivePadBtn((prev) => (prev === 'cross' ? null : prev));
                     sceneManagerRef.current?.endTouchPassOrHoldTackle();
                   }}
                   onLostPointerCapture={() => {
-                    setIsHoldingTackleBtn(false);
+                    setActivePadBtn((prev) => (prev === 'cross' ? null : prev));
                     sceneManagerRef.current?.endTouchPassOrHoldTackle();
                   }}
-                  className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel active:scale-92 flex items-center justify-center touch-none select-none cursor-pointer transition-transform ${
-                    isHoldingTackleBtn
+                  className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel flex items-center justify-center touch-none select-none cursor-pointer transition-transform ${
+                    activePadBtn === 'cross'
                       ? 'glass-warm-ring text-[#F5D08A] scale-95'
                       : 'text-white'
                   }`}
