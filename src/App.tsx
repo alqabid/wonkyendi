@@ -621,6 +621,10 @@ export default function App() {
           sceneManagerRef.current?.endTouchSquareShot();
         } else if (prev === 'cross') {
           sceneManagerRef.current?.endTouchPassOrHoldTackle();
+        } else if (prev === 'triangle') {
+          sceneManagerRef.current?.endTouchTriangleHold();
+        } else if (prev === 'circle') {
+          sceneManagerRef.current?.endTouchCircleHold();
         }
         return null;
       });
@@ -646,6 +650,8 @@ export default function App() {
       sceneManagerRef.current?.setTouchJoystick(0, 0);
       sceneManagerRef.current?.endTouchSquareShot();
       sceneManagerRef.current?.endTouchPassOrHoldTackle();
+      sceneManagerRef.current?.endTouchTriangleHold(true);
+      sceneManagerRef.current?.endTouchCircleHold(true);
     }
   }, [gameState.phase]);
 
@@ -1837,7 +1843,7 @@ export default function App() {
 
               {/* RIGHT: Multi-Touch Geometric Console Action Pad (△ Top, □ Left, ◯ Right, ✕ Bottom — Neutral until touched!) */}
               <div className="relative w-32 h-32 sm:w-36 sm:h-36 pointer-events-auto touch-none select-none">
-                {/* TOP: △ Triangle (Long Through Pass when attacking | Switch Player when defending) */}
+                {/* TOP: △ Triangle (Tap = Through Pass / Switch Player | Hold with ball = Skill Dribble!) */}
                 <button
                   type="button"
                   aria-label="Triangle Button"
@@ -1849,7 +1855,7 @@ export default function App() {
                       // Ignore
                     }
                     setActivePadBtn('triangle');
-                    sceneManagerRef.current?.triggerTouchTriangleThroughOrSwitch();
+                    sceneManagerRef.current?.startTouchTriangleHold();
                   }}
                   onPointerUp={(e) => {
                     e.stopPropagation();
@@ -1863,17 +1869,20 @@ export default function App() {
                     setActivePadBtn((prev) =>
                       prev === 'triangle' ? null : prev
                     );
+                    sceneManagerRef.current?.endTouchTriangleHold();
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
                     setActivePadBtn((prev) =>
                       prev === 'triangle' ? null : prev
                     );
+                    sceneManagerRef.current?.endTouchTriangleHold(true);
                   }}
                   onLostPointerCapture={() => {
                     setActivePadBtn((prev) =>
                       prev === 'triangle' ? null : prev
                     );
+                    sceneManagerRef.current?.endTouchTriangleHold();
                   }}
                   className={`absolute top-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel flex items-center justify-center touch-none select-none cursor-pointer transition-transform ${
                     activePadBtn === 'triangle'
@@ -1948,7 +1957,7 @@ export default function App() {
                   </svg>
                 </button>
 
-                {/* RIGHT: ◯ Circle (Skill Dribble Cut when dribbling | Cut & Slide when defending) */}
+                {/* RIGHT: ◯ Circle (Tap with ball = Shoot Without Target unless aimed | Hold with ball = Skill Dribble | Without ball = Cut & Slide) */}
                 <button
                   type="button"
                   aria-label="Circle Button"
@@ -1960,7 +1969,7 @@ export default function App() {
                       // Ignore
                     }
                     setActivePadBtn('circle');
-                    sceneManagerRef.current?.triggerTouchCircleCutOrLob();
+                    sceneManagerRef.current?.startTouchCircleHold();
                   }}
                   onPointerUp={(e) => {
                     e.stopPropagation();
@@ -1972,13 +1981,16 @@ export default function App() {
                       // Ignore
                     }
                     setActivePadBtn((prev) => (prev === 'circle' ? null : prev));
+                    sceneManagerRef.current?.endTouchCircleHold();
                   }}
                   onPointerCancel={(e) => {
                     e.stopPropagation();
                     setActivePadBtn((prev) => (prev === 'circle' ? null : prev));
+                    sceneManagerRef.current?.endTouchCircleHold(true);
                   }}
                   onLostPointerCapture={() => {
                     setActivePadBtn((prev) => (prev === 'circle' ? null : prev));
+                    sceneManagerRef.current?.endTouchCircleHold();
                   }}
                   className={`absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full glass-panel flex items-center justify-center touch-none select-none cursor-pointer transition-transform ${
                     activePadBtn === 'circle'

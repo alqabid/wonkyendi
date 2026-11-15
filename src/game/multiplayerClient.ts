@@ -892,6 +892,15 @@ export class WonkyendiMultiplayerClient {
 
       this.pollTimer = window.setInterval(async () => {
         if (!this.roomCode || !this.hasBackendApi) return;
+        // Skip HTTP polling during active gameplay if WebSocket or WebRTC is already connected
+        const wsOpen = this.ws && this.ws.readyState === WebSocket.OPEN;
+        let rtcOpen = false;
+        this.peerConnections.forEach((c) => {
+          if (c.open) rtcOpen = true;
+        });
+        if (this.roomState?.status === 'playing' && (wsOpen || rtcOpen)) {
+          return;
+        }
         try {
           const res = await fetch(
             `/api/rooms/${encodeURIComponent(this.roomCode)}`
@@ -907,14 +916,20 @@ export class WonkyendiMultiplayerClient {
             }
           }
           if (this.slot === 'p2' && data.latestSnapshot) {
-            this.callbacks.onMatchSnapshot(data.latestSnapshot);
+            this.handleIncomingPacket({
+              type: 'match_snapshot',
+              snapshot: data.latestSnapshot,
+            });
           } else if (this.slot === 'p1' && data.latestP2Input) {
-            this.callbacks.onRemoteP2Input(data.latestP2Input);
+            this.handleIncomingPacket({
+              type: 'p2_input',
+              input: data.latestP2Input,
+            });
           }
         } catch {
           // Ignore transient poll errors
         }
-      }, 850);
+      }, 1000);
     }
 
     // 2. Same-origin BroadcastChannel for instant multi-tab synchronization
@@ -1027,6 +1042,7 @@ export class WonkyendiMultiplayerClient {
 
   private lastReceivedSnapshotSeq = -1;
   private lastReceivedInputSeq = -1;
+  private lastReceivedActionSeq = -1;
 
   private handleIncomingPacket(msg: Record<string, unknown>) {
     if (!msg || typeof msg.type !== 'string') return;
@@ -1067,6 +1083,7 @@ export class WonkyendiMultiplayerClient {
           this.roomState = room;
           this.lastReceivedSnapshotSeq = -1;
           this.lastReceivedInputSeq = -1;
+          this.lastReceivedActionSeq = -1;
           this.callbacks.onRoomState(room);
           this.callbacks.onMatchStart(room);
         }
@@ -1078,6 +1095,7 @@ export class WonkyendiMultiplayerClient {
           this.roomState = room;
           this.lastReceivedSnapshotSeq = -1;
           this.lastReceivedInputSeq = -1;
+          this.lastReceivedActionSeq = -1;
           this.callbacks.onRoomState(room);
           this.callbacks.onRematchStart(room);
         }
@@ -1086,7 +1104,14 @@ export class WonkyendiMultiplayerClient {
       case 'p2_input': {
         if (this.slot !== 'p1') return;
         const input = msg.input as MultiplayerInputPacket;
-        if (input && (input.seq >= this.lastReceivedInputSeq || input.action)) {
+        if (!input) return;
+        if (input.action) {
+          if (input.seq > this.lastReceivedActionSeq) {
+            this.lastReceivedActionSeq = input.seq;
+            this.lastReceivedInputSeq = Math.max(this.lastReceivedInputSeq, input.seq);
+            this.callbacks.onRemoteP2Input(input);
+          }
+        } else if (input.seq > this.lastReceivedInputSeq) {
           this.lastReceivedInputSeq = input.seq;
           this.callbacks.onRemoteP2Input(input);
         }
@@ -1095,7 +1120,7 @@ export class WonkyendiMultiplayerClient {
       case 'match_snapshot': {
         if (this.slot !== 'p2') return;
         const snapshot = msg.snapshot as MultiplayerMatchSnapshot;
-        if (snapshot && snapshot.seq >= this.lastReceivedSnapshotSeq) {
+        if (snapshot && snapshot.seq > this.lastReceivedSnapshotSeq) {
           this.lastReceivedSnapshotSeq = snapshot.seq;
           this.callbacks.onMatchSnapshot(snapshot);
         }
@@ -1215,18 +1240,14 @@ export class WonkyendiMultiplayerClient {
       sentOverRealtime = true;
     }
 
-    // 5. HTTP fallback only when Express backend API is running
-    if (this.hasBackendApi && this.roomCode) {
+    // 5. HTTP fallback ONLY when neither WebSocket nor WebRTC is open (or for discrete actions as backup)
+    if (this.hasBackendApi && this.roomCode && !sentOverRealtime) {
       const now = performance.now();
       const isDiscreteAction =
         payload.type === 'p2_input' &&
         Boolean((payload.input as MultiplayerInputPacket | undefined)?.action);
 
-      if (
-        !sentOverRealtime ||
-        isDiscreteAction ||
-        now - this.httpFastSyncThrottle > 120
-      ) {
+      if (isDiscreteAction || now - this.httpFastSyncThrottle > 120) {
         this.httpFastSyncThrottle = now;
         fetch(`/api/rooms/${encodeURIComponent(this.roomCode)}/event`, {
           method: 'POST',

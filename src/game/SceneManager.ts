@@ -55,6 +55,8 @@ interface ActorEntity {
   tackleTimer: number;
   tackleCooldown: number;
   fallTimer: number; // > 0 when knocked down flat on the pitch after a slide tackle!
+  headerTimer?: number; // > 0 when leaping for an athletic header shot!
+  gkCatchHoldTimer?: number; // > 0 when goalkeeper is holding a caught ball in both hands on the turf!
   aiWindupTimer: number;
   speedStat: number;
   powerStat: number;
@@ -137,6 +139,16 @@ export class SceneManager {
   private recentPassReceivers: string[] = [];
   private isChargingShot = false;
   private shotChargeValue = 0;
+  private touchTriangleHeld = false;
+  private trianglePressTime = 0;
+  private touchCircleHeld = false;
+  private circlePressTime = 0;
+  private circleStartedWithBall = false;
+  private skillDribbleStepTimer = 0;
+  private p2SkillDribbleStepTimer = 0;
+  private lastReactSyncTime = 0;
+  private lastSyncedShotCharge = 0;
+  private lastSyncedStamina = 100;
   private lastSlidePressTime = 0;
   private rivalTeamSlideCooldown = 5.0;
 
@@ -1223,6 +1235,8 @@ export class SceneManager {
       a.tackleCooldown = 0;
       a.fallTimer = 0;
       a.kickTimer = 0;
+      a.headerTimer = 0;
+      a.gkCatchHoldTimer = 0;
       a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
       a.rig.bodyPoseGroup.position.set(0, 0, 0);
       a.rig.leftArm.rotation.set(0, 0, 0);
@@ -1587,7 +1601,64 @@ export class SceneManager {
   }
 
   private syncState(partial: Partial<GutterMatchState>) {
+    const prev = this.state;
     this.state = { ...this.state, ...partial };
+
+    // Avoid flooding React with 60Hz re-renders when only high-frequency analog bars (shotCharge / stamina) change slightly
+    const keys = Object.keys(partial) as (keyof GutterMatchState)[];
+    const isHighFreqOnly =
+      keys.length > 0 &&
+      keys.every((k) => k === 'shotCharge' || k === 'stamina');
+
+    if (isHighFreqOnly && this.state.phase === 'playing') {
+      const now = performance.now();
+      const chargeDelta = Math.abs(
+        this.state.shotCharge - this.lastSyncedShotCharge
+      );
+      const staminaDelta = Math.abs(
+        this.state.stamina - this.lastSyncedStamina
+      );
+      const resetToZero =
+        this.state.shotCharge === 0 && this.lastSyncedShotCharge !== 0;
+
+      if (
+        !resetToZero &&
+        chargeDelta < 0.06 &&
+        staminaDelta < 2.5 &&
+        now - this.lastReactSyncTime < 55
+      ) {
+        return;
+      }
+      this.lastReactSyncTime = now;
+      this.lastSyncedShotCharge = this.state.shotCharge;
+      this.lastSyncedStamina = this.state.stamina;
+      this.onStateUpdate({ ...this.state });
+      return;
+    }
+
+    // Also skip redundant snapshot syncs on Guest if no HUD-visible fields changed
+    if (
+      this.multiplayerRole === 'guest' &&
+      prev.phase === this.state.phase &&
+      prev.pausedBySlot === this.state.pausedBySlot &&
+      prev.matchTimeRemaining === this.state.matchTimeRemaining &&
+      prev.playerScore === this.state.playerScore &&
+      prev.rivalScore === this.state.rivalScore &&
+      prev.playerTackles === this.state.playerTackles &&
+      prev.rivalTackles === this.state.rivalTackles &&
+      prev.possessionTeam === this.state.possessionTeam &&
+      prev.activePlayerId === this.state.activePlayerId &&
+      prev.statusBannerText === this.state.statusBannerText &&
+      prev.activeEmote === this.state.activeEmote &&
+      Math.abs(this.state.stamina - this.lastSyncedStamina) < 2 &&
+      Math.abs(this.state.shotCharge - this.lastSyncedShotCharge) < 0.05
+    ) {
+      return;
+    }
+
+    this.lastReactSyncTime = performance.now();
+    this.lastSyncedShotCharge = this.state.shotCharge;
+    this.lastSyncedStamina = this.state.stamina;
     this.onStateUpdate({ ...this.state });
   }
 
@@ -1628,6 +1699,8 @@ export class SceneManager {
     this.touchMoveZ = 0;
     this.touchSprintHeld = false;
     this.touchTackleHeld = false;
+    this.touchTriangleHeld = false;
+    this.touchCircleHeld = false;
     this.tackleHoldSuppressedAfterWin = false;
     this.tackleForceContactTimer = 0;
     this.isChargingShot = false;
@@ -1732,7 +1805,7 @@ export class SceneManager {
   /**
    * □ Square / Box Button (or Space / KeyK):
    * - FC 24 Shot on Target (the scoring shot aimed accurately inside the goalposts!)
-   * - When defending: Holds sprint/press while held.
+   * - Ultra-responsive: claims nearby loose balls or in-flight teammate passes so pressing □ never fails to shoot!
    */
   public startTouchSquareShot() {
     if (this.state.phase !== 'playing') return;
@@ -1744,10 +1817,13 @@ export class SceneManager {
       const p2CanShoot =
         (this.ballOwner && this.ballOwner.team === 'rival') ||
         this.state.possessionTeam === 'rival' ||
-        (!this.ballOwner && distToBall < 3.2);
+        distToBall < 3.4;
       if (p2CanShoot) {
+        if (!this.ballOwner && this.p2Actor && distToBall < 3.4) {
+          this.ballOwner = this.p2Actor;
+        }
         this.isChargingShot = true;
-        this.shotChargeValue = 0.35;
+        this.shotChargeValue = 0.38;
         this.syncState({ shotCharge: this.shotChargeValue });
       } else {
         this.touchSprintHeld = true;
@@ -1758,9 +1834,18 @@ export class SceneManager {
 
     this.snapInFlightPassToReceiver();
 
+    // If the ball is loose right at our feet during a dribble stride, claim it immediately so □ always responds!
+    if (
+      !this.ballOwner &&
+      this.userActor.pos.distanceTo(this.ballPos) < 2.85 &&
+      this.ballPickupLockTimer <= 0.12
+    ) {
+      this.ballOwner = this.userActor;
+    }
+
     if (this.ballOwner === this.userActor) {
       this.isChargingShot = true;
-      this.shotChargeValue = 0.35;
+      this.shotChargeValue = 0.38;
       this.syncState({ shotCharge: this.shotChargeValue });
     } else {
       this.touchSprintHeld = true;
@@ -1776,6 +1861,20 @@ export class SceneManager {
         this.shotChargeValue = 0;
         this.aimArrowGroup.visible = false;
         this.syncState({ shotCharge: 0 });
+        // Client-side immediate shot prediction on Guest so Square (□) feels instantaneous with zero lag!
+        if (this.p2Actor) {
+          this.p2Actor.kickTimer = 0.38;
+          this.ballOwner = null;
+          let rawSteerX = this.touchMoveX;
+          if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) rawSteerX -= 1;
+          if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) rawSteerX += 1;
+          const worldSteerX = -rawSteerX;
+          const predAimX = Math.abs(worldSteerX) > 0.2 ? Math.sign(worldSteerX) * 1.9 : 0;
+          _vec3A.set(predAimX - this.ballPos.x, 0, 16.0 - this.ballPos.z).normalize();
+          const predSpeed = 19.5 + charge * 10.5;
+          this.ballVel.set(_vec3A.x * predSpeed, 1.6 + charge * 1.8, _vec3A.z * predSpeed);
+          soundEngine.playKick(charge);
+        }
         this.emitGuestInputPacket('square_shot', charge);
       } else {
         this.emitGuestInputPacket();
@@ -1784,6 +1883,13 @@ export class SceneManager {
     }
 
     if (this.isChargingShot) {
+      this.snapInFlightPassToReceiver();
+      if (
+        !this.ballOwner &&
+        this.userActor.pos.distanceTo(this.ballPos) < 2.95
+      ) {
+        this.ballOwner = this.userActor;
+      }
       if (this.ballOwner === this.userActor && this.state.phase === 'playing') {
         this.releaseUserShot(Math.max(0.48, this.shotChargeValue));
       }
@@ -1796,143 +1902,292 @@ export class SceneManager {
 
   /**
    * ◯ Circle Button (or KeyC):
-   * - Attacking / Dribbling: Executes a sharp Skill Dribble Cut / Stepover Feint to weave past defenders while keeping possession (or a high lob if deep in the box with open space)
-   * - Defending: Cut / Slide Tackle (1x Slide, 2x Heavy Cut & Knockdown)
+   * - When NOT with the ball (Defending): Immediately performs the sliding Cut animation, and only cuts/knocks down the opponent if close to them!
+   * - When WITH the ball (Attacking):
+   *   - Hold Circle: Continuous Skill Dribbling / Stepovers!
+   *   - Tap Circle: Automatically shoots WITHOUT target (wide), UNLESS the player actively uses the controls/joystick to target a space!
    */
-  public triggerTouchCircleCutOrLob() {
+  public startTouchCircleHold() {
     if (this.state.phase !== 'playing') return;
+    this.touchCircleHeld = true;
+    this.circlePressTime = performance.now();
 
     if (this.multiplayerRole === 'guest') {
-      this.emitGuestInputPacket('circle_action');
+      const distToBall = this.p2Actor
+        ? this.p2Actor.pos.distanceTo(this.ballPos)
+        : 99;
+      const p2HasBall =
+        (this.ballOwner && this.ballOwner.team === 'rival') ||
+        this.state.possessionTeam === 'rival' ||
+        (!this.ballOwner && distToBall < 2.5);
+      this.circleStartedWithBall = Boolean(p2HasBall);
+      if (!p2HasBall) {
+        // Defending: immediately trigger Cut & Slide!
+        this.touchCircleHeld = false;
+        this.emitGuestInputPacket('circle_action', 'cut');
+      } else {
+        this.emitGuestInputPacket();
+      }
+      return;
+    }
+
+    const teamHasBall =
+      (this.ballOwner && this.ballOwner.team === 'player') ||
+      (this.pendingPassTarget && this.pendingPassTarget.team === 'player') ||
+      (!this.ballOwner && this.userActor.pos.distanceTo(this.ballPos) < 2.5);
+
+    this.circleStartedWithBall = Boolean(teamHasBall);
+
+    if (!teamHasBall) {
+      // Defending: immediately execute Cut & Slide on press!
+      this.touchCircleHeld = false;
+      this.handleUserSlideInput();
+    } else {
+      this.snapInFlightPassToReceiver();
+    }
+  }
+
+  public endTouchCircleHold(cancelled: boolean = false) {
+    if (!this.touchCircleHeld) return;
+    const heldMs = performance.now() - this.circlePressTime;
+    const startedWithBall = this.circleStartedWithBall;
+    this.touchCircleHeld = false;
+    this.circleStartedWithBall = false;
+
+    if (cancelled || this.state.phase !== 'playing') {
+      if (this.multiplayerRole === 'guest') this.emitGuestInputPacket();
+      return;
+    }
+
+    if (this.multiplayerRole === 'guest') {
+      if (startedWithBall && heldMs < 250) {
+        this.emitGuestInputPacket('circle_action', 'shot');
+      } else {
+        this.emitGuestInputPacket();
+      }
+      return;
+    }
+
+    if (startedWithBall && heldMs < 250) {
+      this.snapInFlightPassToReceiver();
+      if (
+        !this.ballOwner &&
+        this.userActor.pos.distanceTo(this.ballPos) < 2.85
+      ) {
+        this.ballOwner = this.userActor;
+      }
+      if (this.ballOwner === this.userActor) {
+        this.executeCircleShotWithOrWithoutTarget(this.userActor, false);
+      }
+    }
+  }
+
+  public triggerTouchCircleCutOrLob() {
+    this.startTouchCircleHold();
+    this.endTouchCircleHold();
+  }
+
+  /**
+   * Tap Circle (◯) When With the Ball:
+   * - Shoots WITHOUT target (wide off-target) automatically when tapped without aiming!
+   * - If the user actively uses the joystick/directional controls to target a space (`aimMag >= 0.28`),
+   *   it shoots toward that targeted space!
+   */
+  private executeCircleShotWithOrWithoutTarget(
+    actor: ActorEntity,
+    isP2: boolean
+  ) {
+    if (this.ballOwner !== actor) return;
+
+    this.pendingPassTarget = null;
+    this.pendingPassTimer = 0;
+    this.ballOwner = null;
+    this.ballPickupLockTimer = 0.3;
+    actor.kickTimer = 0.38;
+
+    let inputX = isP2 ? this.remoteP2Input.moveX : this.touchMoveX;
+    let inputZ = isP2 ? this.remoteP2Input.moveZ : this.touchMoveZ;
+    if (!isP2) {
+      if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) inputX -= 1;
+      if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) inputX += 1;
+      if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) inputZ -= 1;
+      if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) inputZ += 1;
+    }
+
+    const controlMag = Math.hypot(inputX, inputZ);
+    const targetGoalZ = isP2 ? 16.0 : -17.0;
+    const distToGoal = Math.hypot(this.ballPos.x, targetGoalZ - this.ballPos.z);
+    this.lastShotOriginDist = distToGoal;
+
+    // Did the user actively use the controls to target a space?
+    const isActivelyTargetingSpace = controlMag >= 0.28 && Math.abs(inputX) >= 0.18;
+
+    let aimX: number;
+    let statusText: string;
+
+    if (isActivelyTargetingSpace) {
+      // User targeted a specific space with the controls!
+      const normalizedSteerX = THREE.MathUtils.clamp(inputX, -1, 1);
+      aimX = normalizedSteerX * 1.98;
+      const laneBlocked = this.hasDefenderInShootingLane(
+        this.ballPos,
+        aimX,
+        targetGoalZ,
+        actor.team
+      );
+      this.currentShotSaveable =
+        laneBlocked || distToGoal > 18.5 ? true : Math.random() > 0.68;
+      statusText = 'TARGETED CIRCLE SHOT TOWARD SPACE!';
+    } else {
+      // No directional target from controls -> Automatically shoots WITHOUT target (wide outside the goalpost)!
+      const sideSign =
+        Math.abs(actor.pos.x) > 0.35
+          ? Math.sign(actor.pos.x)
+          : Math.random() > 0.5
+          ? 1
+          : -1;
+      aimX = sideSign * (3.85 + Math.random() * 1.15);
+      this.currentShotSaveable = false;
+      statusText = 'SHOT WITHOUT TARGET — WIDE OF THE POST!';
+    }
+
+    _vec3A
+      .set(aimX - this.ballPos.x, 0, targetGoalZ - this.ballPos.z)
+      .normalize();
+    actor.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+
+    const speed = isActivelyTargetingSpace ? 22.8 : 20.4;
+    const loft = isActivelyTargetingSpace ? 2.15 : 3.45;
+    this.ballVel.set(_vec3A.x * speed, loft, _vec3A.z * speed);
+    this.ballSpin = (aimX >= 0 ? -1 : 1) * 2.2;
+    this.shakeIntensity = 0.14;
+
+    soundEngine.playKick(0.68);
+    this.recordImpactCue('shot', this.ballPos);
+    this.spawnParticleBurst(this.ballPos, 10, [0xb06835, 0xd99b52, 0xf5d08a], 2.8);
+    this.syncState({
+      possessionTeam: 'loose',
+      shotCharge: 0,
+      statusBannerText: statusText,
+      statusBannerType: isActivelyTargetingSpace ? 'player_chance' : 'neutral',
+    });
+  }
+
+  /**
+   * Continuous Skill Dribble / Stepover Move (When Holding △ Triangle or Holding ◯ Circle with the ball):
+   * Performs rapid stepover footwork, lateral ball weaves, speed bursts, and wrong-foots nearby defenders!
+   */
+  private updateSkillDribble(actor: ActorEntity, dt: number, isP2: boolean) {
+    if (this.ballOwner !== actor || actor.fallTimer > 0) return;
+
+    const elapsed = this.clock.getElapsedTime();
+    let inputX = isP2 ? this.remoteP2Input.moveX : this.touchMoveX;
+    let inputZ = isP2 ? this.remoteP2Input.moveZ : this.touchMoveZ;
+    if (!isP2) {
+      if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) inputX -= 1;
+      if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) inputX += 1;
+      if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) inputZ -= 1;
+      if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) inputZ += 1;
+    }
+
+    const attackDirZ = isP2 ? 1 : -1;
+    const oppTeam = isP2 ? 'player' : 'rival';
+    const nearestDef = this.actors
+      .filter((a) => a.team === oppTeam && a.role !== 'keeper' && a.fallTimer <= 0)
+      .sort((a, b) => a.pos.distanceTo(actor.pos) - b.pos.distanceTo(actor.pos))[0];
+
+    // Rhythmic elastico / stepover lateral slalom weave
+    const slalomWave = Math.sin(elapsed * 13.5) * 0.62;
+    let dirX = Math.abs(inputX) > 0.15 ? inputX + slalomWave * 0.35 : slalomWave;
+    let dirZ = Math.abs(inputZ) > 0.15 ? inputZ : attackDirZ * 0.85;
+
+    if (nearestDef && nearestDef.pos.distanceTo(actor.pos) < 2.8) {
+      const evadeSign = actor.pos.x >= nearestDef.pos.x ? 1 : -1;
+      dirX += evadeSign * 0.55;
+    }
+
+    const len = Math.hypot(dirX, dirZ) || 1;
+    dirX /= len;
+    dirZ /= len;
+
+    const skillSpeed = (7.85 + actor.speedStat * 1.95) * 1.18;
+    actor.vel.x = THREE.MathUtils.damp(actor.vel.x, dirX * skillSpeed, 16, dt);
+    actor.vel.z = THREE.MathUtils.damp(actor.vel.z, dirZ * skillSpeed, 16, dt);
+    actor.facingAngle = Math.atan2(-dirX, -dirZ);
+    actor.animPhase += dt * 11.5;
+
+    // Freeze / wrong-foot defenders within 2.45m who get caught by the skill move!
+    this.actors.forEach((a) => {
+      if (a.team === oppTeam && a.role !== 'keeper' && a.fallTimer <= 0) {
+        if (a.pos.distanceTo(actor.pos) < 2.45) {
+          a.tackleCooldown = Math.max(a.tackleCooldown, 0.65);
+          a.vel.multiplyScalar(0.55);
+        }
+      }
+    });
+
+    if (isP2) {
+      this.p2SkillDribbleStepTimer -= dt;
+      if (this.p2SkillDribbleStepTimer <= 0) {
+        this.p2SkillDribbleStepTimer = 0.24;
+        actor.kickTimer = 0.18;
+        soundEngine.playKick(0.28);
+        this.spawnParticleBurst(actor.pos, 5, [0x38bdf8, 0xf5d08a, 0xb06835], 2.0);
+      }
+    } else {
+      this.skillDribbleStepTimer -= dt;
+      if (this.skillDribbleStepTimer <= 0) {
+        this.skillDribbleStepTimer = 0.24;
+        actor.kickTimer = 0.18;
+        soundEngine.playKick(0.28);
+        this.spawnParticleBurst(actor.pos, 5, [0xf5d08a, 0xb06835, 0xd99b52], 2.0);
+      }
+    }
+  }
+
+  /**
+   * △ Triangle Button (or KeyQ / Tab):
+   * - Hold while with the ball: Continuous Skill Dribbling & Stepovers!
+   * - Tap when attacking: Long Through Pass straight to a forward-running onside teammate!
+   * - Tap when defending: Switches active player to the closest standing teammate!
+   */
+  public startTouchTriangleHold() {
+    if (this.state.phase !== 'playing') return;
+    this.touchTriangleHeld = true;
+    this.trianglePressTime = performance.now();
+
+    if (this.multiplayerRole === 'guest') {
+      this.emitGuestInputPacket();
       return;
     }
 
     const teamHasBall =
       (this.ballOwner && this.ballOwner.team === 'player') ||
       (this.pendingPassTarget && this.pendingPassTarget.team === 'player');
-
     if (teamHasBall) {
       this.snapInFlightPassToReceiver();
-      if (this.ballOwner === this.userActor) {
-        this.executeDribbleCutOrLob(this.userActor, false);
-      }
-    } else {
-      this.handleUserSlideInput();
     }
   }
 
-  private executeDribbleCutOrLob(actor: ActorEntity, isP2: boolean) {
-    if (this.ballOwner !== actor) return;
+  public endTouchTriangleHold(cancelled: boolean = false) {
+    if (!this.touchTriangleHeld) return;
+    const heldMs = performance.now() - this.trianglePressTime;
+    this.touchTriangleHeld = false;
 
-    // Check if an opponent defender is nearby or if we are outside the immediate 6-yard box
-    const oppTeam = isP2 ? 'player' : 'rival';
-    const nearestDef = this.actors
-      .filter((a) => a.team === oppTeam && a.role !== 'keeper' && a.fallTimer <= 0)
-      .sort((a, b) => a.pos.distanceTo(actor.pos) - b.pos.distanceTo(actor.pos))[0];
-
-    const distToDef = nearestDef ? nearestDef.pos.distanceTo(actor.pos) : 99;
-    const inDeepBox = isP2 ? actor.pos.z > 12.2 : actor.pos.z < -13.2;
-
-    // Perform an agile Dribble Skill Cut / Stepover Burst to beat defenders and keep dribbling!
-    if (!inDeepBox || distToDef < 3.6) {
-      let inputX = isP2 ? this.remoteP2Input.moveX : this.touchMoveX;
-      let inputZ = isP2 ? this.remoteP2Input.moveZ : this.touchMoveZ;
-      if (!isP2) {
-        if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) inputX -= 1;
-        if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) inputX += 1;
-        if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) inputZ -= 1;
-        if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) inputZ += 1;
-      }
-
-      const attackDirZ = isP2 ? 1 : -1;
-      let cutX = inputX;
-      let cutZ = Math.abs(inputZ) > 0.2 ? inputZ : attackDirZ * 0.78;
-
-      if (Math.abs(cutX) < 0.22) {
-        // Cut sharply away from the nearest defender (or toward center pitch)
-        if (nearestDef) {
-          cutX = actor.pos.x >= nearestDef.pos.x ? 0.88 : -0.88;
-        } else {
-          cutX = actor.pos.x > 0 ? -0.82 : 0.82;
-        }
-      }
-
-      const len = Math.hypot(cutX, cutZ) || 1;
-      cutX /= len;
-      cutZ /= len;
-
-      const burstSpeed = 11.4 + actor.speedStat * 1.6;
-      actor.vel.set(cutX * burstSpeed, 0, cutZ * burstSpeed);
-      actor.facingAngle = Math.atan2(-cutX, -cutZ);
-      actor.kickTimer = 0.22;
-      this.ballPickupLockTimer = 0.36;
-
-      // Wrong-foot / freeze nearby defenders who get caught by the skill cut!
-      this.actors.forEach((a) => {
-        if (a.team === oppTeam && a.role !== 'keeper' && a.fallTimer <= 0) {
-          if (a.pos.distanceTo(actor.pos) < 2.65) {
-            a.tackleCooldown = Math.max(a.tackleCooldown, 0.85);
-            a.vel.multiplyScalar(0.35);
-          }
-        }
-      });
-
-      soundEngine.playKick(0.38);
-      this.spawnParticleBurst(
-        actor.pos,
-        8,
-        [0xf5d08a, 0xb06835, 0xd99b52],
-        2.2
-      );
+    if (cancelled || this.state.phase !== 'playing') {
+      if (this.multiplayerRole === 'guest') this.emitGuestInputPacket();
       return;
     }
 
-    this.pendingPassTarget = null;
-    this.pendingPassTimer = 0;
-    this.ballOwner = null;
-    this.ballPickupLockTimer = 0.3;
-    actor.kickTimer = 0.36;
-
-    let sideSign = actor.pos.x >= 0 ? 1 : -1;
-    const moveX = isP2 ? this.remoteP2Input.moveX : this.touchMoveX;
-    if (
-      moveX < -0.2 ||
-      (!isP2 && (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')))
-    ) {
-      sideSign = -1;
-    } else if (
-      moveX > 0.2 ||
-      (!isP2 && (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')))
-    ) {
-      sideSign = 1;
+    // If held for >= 240ms while dribbling, it acted as a continuous Skill Dribble hold;
+    // if tapped (< 240ms), execute Through Pass (when attacking) or Switch Player (when defending)!
+    if (heldMs < 240) {
+      this.triggerTouchTriangleThroughOrSwitch();
+    } else if (this.multiplayerRole === 'guest') {
+      this.emitGuestInputPacket();
     }
-    const wideAimX = sideSign * (3.65 + Math.random() * 1.15);
-    const targetGoalZ = isP2 ? 16.0 : -17.0;
-
-    _vec3A
-      .set(wideAimX - this.ballPos.x, 0, targetGoalZ - this.ballPos.z)
-      .normalize();
-    actor.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
-
-    const speed = 19.2;
-    const loft = 5.2;
-    this.ballVel.set(_vec3A.x * speed, loft, _vec3A.z * speed);
-    this.ballSpin = sideSign * 2.5;
-    this.shakeIntensity = 0.12;
-
-    soundEngine.playKick(0.65);
-    this.spawnParticleBurst(this.ballPos, 9, [0xb06835, 0xd99b52], 2.6);
-    this.syncState({
-      possessionTeam: 'loose',
-      shotCharge: 0,
-    });
   }
 
-  /**
-   * △ Triangle Button (or KeyQ / Tab):
-   * - Attacking: Long Through Pass straight to a forward-running onside teammate!
-   * - Defending (or when not in possession): Switches active player to the closest standing teammate!
-   */
   public triggerTouchTriangleThroughOrSwitch() {
     if (this.state.phase !== 'playing') return;
 
@@ -2097,17 +2352,9 @@ export class SceneManager {
   }
 
   private handleUserSlideInput() {
-    const now = performance.now();
-    const isRapidDoublePress = now - this.lastSlidePressTime < 460;
-    this.lastSlidePressTime = now;
-
-    if (isRapidDoublePress) {
-      // Pressed twice / rapidly -> Heavy Cut & Slide (knocks opponent down!)
-      this.executeSlideTackle(this.userActor, 'cut');
-    } else {
-      // Pressed once -> Normal clean Slide Tackle (hooks ball without cutting opponent down)
-      this.executeSlideTackle(this.userActor, 'normal');
-    }
+    this.lastSlidePressTime = performance.now();
+    // Pressing Circle (◯) when not with the ball always performs a Cut slide tackle (cutting the opponent if close!)
+    this.executeSlideTackle(this.userActor, 'cut');
   }
 
   public endTouchShot() {
@@ -2183,10 +2430,10 @@ export class SceneManager {
 
     this.keysHeld.add(code);
 
-    // △ Triangle / Q or Tab: Long Through Pass (when attacking) OR Switch Player (when defending)
+    // △ Triangle / Q or Tab: Hold with ball = Skill Dribble | Tap = Through Pass or Switch Player
     if ((code === 'KeyQ' || code === 'Tab') && !e.repeat) {
       e.preventDefault();
-      this.triggerTouchTriangleThroughOrSwitch();
+      this.startTouchTriangleHold();
       return;
     }
 
@@ -2197,10 +2444,10 @@ export class SceneManager {
       return;
     }
 
-    // ◯ Circle / KeyC: Cut / Slide Tackle (defending) OR Off-Target Shot / Lob (attacking)
+    // ◯ Circle / KeyC: Cut / Slide Tackle (defending) OR Off-Target Shot / Hold Skill Dribble (attacking)
     if (code === 'KeyC' && !e.repeat) {
       e.preventDefault();
-      this.triggerTouchCircleCutOrLob();
+      this.startTouchCircleHold();
       return;
     }
 
@@ -2223,6 +2470,14 @@ export class SceneManager {
 
     if (code === 'Space' || code === 'KeyK') {
       this.endTouchSquareShot();
+    }
+
+    if (code === 'KeyQ' || code === 'Tab') {
+      this.endTouchTriangleHold();
+    }
+
+    if (code === 'KeyC') {
+      this.endTouchCircleHold();
     }
   };
 
@@ -2410,13 +2665,49 @@ export class SceneManager {
   }
 
   /**
-   * □ Square Button — Shot on Target (Scoring Shot):
-   * Aims accurately inside the goalposts away from the goalkeeper so □ is the primary scoring button!
+   * Checks if any standing opponent outfield defender is positioned in the shooting corridor
+   * between the ball and the target spot on goal.
+   */
+  private hasDefenderInShootingLane(
+    fromPos: THREE.Vector3,
+    targetX: number,
+    targetGoalZ: number,
+    shooterTeam: 'player' | 'rival'
+  ): boolean {
+    const dx = targetX - fromPos.x;
+    const dz = targetGoalZ - fromPos.z;
+    const rayLen = Math.hypot(dx, dz);
+    if (rayLen < 0.5) return false;
+    const rx = dx / rayLen;
+    const rz = dz / rayLen;
+
+    for (const a of this.actors) {
+      if (a.team === shooterTeam || a.role === 'keeper' || a.fallTimer > 0) {
+        continue;
+      }
+      const vx = a.pos.x - fromPos.x;
+      const vz = a.pos.z - fromPos.z;
+      const proj = vx * rx + vz * rz;
+      if (proj > 0.45 && proj < rayLen - 0.8) {
+        const perpDist = Math.abs(vx * -rz + vz * rx);
+        if (perpDist < 0.96) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * □ Square Button — Shot on Target (Scoring Shot & Jumping Header):
+   * - When held & released in open space (no defender in the lane, up to 1/3 from center `distToGoal <= 19.5m`), reliably scores!
+   * - If defenders are in the lane, they can block it; if inside the box with loft/power, can trigger a Jumping Header Shot!
    */
   private releaseUserShot(charge: number) {
     if (this.ballOwner !== this.userActor) return;
 
     const tuning = this.getLevelTuning();
+    const wasAirborneBall = this.ballPos.y > 0.33;
     this.pendingPassTarget = null;
     this.pendingPassTimer = 0;
     this.ballOwner = null;
@@ -2427,12 +2718,11 @@ export class SceneManager {
     this.lastShotOriginDist = distToGoal;
 
     // Smart Corner Placement + Manual Joystick Steering:
-    // Steer left/right to pick your corner, or aim automatically toward the open corner away from the keeper!
     let steerX = this.touchMoveX;
     if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) steerX = -1;
     else if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) steerX = 1;
 
-    const openCornerX = this.rivalKeeper.pos.x >= 0 ? -1.92 : 1.92;
+    const openCornerX = this.rivalKeeper.pos.x >= 0 ? -1.94 : 1.94;
     let aimX = openCornerX;
     if (steerX < -0.2) {
       aimX = -1.98;
@@ -2440,27 +2730,45 @@ export class SceneManager {
       aimX = 1.98;
     }
 
-    // EA FC / eFootball Expected Goals (xG) vs Expected Saves (xS) Probability Model:
-    // - Close range (< 12.0m): High chance to score (~68%-78%), while the keeper still pulls off diving saves ~22%-32% of the time!
-    // - Mid range (12.0m - 16.5m): Balanced ~52%-62% chance to score vs ~38%-48% diving save/catch!
-    // - Long range (> 16.5m, from midfield/own half): Keeper catches/saves ~88% of shots so you can't score effortlessly from far away!
-    let scoreChance = 0.58;
-    if (distToGoal > 16.5) {
-      scoreChance = 0.12;
+    const laneBlocked = this.hasDefenderInShootingLane(
+      this.ballPos,
+      aimX,
+      -17.0,
+      'player'
+    );
+
+    // Trigger Jumping Header Shot when close to goal and ball is bouncing/lofted or high-charged run
+    const isHeaderShot =
+      distToGoal <= 11.8 &&
+      (wasAirborneBall || (distToGoal <= 8.8 && charge >= 0.58 && Math.random() < 0.42));
+    if (isHeaderShot) {
+      this.userActor.headerTimer = 0.46;
+      this.ballPos.y = Math.max(this.ballPos.y, 0.85);
+    }
+
+    // Open-Space Charged Shot Rule:
+    // When within one-third from center (`distToGoal <= 19.5m`), no defender is in the lane (`!laneBlocked`),
+    // and the player pressed & held Square (`charge >= 0.52`), it has a clinical open lane to score!
+    let scoreChance = 0.6;
+    if (distToGoal > 19.5) {
+      scoreChance = 0.14;
       aimX = aimX * 0.65 + this.rivalKeeper.pos.x * 0.35;
-    } else if (distToGoal <= 12.0) {
+    } else if (!laneBlocked && charge >= 0.52) {
+      scoreChance = distToGoal <= 14.5 ? 0.92 : 0.85;
+    } else if (isHeaderShot && !laneBlocked) {
+      scoreChance = 0.86;
+    } else if (distToGoal <= 12.5) {
       scoreChance =
-        (tuning.level === 1 ? 0.76 : tuning.level === 2 ? 0.68 : 0.62) +
-        (charge > 0.55 ? 0.08 : 0);
+        (tuning.level === 1 ? 0.78 : tuning.level === 2 ? 0.7 : 0.64) +
+        (charge > 0.55 ? 0.1 : 0);
     } else {
       scoreChance =
-        (tuning.level === 1 ? 0.62 : tuning.level === 2 ? 0.54 : 0.46) +
-        (charge > 0.55 ? 0.07 : 0);
+        (tuning.level === 1 ? 0.66 : tuning.level === 2 ? 0.58 : 0.5) +
+        (charge > 0.55 ? 0.1 : 0);
     }
 
     this.currentShotSaveable = Math.random() > scoreChance;
-    if (this.currentShotSaveable && distToGoal <= 16.5) {
-      // When the keeper is destined to make a diving catch/save, bring the shot slightly within diving reach
+    if (this.currentShotSaveable && distToGoal <= 19.5) {
       aimX = aimX * 0.72 + this.rivalKeeper.pos.x * 0.28;
     }
 
@@ -2468,13 +2776,15 @@ export class SceneManager {
     this.userActor.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
 
     const pStat = this.userActor.powerStat;
-    const rangeFactor = distToGoal > 16.5 ? 0.78 : 1.0;
+    const rangeFactor = distToGoal > 19.5 ? 0.82 : 1.0;
     const speed =
-      (18.2 + charge * 11.8) *
+      (19.0 + charge * 12.2) *
       (0.88 + pStat * 0.2) *
       tuning.userShotSpeedMult *
       rangeFactor;
-    const loft = (1.45 + charge * 2.0) * rangeFactor;
+    const loft = isHeaderShot
+      ? 1.15
+      : (1.35 + charge * 1.85) * rangeFactor;
 
     this.ballVel.set(_vec3A.x * speed, loft, _vec3A.z * speed);
     this.ballSpin =
@@ -2482,7 +2792,7 @@ export class SceneManager {
         ? tuning.finesseCurveSpin * rangeFactor
         : -tuning.finesseCurveSpin * rangeFactor;
 
-    if (charge > 0.65) {
+    if (charge > 0.65 || isHeaderShot) {
       this.hitstopTimer = 0.04;
       this.shakeIntensity = 0.22;
     } else {
@@ -2501,6 +2811,12 @@ export class SceneManager {
     this.syncState({
       possessionTeam: 'loose',
       shotCharge: 0,
+      ...(isHeaderShot
+        ? {
+            statusBannerText: `POWERFUL JUMPING HEADER BY ${this.userActor.name.toUpperCase()}!`,
+            statusBannerType: 'player_chance',
+          }
+        : {}),
     });
   }
 
@@ -2590,12 +2906,13 @@ export class SceneManager {
   }
 
   /**
-   * 2. Slide Tackle (Pressed via ◯ Circle Button or Space / C Key):
-   * - mode === 'normal' (1x Press): Clean slide tackle on the grass that hooks the ball away without knocking the opponent down.
-   * - mode === 'cut' (2x Rapid Press): Aggressive Cut & Slide that sweeps the opponent's legs and knocks them flat onto the pitch!
+   * 2. Cut / Slide Tackle (Pressed via ◯ Circle Button or KeyC when defending):
+   * - Always performs the sliding cut animation in the player's direction.
+   * - Proximity Rule: ONLY cuts/knocks down and dispossesses the opponent if you are genuinely close to them (`distToTarget <= 1.85m`)!
+   *   If the opponent is not close (`distToTarget > 1.85m`), your player still slides on the turf but does NOT cut the distant opponent.
    */
   public executeSlideTackle(tackler: ActorEntity, mode: 'normal' | 'cut') {
-    // Effortless Closest-Player Slide Assist for BOTH P1 ('player') and P2 ('rival'):
+    // Only switch to a closer teammate if that teammate is genuinely right next to the ball (< 2.1m)
     if (tackler === this.userActor || (this.multiplayerRole !== 'none' && tackler === this.p2Actor)) {
       const teamSide = tackler.team;
       const closestMate = this.actors
@@ -2613,9 +2930,8 @@ export class SceneManager {
       if (
         closestMate &&
         closestMate !== tackler &&
-        closestMate.pos.distanceTo(this.ballPos) < 3.8 &&
-        closestMate.pos.distanceTo(this.ballPos) + 0.45 <
-          tackler.pos.distanceTo(this.ballPos)
+        closestMate.pos.distanceTo(this.ballPos) < 1.95 &&
+        tackler.pos.distanceTo(this.ballPos) > 2.4
       ) {
         if (teamSide === 'player') {
           this.switchActivePlayer(closestMate.profileId, true);
@@ -2633,22 +2949,39 @@ export class SceneManager {
     }
 
     const isCutSlide = mode === 'cut';
-    tackler.tackleTimer = isCutSlide ? 0.48 : 0.36;
-    tackler.tackleCooldown = isCutSlide ? 1.1 : 0.8;
+    tackler.tackleTimer = isCutSlide ? 0.48 : 0.38;
+    tackler.tackleCooldown = isCutSlide ? 0.92 : 0.75;
 
-    const targetPos = this.ballOwner ? this.ballOwner.pos : this.ballPos;
-    _vec3A.subVectors(targetPos, tackler.pos);
-    _vec3A.y = 0;
-    const distToTarget = _vec3A.length();
+    // Find the closest opponent player (or ball carrier) to check if we are close enough to cut them
+    const oppTeam = tackler.team === 'player' ? 'rival' : 'player';
+    const closestOpponent = this.actors
+      .filter((a) => a.team === oppTeam && a.role !== 'keeper' && a.fallTimer <= 0)
+      .sort((a, b) => a.pos.distanceTo(tackler.pos) - b.pos.distanceTo(tackler.pos))[0];
 
-    if (distToTarget > 0.05) {
-      _vec3A.normalize();
-      tackler.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+    const targetActor =
+      this.ballOwner && this.ballOwner.team === oppTeam
+        ? this.ballOwner
+        : closestOpponent || null;
+    const distToPerson = targetActor
+      ? tackler.pos.distanceTo(targetActor.pos)
+      : 99;
+    const distToBall = tackler.pos.distanceTo(this.ballPos);
+
+    // Direction of the slide: toward the opponent if close (< 2.2m), otherwise in the player's current facing/joystick direction!
+    if (targetActor && distToPerson <= 2.15) {
+      _vec3A.subVectors(targetActor.pos, tackler.pos);
+      _vec3A.y = 0;
+      if (_vec3A.length() > 0.04) {
+        _vec3A.normalize();
+        tackler.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+      } else {
+        _vec3A.set(-Math.sin(tackler.facingAngle), 0, -Math.cos(tackler.facingAngle));
+      }
     } else {
       _vec3A.set(-Math.sin(tackler.facingAngle), 0, -Math.cos(tackler.facingAngle));
     }
 
-    const slideSpeed = isCutSlide ? 14.2 : 11.6;
+    const slideSpeed = isCutSlide ? 12.6 : 10.8;
     tackler.vel.set(_vec3A.x * slideSpeed, 0, _vec3A.z * slideSpeed);
 
     soundEngine.playTackle();
@@ -2660,23 +2993,24 @@ export class SceneManager {
       isCutSlide ? 2.8 : 2.0
     );
 
-    const strikeRange = isCutSlide ? 3.2 : 2.85;
-    if (distToTarget < strikeRange && this.ballOwner !== tackler) {
-      const victim = this.ballOwner;
-      if (victim && victim.team !== tackler.team) {
-        if (isCutSlide) {
-          // 2x Press ("Cut & Slide") knocks the opponent flat onto the turf!
-          this.knockDownActor(victim, _vec3A.x, _vec3A.z);
-        } else {
-          // 1x Press ("Normal Slide") cleanly dispossesses without knocking them down
-          victim.tackleCooldown = 0.75;
-        }
+    // STRICT PROXIMITY CUT RULE:
+    // Only cut/knock down the opponent if our sliding player is genuinely close (`distToPerson <= 1.85m`)!
+    // If the opponent is NOT close (`> 1.85m`), we still execute the slide animation on the grass without cutting them!
+    const closeProximityRange = 1.85;
+    if (targetActor && distToPerson <= closeProximityRange) {
+      if (isCutSlide) {
+        this.knockDownActor(targetActor, _vec3A.x, _vec3A.z);
+      } else {
+        targetActor.tackleCooldown = 0.75;
       }
 
-      this.pendingPassTarget = null;
-      this.pendingPassTimer = 0;
-      this.ballOwner = tackler;
-      this.ballPickupLockTimer = 0.28;
+      if (this.ballOwner === targetActor || (!this.ballOwner && distToBall <= closeProximityRange)) {
+        this.pendingPassTarget = null;
+        this.pendingPassTimer = 0;
+        this.ballOwner = tackler;
+        this.ballPickupLockTimer = 0.28;
+      }
+
       this.hitstopTimer = isCutSlide ? 0.045 : 0.025;
       this.shakeIntensity = isCutSlide ? 0.22 : 0.12;
       soundEngine.playKick(0.6);
@@ -2684,25 +3018,28 @@ export class SceneManager {
       if (tackler.team === 'player') {
         const nextTackles = this.state.playerTackles + 1;
         this.syncState({
-          possessionTeam: 'player',
+          possessionTeam: this.ballOwner === tackler ? 'player' : this.state.possessionTeam,
           playerTackles: nextTackles,
-          statusBannerText: isCutSlide
-            ? `HEAVY CUT & SLIDE! ${tackler.name.split(' ').pop()?.toUpperCase()} FLOORED ${victim ? victim.name.toUpperCase() : 'THE RIVAL'}!`
-            : `CLEAN SLIDE TACKLE BY ${tackler.name.split(' ').pop()?.toUpperCase()}!`,
+          statusBannerText: `CUT & SLIDE! ${tackler.name.split(' ').pop()?.toUpperCase()} CUT ${targetActor.name.toUpperCase()}!`,
           statusBannerType: 'player_chance',
         });
       } else {
         const nextRivalTackles = this.state.rivalTackles + 1;
         this.syncState({
-          possessionTeam: 'rival',
+          possessionTeam: this.ballOwner === tackler ? 'rival' : this.state.possessionTeam,
           rivalTackles: nextRivalTackles,
           shotCharge: 0,
-          statusBannerText: isCutSlide
-            ? `HEAVY CUT & SLIDE! ${tackler.name.toUpperCase()} FLOORED ${victim ? victim.name.toUpperCase() : 'OPPONENT'}!`
-            : `CLEAN SLIDE TACKLE BY ${tackler.name.toUpperCase()}!`,
+          statusBannerText: `CUT & SLIDE! ${tackler.name.toUpperCase()} CUT ${targetActor.name.toUpperCase()}!`,
           statusBannerType: 'rival_chance',
         });
       }
+    } else if (!this.ballOwner && distToBall <= 1.65) {
+      // Hooked a loose ball within 1.65m without anyone nearby
+      this.ballOwner = tackler;
+      this.ballPickupLockTimer = 0.25;
+      this.syncState({
+        possessionTeam: tackler.team,
+      });
     }
   }
 
@@ -3176,17 +3513,22 @@ export class SceneManager {
   ) {
     if (this.multiplayerRole !== 'guest' || !this.onSendP2Input) return;
 
-    let moveX = this.touchMoveX;
-    let moveZ = this.touchMoveZ;
-    if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) moveZ -= 1;
-    if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) moveZ += 1;
-    if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) moveX -= 1;
-    if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) moveX += 1;
-    const mag = Math.hypot(moveX, moveZ);
+    let rawMoveX = this.touchMoveX;
+    let rawMoveZ = this.touchMoveZ;
+    if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) rawMoveZ -= 1;
+    if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) rawMoveZ += 1;
+    if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) rawMoveX -= 1;
+    if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) rawMoveX += 1;
+    const mag = Math.hypot(rawMoveX, rawMoveZ);
     if (mag > 1) {
-      moveX /= mag;
-      moveZ /= mag;
+      rawMoveX /= mag;
+      rawMoveZ /= mag;
     }
+
+    // Because Player 2's camera on their device is rotated 180° to face the South Goal (+Z),
+    // pushing Up on P2's joystick (rawMoveZ < 0) moves P2 forward toward +Z, and Left/Right match P2's screen!
+    const moveX = -rawMoveX;
+    const moveZ = -rawMoveZ;
 
     const sprint =
       this.touchSprintHeld ||
@@ -3199,6 +3541,14 @@ export class SceneManager {
       this.keysHeld.has('KeyE') ||
       this.keysHeld.has('KeyJ');
 
+    const now = performance.now();
+    const skillDribbleHeld =
+      ((this.touchTriangleHeld || this.keysHeld.has('KeyQ') || this.keysHeld.has('Tab')) &&
+        now - this.trianglePressTime > 150) ||
+      ((this.touchCircleHeld || this.keysHeld.has('KeyC')) &&
+        this.circleStartedWithBall &&
+        now - this.circlePressTime > 150);
+
     this.mpInputSeq += 1;
     this.onSendP2Input({
       seq: this.mpInputSeq,
@@ -3206,6 +3556,7 @@ export class SceneManager {
       moveZ: Number(moveZ.toFixed(3)),
       sprint,
       tackleHeld,
+      skillDribbleHeld,
       shotCharging: this.isChargingShot,
       shotChargeValue: Number(this.shotChargeValue.toFixed(2)),
       action,
@@ -3222,17 +3573,17 @@ export class SceneManager {
     }
 
     // 2. Local Shot Charge visual bar & aim arrow on P2 Actor for instant responsiveness
-    if (this.isChargingShot && this.p2Actor && this.ballOwner === this.p2Actor) {
+    if (this.isChargingShot && this.p2Actor) {
       this.shotChargeValue = Math.min(1.0, this.shotChargeValue + dt * 1.25);
       this.aimArrowGroup.visible = true;
       this.aimArrowGroup.position.set(this.p2Actor.pos.x, 0.05, this.p2Actor.pos.z);
-      let aimX = 0;
-      if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft') || this.touchMoveX < -0.25)
-        aimX = -2.1;
-      else if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight') || this.touchMoveX > 0.25)
-        aimX = 2.1;
+      let rawSteerX = this.touchMoveX;
+      if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) rawSteerX -= 1;
+      else if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) rawSteerX += 1;
+      // Map screen-left/right on Guest's South-facing camera to world X
+      const worldAimX = Math.abs(rawSteerX) > 0.2 ? -Math.sign(rawSteerX) * 2.0 : 0;
       const angleToGoal = Math.atan2(
-        -(aimX - this.p2Actor.pos.x),
+        -(worldAimX - this.p2Actor.pos.x),
         -(16.0 - this.p2Actor.pos.z)
       );
       this.aimArrowGroup.rotation.y = angleToGoal;
@@ -3265,12 +3616,14 @@ export class SceneManager {
       this.p2Actor.tackleTimer <= 0 &&
       this.state.phase === 'playing'
     ) {
-      let moveX = this.touchMoveX;
-      let moveZ = this.touchMoveZ;
-      if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) moveZ -= 1;
-      if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) moveZ += 1;
-      if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) moveX -= 1;
-      if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) moveX += 1;
+      let rawMoveX = this.touchMoveX;
+      let rawMoveZ = this.touchMoveZ;
+      if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) rawMoveZ -= 1;
+      if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) rawMoveZ += 1;
+      if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) rawMoveX -= 1;
+      if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) rawMoveX += 1;
+      const moveX = -rawMoveX;
+      const moveZ = -rawMoveZ;
       const mag = Math.hypot(moveX, moveZ);
       if (mag > 0.08) {
         const clampedMag = Math.min(1, mag);
@@ -3352,15 +3705,8 @@ export class SceneManager {
 
   private handleP2SlideInput() {
     if (!this.p2Actor) return;
-    const now = performance.now();
-    const isRapidDoublePress = now - this.lastP2SlidePressTime < 460;
-    this.lastP2SlidePressTime = now;
-
-    if (isRapidDoublePress) {
-      this.executeSlideTackle(this.p2Actor, 'cut');
-    } else {
-      this.executeSlideTackle(this.p2Actor, 'normal');
-    }
+    this.lastP2SlidePressTime = performance.now();
+    this.executeSlideTackle(this.p2Actor, 'cut');
   }
 
   private executeP2DiscreteAction(
@@ -3438,23 +3784,33 @@ export class SceneManager {
       case 'square_shot': {
         if (
           !this.ballOwner &&
-          this.p2Actor.pos.distanceTo(this.ballPos) < 2.2 &&
-          this.ballPickupLockTimer <= 0
+          this.p2Actor.pos.distanceTo(this.ballPos) < 3.1 &&
+          this.ballPickupLockTimer <= 0.15
         ) {
           this.ballOwner = this.p2Actor;
+        }
+        if (this.ballOwner && this.ballOwner.team === 'rival' && this.ballOwner !== this.p2Actor) {
+          this.switchP2ActivePlayer(this.ballOwner.profileId, true);
         }
         if (this.ballOwner === this.p2Actor) {
           const charge =
             typeof actionValue === 'number'
-              ? THREE.MathUtils.clamp(actionValue, 0.4, 1.0)
+              ? THREE.MathUtils.clamp(actionValue, 0.45, 1.0)
               : 0.65;
           this.releaseP2Shot(charge);
         }
         break;
       }
       case 'circle_action': {
-        if (this.ballOwner === this.p2Actor) {
-          this.executeP2CircleOffTargetLob();
+        if (
+          !this.ballOwner &&
+          actionValue === 'shot' &&
+          this.p2Actor.pos.distanceTo(this.ballPos) < 2.85
+        ) {
+          this.ballOwner = this.p2Actor;
+        }
+        if (this.ballOwner === this.p2Actor && actionValue !== 'cut') {
+          this.executeCircleShotWithOrWithoutTarget(this.p2Actor, true);
         } else {
           this.handleP2SlideInput();
         }
@@ -3584,6 +3940,7 @@ export class SceneManager {
   private releaseP2Shot(charge: number) {
     if (this.ballOwner !== this.p2Actor) return;
     const tuning = this.getLevelTuning();
+    const wasAirborneBall = this.ballPos.y > 0.33;
     this.pendingPassTarget = null;
     this.pendingPassTimer = 0;
     this.ballOwner = null;
@@ -3594,7 +3951,7 @@ export class SceneManager {
     this.lastShotOriginDist = distToGoal;
 
     const steerX = this.remoteP2Input.moveX;
-    const openCornerX = this.playerKeeper.pos.x >= 0 ? -1.92 : 1.92;
+    const openCornerX = this.playerKeeper.pos.x >= 0 ? -1.94 : 1.94;
     let aimX = openCornerX;
     if (steerX < -0.2) {
       aimX = -1.98;
@@ -3602,18 +3959,37 @@ export class SceneManager {
       aimX = 1.98;
     }
 
-    let scoreChance = 0.58;
-    if (distToGoal > 16.5) {
-      scoreChance = 0.12;
+    const laneBlocked = this.hasDefenderInShootingLane(
+      this.ballPos,
+      aimX,
+      16.0,
+      'rival'
+    );
+
+    const isHeaderShot =
+      distToGoal <= 11.8 &&
+      (wasAirborneBall || (distToGoal <= 8.8 && charge >= 0.58 && Math.random() < 0.42));
+    if (isHeaderShot) {
+      this.p2Actor.headerTimer = 0.46;
+      this.ballPos.y = Math.max(this.ballPos.y, 0.85);
+    }
+
+    let scoreChance = 0.6;
+    if (distToGoal > 19.5) {
+      scoreChance = 0.14;
       aimX = aimX * 0.65 + this.playerKeeper.pos.x * 0.35;
-    } else if (distToGoal <= 12.0) {
-      scoreChance = 0.68 + (charge > 0.55 ? 0.08 : 0);
+    } else if (!laneBlocked && charge >= 0.52) {
+      scoreChance = distToGoal <= 14.5 ? 0.92 : 0.85;
+    } else if (isHeaderShot && !laneBlocked) {
+      scoreChance = 0.86;
+    } else if (distToGoal <= 12.5) {
+      scoreChance = 0.72 + (charge > 0.55 ? 0.1 : 0);
     } else {
-      scoreChance = 0.54 + (charge > 0.55 ? 0.07 : 0);
+      scoreChance = 0.58 + (charge > 0.55 ? 0.1 : 0);
     }
 
     this.currentShotSaveable = Math.random() > scoreChance;
-    if (this.currentShotSaveable && distToGoal <= 16.5) {
+    if (this.currentShotSaveable && distToGoal <= 19.5) {
       aimX = aimX * 0.72 + this.playerKeeper.pos.x * 0.28;
     }
 
@@ -3622,30 +3998,40 @@ export class SceneManager {
     this.p2Actor.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
 
     const pStat = this.p2Actor.powerStat;
-    const rangeFactor = distToGoal > 16.5 ? 0.78 : 1.0;
+    const rangeFactor = distToGoal > 19.5 ? 0.82 : 1.0;
     const speed =
-      (18.2 + charge * 11.8) *
+      (19.0 + charge * 12.2) *
       (0.88 + pStat * 0.2) *
       tuning.userShotSpeedMult *
       rangeFactor;
-    const loft = (1.45 + charge * 2.0) * rangeFactor;
+    const loft = isHeaderShot
+      ? 1.15
+      : (1.35 + charge * 1.85) * rangeFactor;
 
     this.ballVel.set(_vec3A.x * speed, loft, _vec3A.z * speed);
     this.ballSpin =
       aimX < 0
         ? tuning.finesseCurveSpin * rangeFactor
         : -tuning.finesseCurveSpin * rangeFactor;
-    this.shakeIntensity = charge > 0.65 ? 0.22 : 0.1;
+    this.shakeIntensity = charge > 0.65 || isHeaderShot ? 0.22 : 0.1;
 
     soundEngine.playKick(charge);
     this.recordImpactCue('shot', this.ballPos);
     this.spawnParticleBurst(this.ballPos, 12, [0x38bdf8, 0xf5d08a], 3.4);
-    this.syncState({ possessionTeam: 'loose' });
+    this.syncState({
+      possessionTeam: 'loose',
+      ...(isHeaderShot
+        ? {
+            statusBannerText: `POWERFUL JUMPING HEADER BY ${this.p2Actor.name.toUpperCase()}!`,
+            statusBannerType: 'rival_chance',
+          }
+        : {}),
+    });
   }
 
   private executeP2CircleOffTargetLob() {
     if (!this.p2Actor) return;
-    this.executeDribbleCutOrLob(this.p2Actor, true);
+    this.executeCircleShotWithOrWithoutTarget(this.p2Actor, true);
   }
 
   private updateP2SmartAutoSwitch(dt: number) {
@@ -3794,6 +4180,12 @@ export class SceneManager {
       return;
     } else {
       this.p2TackleForceContactTimer = 0;
+    }
+
+    // If P2 is holding Triangle or Circle while with the ball, perform continuous Skill Dribbling!
+    if (this.remoteP2Input.skillDribbleHeld && this.ballOwner === p2) {
+      this.updateSkillDribble(p2, dt, true);
+      return;
     }
 
     const moveX = this.remoteP2Input.moveX;
@@ -4503,49 +4895,63 @@ export class SceneManager {
       this.tackleForceContactTimer = 0;
     }
 
-    let moveX = this.touchMoveX;
-    let moveZ = this.touchMoveZ;
-    if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) moveZ -= 1;
-    if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) moveZ += 1;
-    if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) moveX -= 1;
-    if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) moveX += 1;
+    // Hold Triangle (△) or Hold Circle (◯) while with the ball -> Continuous Skill Dribble & Stepover Move!
+    const now = performance.now();
+    const isHoldingSkillDribble =
+      this.ballOwner === u &&
+      (((this.touchTriangleHeld || this.keysHeld.has('KeyQ') || this.keysHeld.has('Tab')) &&
+        now - this.trianglePressTime > 150) ||
+        ((this.touchCircleHeld || this.keysHeld.has('KeyC')) &&
+          this.circleStartedWithBall &&
+          now - this.circlePressTime > 150));
 
-    const mag = Math.hypot(moveX, moveZ);
-    const isMoving = mag > 0.08;
-    const wantsSprint =
-      (this.keysHeld.has('ShiftLeft') ||
-        this.keysHeld.has('ShiftRight') ||
-        this.touchSprintHeld) &&
-      isMoving &&
-      this.state.stamina > 5;
-
-    if (wantsSprint) {
-      this.state.stamina = Math.max(0, this.state.stamina - dt * 24);
+    if (isHoldingSkillDribble) {
+      this.updateSkillDribble(u, dt, false);
     } else {
-      this.state.stamina = Math.min(100, this.state.stamina + dt * 18);
-    }
+      let moveX = this.touchMoveX;
+      let moveZ = this.touchMoveZ;
+      if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) moveZ -= 1;
+      if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) moveZ += 1;
+      if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) moveX -= 1;
+      if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) moveX += 1;
 
-    const isDribbling = this.ballOwner === u;
-    const baseSpeed = (isDribbling ? 7.35 : 7.0) + u.speedStat * 1.85;
-    const maxSpeed = wantsSprint ? baseSpeed * 1.32 : baseSpeed;
+      const mag = Math.hypot(moveX, moveZ);
+      const isMoving = mag > 0.08;
+      const wantsSprint =
+        (this.keysHeld.has('ShiftLeft') ||
+          this.keysHeld.has('ShiftRight') ||
+          this.touchSprintHeld) &&
+        isMoving &&
+        this.state.stamina > 5;
 
-    if (isMoving) {
-      const clampedMag = Math.min(1, mag);
-      const nx = (moveX / mag) * clampedMag;
-      const nz = (moveZ / mag) * clampedMag;
-      const accelDamp = isDribbling ? 15 : 12;
-      u.vel.x = THREE.MathUtils.damp(u.vel.x, nx * maxSpeed, accelDamp, dt);
-      u.vel.z = THREE.MathUtils.damp(u.vel.z, nz * maxSpeed, accelDamp, dt);
+      if (wantsSprint) {
+        this.state.stamina = Math.max(0, this.state.stamina - dt * 24);
+      } else {
+        this.state.stamina = Math.min(100, this.state.stamina + dt * 18);
+      }
 
-      const targetAngle = Math.atan2(-nx, -nz);
-      let diff = targetAngle - u.facingAngle;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      u.facingAngle += diff * Math.min(1, dt * (isDribbling ? 18 : 14));
-    } else {
-      // Stop cleanly when joystick / directional keys are untouched
-      u.vel.x = THREE.MathUtils.damp(u.vel.x, 0, 12, dt);
-      u.vel.z = THREE.MathUtils.damp(u.vel.z, 0, 12, dt);
+      const isDribbling = this.ballOwner === u;
+      const baseSpeed = (isDribbling ? 7.35 : 7.0) + u.speedStat * 1.85;
+      const maxSpeed = wantsSprint ? baseSpeed * 1.32 : baseSpeed;
+
+      if (isMoving) {
+        const clampedMag = Math.min(1, mag);
+        const nx = (moveX / mag) * clampedMag;
+        const nz = (moveZ / mag) * clampedMag;
+        const accelDamp = isDribbling ? 15 : 12;
+        u.vel.x = THREE.MathUtils.damp(u.vel.x, nx * maxSpeed, accelDamp, dt);
+        u.vel.z = THREE.MathUtils.damp(u.vel.z, nz * maxSpeed, accelDamp, dt);
+
+        const targetAngle = Math.atan2(-nx, -nz);
+        let diff = targetAngle - u.facingAngle;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        u.facingAngle += diff * Math.min(1, dt * (isDribbling ? 18 : 14));
+      } else {
+        // Stop cleanly when joystick / directional keys are untouched
+        u.vel.x = THREE.MathUtils.damp(u.vel.x, 0, 12, dt);
+        u.vel.z = THREE.MathUtils.damp(u.vel.z, 0, 12, dt);
+      }
     }
 
     // Charging Shot
@@ -4614,6 +5020,38 @@ export class SceneManager {
         ? tuning.rivalGkSpeed * 1.12
         : 6.4;
 
+      // If goalkeeper is currently holding a caught ball in both hands on the turf, cradle it between his gloves and then punt/distribute it!
+      if (gk.gkCatchHoldTimer && gk.gkCatchHoldTimer > 0) {
+        gk.gkCatchHoldTimer -= dt;
+        const diveSign = gk.pos.x >= 0 ? 1 : -1;
+        this.ballOwner = null;
+        this.ballPos.set(
+          gk.pos.x + diveSign * 0.42,
+          0.34,
+          gk.pos.z + deflectDirZ * 0.36
+        );
+        this.ballVel.set(0, 0, 0);
+        this.ballPickupLockTimer = 0.25;
+
+        if (gk.gkCatchHoldTimer <= 0) {
+          gk.gkCatchHoldTimer = 0;
+          const clearSide = gk.pos.x >= 0 ? 1 : -1;
+          this.ballPos.set(
+            gk.pos.x + clearSide * 0.35,
+            0.35,
+            gk.pos.z + deflectDirZ * 0.65
+          );
+          this.ballVel.set(
+            clearSide * (4.5 + Math.random() * 2.5),
+            2.3,
+            deflectDirZ * (10.2 + Math.random() * 2.5)
+          );
+          gk.kickTimer = 0.35;
+          soundEngine.playKick(0.58);
+        }
+        return;
+      }
+
       const ballMovingTowardGoal =
         deflectDirZ === 1 ? this.ballVel.z < -2.2 : this.ballVel.z > 2.2;
       const isIncomingShot =
@@ -4624,7 +5062,7 @@ export class SceneManager {
       const distZ = Math.abs(netZ - this.ballPos.z);
       const shouldSaveThisShot =
         isIncomingShot &&
-        (this.currentShotSaveable || this.lastShotOriginDist > 16.5);
+        (this.currentShotSaveable || this.lastShotOriginDist > 19.5);
 
       let targetGkX = THREE.MathUtils.clamp(
         this.ballPos.x * trackFactor + Math.sin(elapsed * 3.2) * 0.18,
@@ -4639,21 +5077,21 @@ export class SceneManager {
         const predictedX = this.ballPos.x + this.ballVel.x * timeToGoal;
 
         if (shouldSaveThisShot) {
-          // Keeper reads the shot and dives directly to the interception point!
-          targetGkX = THREE.MathUtils.clamp(predictedX, -2.3, 2.3);
+          // Keeper reads the shot and throws himself toward the exact interception point!
+          targetGkX = THREE.MathUtils.clamp(predictedX, -2.35, 2.35);
         } else {
-          // Keeper still dives horizontally toward the shot, but human reaction lag leaves the corner open for a GOAL!
+          // Keeper still leaps & throws himself toward the corner, but the clinical strike beats his reach!
           targetGkX = THREE.MathUtils.clamp(
-            gk.pos.x * 0.48 + predictedX * 0.52,
-            -1.65,
-            1.65
+            gk.pos.x * 0.52 + predictedX * 0.48,
+            -1.58,
+            1.58
           );
         }
-        targetGkZ = goalZ + deflectDirZ * 0.3;
+        targetGkZ = goalZ + deflectDirZ * 0.32;
 
-        // Trigger horizontal goalkeeper dive & lie-down animation (`gk.tackleTimer`) as the shot nears the box!
-        if (distZ < 9.5 && gk.tackleTimer <= 0.15) {
-          gk.tackleTimer = 0.82;
+        // Trigger athletic aerial jump & horizontal dive (`gk.tackleTimer`) as the shot enters the box!
+        if (distZ < 10.2 && gk.tackleTimer <= 0.15) {
+          gk.tackleTimer = 0.92;
         }
       } else {
         const distFromGoal = Math.abs(this.ballPos.z - goalZ);
@@ -4669,8 +5107,8 @@ export class SceneManager {
 
       const activeSpeed = isIncomingShot
         ? shouldSaveThisShot
-          ? baseReactSpeed * 1.65
-          : baseReactSpeed * 0.95
+          ? baseReactSpeed * 1.72
+          : baseReactSpeed * 0.92
         : baseReactSpeed;
 
       gk.vel.x = (targetGkX - gk.pos.x) * activeSpeed;
@@ -4686,41 +5124,38 @@ export class SceneManager {
       );
 
       // Reach envelope: when shouldSaveThisShot is true, keeper has full outstretched glove reach;
-      // when false (a clinical finish), only a shot hit directly at the keeper's body is blocked!
+      // when false (an open-lane charged shot or clinical header), only a shot hit directly at the keeper's torso is stopped!
       const effectiveSaveRadius = shouldSaveThisShot
-        ? this.lastShotOriginDist > 16.5
-          ? 2.2
-          : 1.48
-        : 0.58;
+        ? this.lastShotOriginDist > 19.5
+          ? 2.25
+          : 1.54
+        : 0.48;
 
       if (
         gkDist2D < effectiveSaveRadius &&
-        this.ballPos.y < 2.35 &&
+        this.ballPos.y < 2.4 &&
         isIncomingShot
       ) {
-        // Goalkeeper lies flat on the turf (`tackleTimer = 1.18`) while catching / parrying the ball!
-        gk.tackleTimer = 1.18;
+        // Goalkeeper throws himself horizontally (`tackleTimer = 1.25`) and catches/parries with his hands!
+        gk.tackleTimer = 1.25;
         gk.kickTimer = 0.42;
 
         const shotSpeed = Math.hypot(this.ballVel.x, this.ballVel.z);
         const isCleanCatch =
-          shotSpeed < 22.0 || this.lastShotOriginDist > 16.0 || Math.random() < 0.55;
+          shotSpeed < 23.0 || this.lastShotOriginDist > 18.0 || Math.random() < 0.62;
 
         if (isCleanCatch) {
-          // Keeper dives & lies down catching the ball, then clears/distributes it safely out toward a wing!
-          const clearSide = gk.pos.x >= 0 ? 1 : -1;
+          // Keeper jumps, catches the ball with both hands in mid-air, and holds it on the turf for 0.52s before clearing!
+          gk.gkCatchHoldTimer = 0.52;
+          const diveSign = gk.pos.x >= 0 ? 1 : -1;
           this.ballPos.set(
-            gk.pos.x + clearSide * 0.35,
-            0.26,
-            gk.pos.z + deflectDirZ * 0.55
+            gk.pos.x + diveSign * 0.42,
+            0.38,
+            gk.pos.z + deflectDirZ * 0.36
           );
-          this.ballVel.set(
-            clearSide * (4.2 + Math.random() * 2.5),
-            2.1,
-            deflectDirZ * (9.5 + Math.random() * 2.5)
-          );
-          this.ballPickupLockTimer = 0.28;
-          this.shakeIntensity = 0.14;
+          this.ballVel.set(0, 0, 0);
+          this.ballPickupLockTimer = 0.65;
+          this.shakeIntensity = 0.15;
           soundEngine.playKick(0.68);
           this.recordImpactCue('gk_save', this.ballPos);
           this.spawnParticleBurst(
@@ -4731,12 +5166,12 @@ export class SceneManager {
           );
           this.syncState({
             statusBannerText: isRivalGk
-              ? 'DIVING CATCH BY THE GOALKEEPER!'
-              : 'DIVING CATCH BY YOUR GOALKEEPER!',
+              ? 'GOALKEEPER LEAPS & CATCHES WITH BOTH HANDS!'
+              : 'YOUR GOALKEEPER LEAPS & CATCHES WITH BOTH HANDS!',
             statusBannerType: isRivalGk ? 'rival_chance' : 'player_chance',
           });
         } else {
-          // Powerful close-range shot: Diving fingertip parry wide of the posts!
+          // Powerful close-range rocket: Acrobatic two-handed parry wide of the posts!
           const parrySide =
             Math.abs(this.ballPos.x) > 0.25
               ? Math.sign(this.ballPos.x)
@@ -4758,7 +5193,7 @@ export class SceneManager {
           );
           this.syncState({
             statusBannerText: isRivalGk
-              ? 'FINGERTIP DIVING SAVE BY THE GOALKEEPER!'
+              ? 'ACROBATIC DIVING SAVE BY THE GOALKEEPER!'
               : 'BRILLIANT DIVING SAVE BY YOUR GOALKEEPER!',
             statusBannerType: isRivalGk ? 'rival_chance' : 'player_chance',
           });
@@ -5109,6 +5544,9 @@ export class SceneManager {
       if (a.kickTimer > 0) {
         a.kickTimer -= dt;
       }
+      if (a.headerTimer && a.headerTimer > 0) {
+        a.headerTimer -= dt;
+      }
 
       a.pos.x += a.vel.x * dt;
       a.pos.z += a.vel.z * dt;
@@ -5137,7 +5575,7 @@ export class SceneManager {
     speed: number,
     elapsed: number
   ) {
-    const { rig, animPhase, kickTimer, tackleTimer, fallTimer } = actor;
+    const { rig, animPhase, kickTimer, tackleTimer, fallTimer, headerTimer } = actor;
     const stride = Math.min(1.0, speed / 5.5);
 
     if (fallTimer > 0) {
@@ -5167,46 +5605,65 @@ export class SceneManager {
       return;
     }
 
+    if (headerTimer && headerTimer > 0) {
+      // Athletic Jumping Header Pose: Player leaps high off the turf, arches torso, and nods head forward!
+      const leapArc = Math.sin((headerTimer / 0.46) * Math.PI);
+      rig.bodyPoseGroup.position.y = leapArc * 0.62;
+      rig.bodyPoseGroup.rotation.x = 0.28 * leapArc;
+      rig.headGroup.rotation.x = 0.45 * leapArc;
+      rig.leftArm.rotation.x = -0.95;
+      rig.rightArm.rotation.x = -0.95;
+      rig.leftLeg.rotation.x = 0.42;
+      rig.rightLeg.rotation.x = 0.35;
+      return;
+    }
+
     if (tackleTimer > 0) {
       if (actor.role === 'keeper') {
-        // Goalkeeper Full-Stretch Horizontal Dive & Lying-Down Catch Pose on the Turf!
+        // Realistic Goalkeeper Aerial Jump, Full-Stretch Throw & Two-Handed Catch on the Turf!
         const diveSign =
-          Math.abs(actor.vel.x) > 0.25
+          Math.abs(actor.vel.x) > 0.2
             ? Math.sign(actor.vel.x)
-            : actor.pos.x >= 0
+            : this.ballPos.x >= actor.pos.x
             ? 1
             : -1;
-        // Rotate facing Z axis vs world X depending on North/South keeper orientation
         const localDiveRoll =
-          (actor.team === 'rival' ? 1 : -1) * diveSign * (Math.PI / 2.12);
+          (actor.team === 'rival' ? 1 : -1) * diveSign * (Math.PI / 2.08);
 
         rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
           rig.bodyPoseGroup.rotation.z,
           localDiveRoll,
-          18,
+          20,
           0.016
         );
         rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
           rig.bodyPoseGroup.rotation.x,
-          0.12,
+          0.16,
           14,
           0.016
         );
-        // Leap slightly at start of dive, then lie flat on the turf (y = 0.26) while catching/holding the ball!
-        const targetGroundY = tackleTimer > 0.65 ? 0.46 : 0.24;
+
+        // Parabolic aerial leap at the start of the dive (jumping up to 0.68m in the air), then landing flat on the turf (0.24m) cradling the ball!
+        const isHoldingBall = Boolean(actor.gkCatchHoldTimer && actor.gkCatchHoldTimer > 0);
+        const airPhase = THREE.MathUtils.clamp((tackleTimer - 0.45) / 0.75, 0, 1);
+        const jumpHeight = isHoldingBall && tackleTimer < 0.75
+          ? 0.24
+          : 0.24 + Math.sin(airPhase * Math.PI) * 0.56;
+
         rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
           rig.bodyPoseGroup.position.y,
-          targetGroundY,
-          16,
+          jumpHeight,
+          18,
           0.016
         );
-        // Both arms stretched overhead catching/parrying the ball
-        rig.leftArm.rotation.x = -2.75;
-        rig.rightArm.rotation.x = -2.75;
-        rig.leftArm.rotation.z = -0.18;
-        rig.rightArm.rotation.z = 0.18;
-        rig.leftLeg.rotation.x = 0.28;
-        rig.rightLeg.rotation.x = -0.22;
+
+        // Both hands stretched out together to catch and hold the ball!
+        rig.leftArm.rotation.x = isHoldingBall ? -2.35 : -2.85;
+        rig.rightArm.rotation.x = isHoldingBall ? -2.35 : -2.85;
+        rig.leftArm.rotation.z = isHoldingBall ? -0.08 : -0.22;
+        rig.rightArm.rotation.z = isHoldingBall ? 0.08 : 0.22;
+        rig.leftLeg.rotation.x = 0.35;
+        rig.rightLeg.rotation.x = -0.25;
         return;
       }
 
@@ -5268,13 +5725,18 @@ export class SceneManager {
       rig.leftArm.rotation.x = -0.6;
       rig.rightArm.rotation.x = 0.6;
     } else if (actor.role === 'keeper') {
-      // Agile Goalkeeper Ready Crouch & Lateral Shuffle
-      rig.torso.rotation.x = 0.22;
-      const gkShuffle = Math.sin(animPhase * 1.2) * 0.45 * Math.max(0.2, stride);
-      rig.leftLeg.rotation.x = 0.22 + gkShuffle;
-      rig.rightLeg.rotation.x = 0.22 - gkShuffle;
-      rig.leftArm.rotation.x = -0.65 + Math.sin(elapsed * 4) * 0.08;
-      rig.rightArm.rotation.x = -0.65 - Math.sin(elapsed * 4) * 0.08;
+      // Dynamic, lifelike Goalkeeper Ready Stance, Footwork & Hand Tracking toward the Ball
+      rig.torso.rotation.x = 0.24;
+      const gkShuffle = Math.sin(animPhase * 1.35) * 0.48 * Math.max(0.25, stride);
+      rig.leftLeg.rotation.x = 0.24 + gkShuffle;
+      rig.rightLeg.rotation.x = 0.24 - gkShuffle;
+      const ballAlertFactor = THREE.MathUtils.clamp(
+        1.0 - Math.abs(this.ballPos.z - actor.pos.z) / 16.0,
+        0.15,
+        1.0
+      );
+      rig.leftArm.rotation.x = -0.72 - ballAlertFactor * 0.45 + Math.sin(elapsed * 4.5) * 0.08;
+      rig.rightArm.rotation.x = -0.72 - ballAlertFactor * 0.45 - Math.sin(elapsed * 4.5) * 0.08;
     } else {
       rig.torso.rotation.x = stride * 0.14;
       const swing = Math.sin(animPhase) * 0.82 * Math.max(0.25, stride);
@@ -5476,6 +5938,69 @@ export class SceneManager {
           soundEngine.playGutterBounce();
         }
 
+        // Physical Defender Shot-Blocking:
+        // If there are opponent defenders standing in between the shooter and the goalpost,
+        // fast shots traveling through their body corridor are physically blocked/deflected!
+        const ballSpeedXZ = Math.hypot(this.ballVel.x, this.ballVel.z);
+        if (
+          !this.pendingPassTarget &&
+          ballSpeedXZ > 9.5 &&
+          this.ballPos.y < 1.78 &&
+          this.ballPickupLockTimer <= 0.24
+        ) {
+          const shotMovingNorth = this.ballVel.z < -3.5;
+          const shotMovingSouth = this.ballVel.z > 3.5;
+          const defendingTeam = shotMovingNorth
+            ? 'rival'
+            : shotMovingSouth
+            ? 'player'
+            : null;
+
+          if (defendingTeam) {
+            for (const def of this.actors) {
+              if (
+                def.team !== defendingTeam ||
+                def.role === 'keeper' ||
+                def.fallTimer > 0
+              ) {
+                continue;
+              }
+              const d2D = Math.hypot(
+                def.pos.x - this.ballPos.x,
+                def.pos.z - this.ballPos.z
+              );
+              if (d2D < 0.88) {
+                // Defender physically blocks the shot!
+                const deflectSignZ = shotMovingNorth ? 1 : -1;
+                const deflectSideX =
+                  this.ballPos.x >= def.pos.x ? 1 : -1;
+                this.ballVel.z = deflectSignZ * (4.8 + Math.random() * 2.5);
+                this.ballVel.x = deflectSideX * (4.2 + Math.random() * 2.5);
+                this.ballVel.y = 1.65;
+                this.ballPickupLockTimer = 0.22;
+                def.kickTimer = 0.3;
+                this.shakeIntensity = 0.15;
+                soundEngine.playKick(0.65);
+                this.recordImpactCue('tackle', this.ballPos);
+                this.spawnParticleBurst(
+                  this.ballPos,
+                  10,
+                  [0xb06835, 0xf5d08a, 0xf8fafc],
+                  2.6
+                );
+                this.syncState({
+                  statusBannerText: `SHOT BLOCKED BY ${def.name.toUpperCase()}!`,
+                  statusBannerType:
+                    defendingTeam === 'player'
+                      ? 'player_chance'
+                      : 'rival_chance',
+                });
+                break;
+              }
+            }
+          }
+        }
+
         // Loose ball pickup by any standing outfield player
         if (this.ballPickupLockTimer <= 0 && this.ballPos.y < 1.18) {
           for (const a of this.actors) {
@@ -5547,13 +6072,19 @@ export class SceneManager {
     // Aspect ratio compensation so portrait/mobile screens automatically zoom out slightly to show teammates
     const aspectBoost = Math.max(0, (1.35 - this.camera.aspect) * 3.2);
 
+    // Symmetrical 2-Device Perspective:
+    // - Player 1 ('host' or 'none') is at South (+Z) attacking the North Goal (z = -17.0), so camSideSign = +1 (camera behind South looking North).
+    // - Player 2 ('guest') is at North (-Z) attacking the South Goal (z = +16.0), so camSideSign = -1 (camera behind North looking South, favoring P2's target goal!).
+    const isGuestPerspective = this.multiplayerRole === 'guest';
+    const camSideSign = isGuestPerspective ? -1 : 1;
+
     // 1. FULL-TIME VICTORY / TROPHY CUP CELEBRATION ORBIT CAM
     if (this.state.phase === 'victory' || this.state.phase === 'gameover') {
       const orbitAngle = elapsed * 0.55;
       _camTargetPos.set(
         Math.sin(orbitAngle) * 6.4,
         2.55 + Math.sin(elapsed * 1.5) * 0.25,
-        Math.cos(orbitAngle) * 6.4
+        Math.cos(orbitAngle) * 6.4 * camSideSign
       );
       _camLookAt.set(0, 1.15, 0);
       targetFov = 45;
@@ -5564,11 +6095,11 @@ export class SceneManager {
     // 2. GOAL SCORED INTERACTIVE CELEBRATION CAM (Low-angle FIFA/PES broadcast close-up)
     else if (this.state.phase === 'goal_scored') {
       const scorer = this.celebratingScorer || u;
-      const sway = Math.sin(elapsed * 1.8) * 1.35;
+      const sway = Math.sin(elapsed * 1.8) * 1.35 * camSideSign;
       _camTargetPos.set(
         scorer.pos.x + sway,
         2.05,
-        THREE.MathUtils.clamp(scorer.pos.z + 4.6, -12.5, 19.5)
+        THREE.MathUtils.clamp(scorer.pos.z + 4.6 * camSideSign, -19.5, 19.5)
       );
       _camLookAt.set(scorer.pos.x, 1.18, scorer.pos.z);
       targetFov = 44;
@@ -5576,7 +6107,7 @@ export class SceneManager {
       lookDamp = 9.0;
       nextZoneLabel = 'Goal Celebration Cam';
     }
-    // 3. ACTIVE GAMEPLAY LIVE-ZOOM FOOTBALL BROADCAST CAMERA
+    // 3. ACTIVE GAMEPLAY LIVE-ZOOM FOOTBALL BROADCAST CAMERA (Each Device Favors the Goal It Scores In!)
     else {
       const headingX = -Math.sin(u.facingAngle);
       const headingZ = -Math.cos(u.facingAngle);
@@ -5601,9 +6132,12 @@ export class SceneManager {
         dt
       );
 
-      // Centroid weighted between the ball (62%) and the controlled star (38%) like normal football games
+      // Centroid weighted between the ball (62%) and the controlled star (38%)
       const focusX = THREE.MathUtils.lerp(u.pos.x, this.ballPos.x, 0.62);
       const focusZ = THREE.MathUtils.lerp(u.pos.z, this.ballPos.z, 0.62);
+
+      // Signed progress toward the goal this device is attacking (+ when deep in opponent's half)
+      const attackingProgressZ = isGuestPerspective ? focusZ : -focusZ;
 
       // Compute continuous Live Zoom Factor (0.0 = Wide Tactical View -> 1.0 = Tight Penalty Box / Duel Zoom)
       const boxProximity = THREE.MathUtils.smoothstep(
@@ -5639,64 +6173,83 @@ export class SceneManager {
       const preset = this.state.cameraPreset;
 
       if (preset === 'wide_pitch') {
-        // Classic Stadium Tele-Broadcast Cam with subtle Live Zoom in the penalty area
         const zoomH = THREE.MathUtils.lerp(13.8, 10.6, this.currentLiveZoom) + aspectBoost * 0.9;
         const zoomZ = THREE.MathUtils.lerp(17.5, 13.8, this.currentLiveZoom) + aspectBoost * 1.1;
         _camTargetPos.set(
           focusX * 0.58 + this.camVelLead.x * 0.45,
           zoomH,
-          focusZ * 0.52 + zoomZ
+          focusZ * 0.52 + zoomZ * camSideSign
         );
         _camLookAt.set(
           focusX * 0.72 + this.camVelLead.x * 0.75,
           0.85,
-          focusZ * 0.78 + this.camVelLead.z * 0.65
+          focusZ * 0.78 - 2.2 * camSideSign + this.camVelLead.z * 0.65
         );
         targetFov = THREE.MathUtils.lerp(46.5, 41.5, this.currentLiveZoom);
         nextZoneLabel = 'Wide';
       } else if (preset === 'goal_line') {
-        // End-to-End Pro Action Cam with dynamic live zoom
         const zoomH = THREE.MathUtils.lerp(6.4, 4.8, this.currentLiveZoom) + aspectBoost * 0.6;
         const zoomDist = THREE.MathUtils.lerp(10.2, 7.8, this.currentLiveZoom) + aspectBoost;
         _camTargetPos.set(
           focusX * 0.82 - this.camVelLead.x * 0.2,
           zoomH,
-          u.pos.z + zoomDist
+          u.pos.z + zoomDist * camSideSign
         );
         _camLookAt.set(
           focusX + this.camVelLead.x * 0.75,
           1.05,
-          focusZ - 7.5 + this.camVelLead.z * 0.75
+          focusZ - 7.5 * camSideSign + this.camVelLead.z * 0.75
         );
         targetFov = THREE.MathUtils.lerp(50, 44, this.currentLiveZoom);
         nextZoneLabel = 'Pro';
       } else {
-        // Default 'street_follow': Dynamic Football Live-Zoom Camera (frames both North Goal -17.0 and South Goal +16.0 clearly!)
-        const southBoxBoost = focusZ > 4.0 ? THREE.MathUtils.smoothstep(focusZ, 4.0, 14.5) : 0;
+        // Default 'street_follow': Symmetrical Goal-Favoring Live-Zoom Camera!
+        // Player 1's view favors the North Goal (-17.0); Player 2's view on their device favors the South Goal (+16.0)!
+        const ownHalfBoost =
+          attackingProgressZ < -4.0
+            ? THREE.MathUtils.smoothstep(-attackingProgressZ, 4.0, 14.5)
+            : 0;
         const camHeight =
           THREE.MathUtils.lerp(11.2, 7.3, this.currentLiveZoom) +
-          southBoxBoost * 1.45 +
+          ownHalfBoost * 1.45 +
           aspectBoost * 0.85;
         const camBackDist =
           THREE.MathUtils.lerp(13.8, 9.6, this.currentLiveZoom) +
-          southBoxBoost * 1.85 +
+          ownHalfBoost * 1.85 +
           aspectBoost * 1.1;
 
         const wingAngleOffset =
           Math.abs(focusX) > 5.5 ? Math.sign(focusX) * 1.15 : 0;
 
+        const rawCamZ =
+          focusZ * 0.78 + camBackDist * camSideSign - this.camVelLead.z * 0.2;
+        const clampedCamZ = isGuestPerspective
+          ? Math.max(-25.8, rawCamZ)
+          : Math.min(25.8, rawCamZ);
+
         _camTargetPos.set(
           focusX * 0.68 + wingAngleOffset + this.camVelLead.x * 0.45,
           camHeight,
-          Math.min(25.8, focusZ * 0.78 + camBackDist - this.camVelLead.z * 0.2)
+          clampedCamZ
         );
 
+        const targetGoalZ = isGuestPerspective ? 15.2 : -15.8;
+        const ownBoxLookZ = isGuestPerspective ? -11.2 : 11.2;
+
         const lookZ =
-          focusZ < -7.0
-            ? THREE.MathUtils.lerp(focusZ - 4.8, -15.8, 0.45)
-            : focusZ > 5.5
-            ? THREE.MathUtils.lerp(focusZ - 2.2, 11.2, 0.48)
-            : focusZ - 4.0 + this.camVelLead.z * 0.85;
+          attackingProgressZ > 6.5
+            ? THREE.MathUtils.lerp(
+                focusZ - 4.8 * camSideSign,
+                targetGoalZ,
+                0.48
+              )
+            : attackingProgressZ < -5.5
+            ? THREE.MathUtils.lerp(
+                focusZ - 2.2 * camSideSign,
+                ownBoxLookZ,
+                0.48
+              )
+            : focusZ - 4.2 * camSideSign + this.camVelLead.z * 0.85;
 
         _camLookAt.set(
           focusX * 0.62 + this.camVelLead.x * 0.85,
@@ -5707,7 +6260,11 @@ export class SceneManager {
         targetFov = THREE.MathUtils.lerp(47.0, 41.5, this.currentLiveZoom);
         nextZoneLabel = 'Broadcast';
 
-        targetRoll = THREE.MathUtils.clamp(-this.camVelLead.x * 0.0035, -0.016, 0.016);
+        targetRoll = THREE.MathUtils.clamp(
+          -this.camVelLead.x * 0.0035 * camSideSign,
+          -0.016,
+          0.016
+        );
       }
     }
 

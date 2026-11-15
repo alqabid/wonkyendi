@@ -50,6 +50,7 @@ export interface MultiplayerInputPacket {
   moveZ: number;
   sprint: boolean;
   tackleHeld: boolean;
+  skillDribbleHeld?: boolean;
   shotCharging: boolean;
   shotChargeValue: number;
   action?:
