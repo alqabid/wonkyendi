@@ -702,9 +702,13 @@ export default function App() {
 
   // Smooth, Zero-Lag 60FPS Startup Loader (Updates DOM refs directly in rAF — zero React re-renders while loading!)
   useEffect(() => {
-    if (!showSplashLoader) return;
+    if (!showSplashLoader) {
+      sceneManagerRef.current?.setIntroBallProgress(null);
+      return;
+    }
 
-    sceneManagerRef.current?.setIntroBallProgress(null);
+    // Activate the 3D Black Shadow Cover & 6-Character 3D Showcase in SceneManager while loading!
+    sceneManagerRef.current?.setIntroBallProgress(0.5);
 
     let rafId = 0;
     let fadeTimeoutId = 0;
@@ -745,8 +749,9 @@ export default function App() {
       if (rawT < 1) {
         rafId = window.requestAnimationFrame(tickProgress);
       } else {
-        // Hold briefly at 248 KB / 248 KB so the user sees completion, then smoothly fade into the Title Hub
+        // Hold briefly at 248 KB / 248 KB so the user sees completion, then lift the shadow cover and open the Title Hub!
         fadeTimeoutId = window.setTimeout(() => {
+          sceneManagerRef.current?.setIntroBallProgress(null);
           setIsSplashFadingOut(true);
           unmountTimeoutId = window.setTimeout(() => {
             setShowSplashLoader(false);
@@ -1047,8 +1052,10 @@ export default function App() {
 
         {/* =====================================================================
             1. FRONT UI — CLEAN, COHESIVE SPORTS HUB
+               Remains closed while the startup black-shadow loader is active,
+               then opens smoothly once loading completes!
            ===================================================================== */}
-        {gameState.phase === 'title' && (
+        {gameState.phase === 'title' && (!showSplashLoader || isSplashFadingOut) && (
           <div className="relative z-10 w-full h-full flex items-center justify-center pointer-events-none overflow-hidden">
             <FitStageBox
               designWidth={

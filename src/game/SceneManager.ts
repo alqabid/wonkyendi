@@ -502,17 +502,17 @@ export class SceneManager {
     shadowCanvas.height = 256;
     const sCtx = shadowCanvas.getContext('2d')!;
     const hGrad = sCtx.createLinearGradient(0, 0, 256, 0);
-    hGrad.addColorStop(0, 'rgba(8, 8, 7, 0.92)');
-    hGrad.addColorStop(0.45, 'rgba(10, 10, 9, 0.84)');
-    hGrad.addColorStop(0.75, 'rgba(12, 11, 10, 0.72)');
-    hGrad.addColorStop(1, 'rgba(10, 10, 9, 0.80)');
+    hGrad.addColorStop(0, 'rgba(4, 4, 4, 0.97)');
+    hGrad.addColorStop(0.45, 'rgba(5, 5, 5, 0.93)');
+    hGrad.addColorStop(0.75, 'rgba(7, 7, 6, 0.88)');
+    hGrad.addColorStop(1, 'rgba(5, 5, 5, 0.92)');
     sCtx.fillStyle = hGrad;
     sCtx.fillRect(0, 0, 256, 256);
 
-    const vGrad = sCtx.createRadialGradient(168, 128, 24, 140, 128, 175);
-    vGrad.addColorStop(0, 'rgba(0, 0, 0, 0.0)');
-    vGrad.addColorStop(0.7, 'rgba(6, 6, 5, 0.25)');
-    vGrad.addColorStop(1, 'rgba(4, 4, 4, 0.65)');
+    const vGrad = sCtx.createRadialGradient(168, 128, 20, 140, 128, 170);
+    vGrad.addColorStop(0, 'rgba(0, 0, 0, 0.15)');
+    vGrad.addColorStop(0.65, 'rgba(4, 4, 4, 0.45)');
+    vGrad.addColorStop(1, 'rgba(2, 2, 2, 0.82)');
     sCtx.fillStyle = vGrad;
     sCtx.fillRect(0, 0, 256, 256);
 
@@ -520,7 +520,7 @@ export class SceneManager {
     this.introShadowMat = new THREE.MeshBasicMaterial({
       map: introShadowTex,
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.98,
       depthWrite: false,
       depthTest: true,
     });
@@ -3995,19 +3995,26 @@ export class SceneManager {
 
     if (this.introBallProgress !== null) {
       // 3D STARTUP SHOWCASE:
-      // The distant 3D park & pitch sit behind the dark black shadow curtain at z = 5.05,
+      // The distant 3D park & pitch sit behind the deep black shadow curtain at z = 5.05,
       // while 6 of the actual 3D characters from the game stand right on top of the shadow
       // in full 3D on the right half of the screen!
+      if (this.scene.background instanceof THREE.Color) {
+        this.scene.background.setHex(0x080807);
+      }
+      if (this.scene.fog) {
+        this.scene.fog.color.setHex(0x080807);
+      }
+
       this.introShadowBackdrop.visible = true;
       this.introShadowMat.opacity = THREE.MathUtils.damp(
         this.introShadowMat.opacity,
-        0.96,
+        0.98,
         6.0,
         dt
       );
       this.introStudioLight.intensity = THREE.MathUtils.damp(
         this.introStudioLight.intensity,
-        1.45,
+        1.55,
         6.0,
         dt
       );
@@ -4175,6 +4182,13 @@ export class SceneManager {
     }
 
     // NORMAL TITLE HUB DEMO (Smoothly glides into place after splash loading completes)
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.lerp(new THREE.Color(0x8c8278), Math.min(1, dt * 4.5));
+    }
+    if (this.scene.fog) {
+      this.scene.fog.color.lerp(new THREE.Color(0x8c8278), Math.min(1, dt * 4.5));
+    }
+
     this.introShadowMat.opacity = THREE.MathUtils.damp(
       this.introShadowMat.opacity,
       0,
