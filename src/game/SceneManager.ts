@@ -102,6 +102,7 @@ export class SceneManager {
   private ballOwner: ActorEntity | null = null;
   private ballPickupLockTimer = 0;
   private lastShotOriginDist = 0;
+  private currentShotSaveable = false;
 
   // Two Goals (North Goal at z = -17.0, South Goal at z = +16.0) + 3D Trophy Cup Pedestal
   private northGoalRig!: GoalRig;
@@ -1198,6 +1199,7 @@ export class SceneManager {
     this.ballVel.set(0, 0, 0);
     this.ballSpin = 0;
     this.lastShotOriginDist = 0;
+    this.currentShotSaveable = false;
     this.touchMoveX = 0;
     this.touchMoveZ = 0;
     this.touchSprintHeld = false;
@@ -2424,49 +2426,61 @@ export class SceneManager {
     const distToGoal = Math.hypot(this.ballPos.x, -17.0 - this.ballPos.z);
     this.lastShotOriginDist = distToGoal;
 
-    // Manual Joystick / Directional Aiming:
-    // Requires the player to steer toward a corner with the joystick/keys and dribble into scoring range!
+    // Smart Corner Placement + Manual Joystick Steering:
+    // Steer left/right to pick your corner, or aim automatically toward the open corner away from the keeper!
     let steerX = this.touchMoveX;
     if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) steerX = -1;
     else if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) steerX = 1;
 
-    let aimX = 0;
-    if (Math.abs(steerX) > 0.18) {
-      aimX = THREE.MathUtils.clamp(steerX * 2.05, -2.05, 2.05);
-    } else {
-      // When shooting without steering left/right, aim along the player's body angle toward the middle of the goal
-      const facingDirX = -Math.sin(this.userActor.facingAngle);
-      aimX = THREE.MathUtils.clamp(
-        this.ballPos.x * 0.25 + facingDirX * 1.15,
-        -1.35,
-        1.35
-      );
+    const openCornerX = this.rivalKeeper.pos.x >= 0 ? -1.92 : 1.92;
+    let aimX = openCornerX;
+    if (steerX < -0.2) {
+      aimX = -1.98;
+    } else if (steerX > 0.2) {
+      aimX = 1.98;
     }
 
-    // Long-range shots from far outside the box (>14.5m) have natural dispersion and lower speed so you must work the ball closer
-    if (distToGoal > 14.5) {
-      aimX = aimX * 0.55 + this.rivalKeeper.pos.x * 0.45;
+    // EA FC / eFootball Expected Goals (xG) vs Expected Saves (xS) Probability Model:
+    // - Close range (< 12.0m): High chance to score (~68%-78%), while the keeper still pulls off diving saves ~22%-32% of the time!
+    // - Mid range (12.0m - 16.5m): Balanced ~52%-62% chance to score vs ~38%-48% diving save/catch!
+    // - Long range (> 16.5m, from midfield/own half): Keeper catches/saves ~88% of shots so you can't score effortlessly from far away!
+    let scoreChance = 0.58;
+    if (distToGoal > 16.5) {
+      scoreChance = 0.12;
+      aimX = aimX * 0.65 + this.rivalKeeper.pos.x * 0.35;
+    } else if (distToGoal <= 12.0) {
+      scoreChance =
+        (tuning.level === 1 ? 0.76 : tuning.level === 2 ? 0.68 : 0.62) +
+        (charge > 0.55 ? 0.08 : 0);
+    } else {
+      scoreChance =
+        (tuning.level === 1 ? 0.62 : tuning.level === 2 ? 0.54 : 0.46) +
+        (charge > 0.55 ? 0.07 : 0);
+    }
+
+    this.currentShotSaveable = Math.random() > scoreChance;
+    if (this.currentShotSaveable && distToGoal <= 16.5) {
+      // When the keeper is destined to make a diving catch/save, bring the shot slightly within diving reach
+      aimX = aimX * 0.72 + this.rivalKeeper.pos.x * 0.28;
     }
 
     _vec3A.set(aimX - this.ballPos.x, 0, -17.0 - this.ballPos.z).normalize();
     this.userActor.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
 
     const pStat = this.userActor.powerStat;
-    const rangeFactor = distToGoal > 14.5 ? 0.76 : distToGoal > 11.5 ? 0.9 : 1.0;
+    const rangeFactor = distToGoal > 16.5 ? 0.78 : 1.0;
     const speed =
-      (16.8 + charge * 10.5) *
-      (0.88 + pStat * 0.18) *
+      (18.2 + charge * 11.8) *
+      (0.88 + pStat * 0.2) *
       tuning.userShotSpeedMult *
       rangeFactor;
-    const loft = (1.35 + charge * 1.85) * rangeFactor;
+    const loft = (1.45 + charge * 2.0) * rangeFactor;
 
     this.ballVel.set(_vec3A.x * speed, loft, _vec3A.z * speed);
     this.ballSpin =
-      aimX < -0.35
+      aimX < 0
         ? tuning.finesseCurveSpin * rangeFactor
-        : aimX > 0.35
-        ? -tuning.finesseCurveSpin * rangeFactor
-        : 0;
+        : -tuning.finesseCurveSpin * rangeFactor;
 
     if (charge > 0.65) {
       this.hitstopTimer = 0.04;
@@ -3580,20 +3594,27 @@ export class SceneManager {
     this.lastShotOriginDist = distToGoal;
 
     const steerX = this.remoteP2Input.moveX;
-    let aimX = 0;
-    if (Math.abs(steerX) > 0.18) {
-      aimX = THREE.MathUtils.clamp(steerX * 2.05, -2.05, 2.05);
-    } else {
-      const facingDirX = -Math.sin(this.p2Actor.facingAngle);
-      aimX = THREE.MathUtils.clamp(
-        this.ballPos.x * 0.25 + facingDirX * 1.15,
-        -1.35,
-        1.35
-      );
+    const openCornerX = this.playerKeeper.pos.x >= 0 ? -1.92 : 1.92;
+    let aimX = openCornerX;
+    if (steerX < -0.2) {
+      aimX = -1.98;
+    } else if (steerX > 0.2) {
+      aimX = 1.98;
     }
 
-    if (distToGoal > 14.5) {
-      aimX = aimX * 0.55 + this.playerKeeper.pos.x * 0.45;
+    let scoreChance = 0.58;
+    if (distToGoal > 16.5) {
+      scoreChance = 0.12;
+      aimX = aimX * 0.65 + this.playerKeeper.pos.x * 0.35;
+    } else if (distToGoal <= 12.0) {
+      scoreChance = 0.68 + (charge > 0.55 ? 0.08 : 0);
+    } else {
+      scoreChance = 0.54 + (charge > 0.55 ? 0.07 : 0);
+    }
+
+    this.currentShotSaveable = Math.random() > scoreChance;
+    if (this.currentShotSaveable && distToGoal <= 16.5) {
+      aimX = aimX * 0.72 + this.playerKeeper.pos.x * 0.28;
     }
 
     // P2 shoots at South Goal (z = +16.0)
@@ -3601,21 +3622,19 @@ export class SceneManager {
     this.p2Actor.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
 
     const pStat = this.p2Actor.powerStat;
-    const rangeFactor = distToGoal > 14.5 ? 0.76 : distToGoal > 11.5 ? 0.9 : 1.0;
+    const rangeFactor = distToGoal > 16.5 ? 0.78 : 1.0;
     const speed =
-      (16.8 + charge * 10.5) *
-      (0.88 + pStat * 0.18) *
+      (18.2 + charge * 11.8) *
+      (0.88 + pStat * 0.2) *
       tuning.userShotSpeedMult *
       rangeFactor;
-    const loft = (1.35 + charge * 1.85) * rangeFactor;
+    const loft = (1.45 + charge * 2.0) * rangeFactor;
 
     this.ballVel.set(_vec3A.x * speed, loft, _vec3A.z * speed);
     this.ballSpin =
-      aimX < -0.35
+      aimX < 0
         ? tuning.finesseCurveSpin * rangeFactor
-        : aimX > 0.35
-        ? -tuning.finesseCurveSpin * rangeFactor
-        : 0;
+        : -tuning.finesseCurveSpin * rangeFactor;
     this.shakeIntensity = charge > 0.65 ? 0.22 : 0.1;
 
     soundEngine.playKick(charge);
@@ -4566,8 +4585,10 @@ export class SceneManager {
     }
 
     // 1. Both Goalkeepers (Rival/P2 GK at North z = -16.1, Player/P1 GK at South z = +15.1)
-    // Active Angle-Narrowing & Predictive Shot-Trajectory Diving:
-    // Goalkeepers actively read incoming shots, step off their line to narrow angles, and dive to stop long-range & unplaced shots!
+    // EA FC / eFootball Goalkeeper AI:
+    // - Dynamic angle-narrowing micro-steps when attackers dribble closer
+    // - Balanced Save-vs-Goal probability (both scoring goals AND diving catches/saves happen naturally!)
+    // - Full horizontal diving & lying-down catch posture on the turf (`gk.tackleTimer`)
     const isMultiplayer = this.multiplayerRole !== 'none';
     [
       { gk: this.rivalKeeper, goalZ: -16.1, netZ: -17.0, deflectDirZ: 1, isRivalGk: true },
@@ -4575,17 +4596,23 @@ export class SceneManager {
     ].forEach(({ gk, goalZ, netZ, deflectDirZ, isRivalGk }) => {
       if (!gk) return;
 
-      const maxLateral = 2.25;
+      const trackFactor = isMultiplayer
+        ? 0.62
+        : isRivalGk
+        ? tuning.rivalGkTrackFactor
+        : 0.72;
+      const maxLateral = isMultiplayer
+        ? 2.15
+        : isRivalGk
+        ? tuning.level === 1
+          ? 1.55
+          : 2.12
+        : 2.2;
       const baseReactSpeed = isMultiplayer
-        ? 8.5
+        ? 5.8
         : isRivalGk
-        ? Math.max(7.8, tuning.rivalGkSpeed * 1.65)
-        : 8.8;
-      const baseSaveRadius = isMultiplayer
-        ? 1.48
-        : isRivalGk
-        ? Math.max(1.42, tuning.rivalGkSaveRadius * 1.45)
-        : 1.52;
+        ? tuning.rivalGkSpeed * 1.12
+        : 6.4;
 
       const ballMovingTowardGoal =
         deflectDirZ === 1 ? this.ballVel.z < -2.2 : this.ballVel.z > 2.2;
@@ -4594,98 +4621,148 @@ export class SceneManager {
         !this.pendingPassTarget &&
         ballMovingTowardGoal;
 
-      const isLongRangeShot = isIncomingShot && this.lastShotOriginDist > 14.0;
+      const distZ = Math.abs(netZ - this.ballPos.z);
+      const shouldSaveThisShot =
+        isIncomingShot &&
+        (this.currentShotSaveable || this.lastShotOriginDist > 16.5);
 
       let targetGkX = THREE.MathUtils.clamp(
-        this.ballPos.x * 0.78 + Math.sin(elapsed * 3.4) * 0.16,
+        this.ballPos.x * trackFactor + Math.sin(elapsed * 3.2) * 0.18,
         -maxLateral,
         maxLateral
       );
       let targetGkZ = goalZ;
 
       if (isIncomingShot) {
-        // Predict exact X intersection at the goal line so the keeper dives to the ball's path!
-        const distZ = Math.abs(netZ - this.ballPos.z);
         const speedZ = Math.max(1.0, Math.abs(this.ballVel.z));
         const timeToGoal = THREE.MathUtils.clamp(distZ / speedZ, 0.03, 1.4);
         const predictedX = this.ballPos.x + this.ballVel.x * timeToGoal;
-        targetGkX = THREE.MathUtils.clamp(predictedX, -2.35, 2.35);
-        targetGkZ = goalZ + deflectDirZ * 0.35;
+
+        if (shouldSaveThisShot) {
+          // Keeper reads the shot and dives directly to the interception point!
+          targetGkX = THREE.MathUtils.clamp(predictedX, -2.3, 2.3);
+        } else {
+          // Keeper still dives horizontally toward the shot, but human reaction lag leaves the corner open for a GOAL!
+          targetGkX = THREE.MathUtils.clamp(
+            gk.pos.x * 0.48 + predictedX * 0.52,
+            -1.65,
+            1.65
+          );
+        }
+        targetGkZ = goalZ + deflectDirZ * 0.3;
+
+        // Trigger horizontal goalkeeper dive & lie-down animation (`gk.tackleTimer`) as the shot nears the box!
+        if (distZ < 9.5 && gk.tackleTimer <= 0.15) {
+          gk.tackleTimer = 0.82;
+        }
       } else {
-        // Step out slightly to narrow the shooting angle when an attacker dribbles into the half
         const distFromGoal = Math.abs(this.ballPos.z - goalZ);
-        if (distFromGoal < 13.0) {
+        if (distFromGoal < 12.5) {
           const stepOut = THREE.MathUtils.clamp(
-            (13.0 - distFromGoal) * 0.09,
+            (12.5 - distFromGoal) * 0.075,
             0,
-            1.05
+            0.85
           );
           targetGkZ = goalZ + deflectDirZ * stepOut;
         }
       }
 
-      const activeSpeed = isLongRangeShot
-        ? baseReactSpeed * 1.55
-        : isIncomingShot
-        ? baseReactSpeed * 1.32
+      const activeSpeed = isIncomingShot
+        ? shouldSaveThisShot
+          ? baseReactSpeed * 1.65
+          : baseReactSpeed * 0.95
         : baseReactSpeed;
 
       gk.vel.x = (targetGkX - gk.pos.x) * activeSpeed;
-      gk.vel.z = (targetGkZ - gk.pos.z) * 6.5;
+      gk.vel.z = (targetGkZ - gk.pos.z) * 6.0;
       gk.facingAngle = Math.atan2(
         -(this.ballPos.x - gk.pos.x),
         -(this.ballPos.z - gk.pos.z)
-      );
-
-      // Subtle acrobatic goalkeeper dive tilt when lunging laterally for a shot
-      const lateralLunge = THREE.MathUtils.clamp(gk.vel.x * 0.06, -0.58, 0.58);
-      gk.rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
-        gk.rig.bodyPoseGroup.rotation.z,
-        isIncomingShot ? -lateralLunge : 0,
-        14,
-        dt
       );
 
       const gkDist2D = Math.hypot(
         gk.pos.x - this.ballPos.x,
         gk.pos.z - this.ballPos.z
       );
-      const effectiveSaveRadius = isLongRangeShot
-        ? 2.25
-        : baseSaveRadius;
+
+      // Reach envelope: when shouldSaveThisShot is true, keeper has full outstretched glove reach;
+      // when false (a clinical finish), only a shot hit directly at the keeper's body is blocked!
+      const effectiveSaveRadius = shouldSaveThisShot
+        ? this.lastShotOriginDist > 16.5
+          ? 2.2
+          : 1.48
+        : 0.58;
 
       if (
         gkDist2D < effectiveSaveRadius &&
         this.ballPos.y < 2.35 &&
         isIncomingShot
       ) {
-        // Active Goalkeeper Parry / Save away from danger toward the wings!
-        const parrySide =
-          Math.abs(this.ballPos.x) > 0.3
-            ? Math.sign(this.ballPos.x)
-            : Math.random() > 0.5
-            ? 1
-            : -1;
-        this.ballVel.z = deflectDirZ * (Math.abs(this.ballVel.z) * 0.58 + 7.2);
-        this.ballVel.x = parrySide * (5.5 + Math.random() * 3.5);
-        this.ballVel.y = 2.6;
-        this.ballPickupLockTimer = 0.22;
-        gk.kickTimer = 0.38;
-        this.shakeIntensity = 0.18;
-        soundEngine.playKick(0.78);
-        this.recordImpactCue('gk_save', this.ballPos);
-        this.spawnParticleBurst(
-          this.ballPos,
-          12,
-          [0x38bdf8, 0xf5d08a, 0xf8fafc],
-          3.2
-        );
-        this.syncState({
-          statusBannerText: isRivalGk
-            ? 'GREAT SAVE BY THE GOALKEEPER! DRIBBLE CLOSER TO SCORE!'
-            : 'BRILLIANT SAVE BY YOUR GOALKEEPER!',
-          statusBannerType: isRivalGk ? 'rival_chance' : 'player_chance',
-        });
+        // Goalkeeper lies flat on the turf (`tackleTimer = 1.18`) while catching / parrying the ball!
+        gk.tackleTimer = 1.18;
+        gk.kickTimer = 0.42;
+
+        const shotSpeed = Math.hypot(this.ballVel.x, this.ballVel.z);
+        const isCleanCatch =
+          shotSpeed < 22.0 || this.lastShotOriginDist > 16.0 || Math.random() < 0.55;
+
+        if (isCleanCatch) {
+          // Keeper dives & lies down catching the ball, then clears/distributes it safely out toward a wing!
+          const clearSide = gk.pos.x >= 0 ? 1 : -1;
+          this.ballPos.set(
+            gk.pos.x + clearSide * 0.35,
+            0.26,
+            gk.pos.z + deflectDirZ * 0.55
+          );
+          this.ballVel.set(
+            clearSide * (4.2 + Math.random() * 2.5),
+            2.1,
+            deflectDirZ * (9.5 + Math.random() * 2.5)
+          );
+          this.ballPickupLockTimer = 0.28;
+          this.shakeIntensity = 0.14;
+          soundEngine.playKick(0.68);
+          this.recordImpactCue('gk_save', this.ballPos);
+          this.spawnParticleBurst(
+            this.ballPos,
+            12,
+            [0x38bdf8, 0xf5d08a, 0xf8fafc],
+            2.8
+          );
+          this.syncState({
+            statusBannerText: isRivalGk
+              ? 'DIVING CATCH BY THE GOALKEEPER!'
+              : 'DIVING CATCH BY YOUR GOALKEEPER!',
+            statusBannerType: isRivalGk ? 'rival_chance' : 'player_chance',
+          });
+        } else {
+          // Powerful close-range shot: Diving fingertip parry wide of the posts!
+          const parrySide =
+            Math.abs(this.ballPos.x) > 0.25
+              ? Math.sign(this.ballPos.x)
+              : Math.random() > 0.5
+              ? 1
+              : -1;
+          this.ballVel.z = deflectDirZ * (Math.abs(this.ballVel.z) * 0.55 + 6.8);
+          this.ballVel.x = parrySide * (6.2 + Math.random() * 3.2);
+          this.ballVel.y = 2.8;
+          this.ballPickupLockTimer = 0.24;
+          this.shakeIntensity = 0.18;
+          soundEngine.playKick(0.78);
+          this.recordImpactCue('gk_save', this.ballPos);
+          this.spawnParticleBurst(
+            this.ballPos,
+            12,
+            [0x38bdf8, 0xf5d08a, 0xf8fafc],
+            3.2
+          );
+          this.syncState({
+            statusBannerText: isRivalGk
+              ? 'FINGERTIP DIVING SAVE BY THE GOALKEEPER!'
+              : 'BRILLIANT DIVING SAVE BY YOUR GOALKEEPER!',
+            statusBannerType: isRivalGk ? 'rival_chance' : 'player_chance',
+          });
+        }
       }
     });
 
@@ -4922,6 +4999,8 @@ export class SceneManager {
             this.ballOwner = null;
             this.ballPickupLockTimer = 0.32;
             rival.kickTimer = 0.38;
+            this.lastShotOriginDist = distToSouthGoal;
+            this.currentShotSaveable = Math.random() < 0.52;
 
             const aimSpotX = (Math.random() - 0.5) * 3.4;
             _vec3B.set(aimSpotX - rival.pos.x, 0, 16.0 - rival.pos.z).normalize();
@@ -5069,6 +5148,12 @@ export class SceneManager {
         14,
         0.016
       );
+      rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
+        rig.bodyPoseGroup.rotation.z,
+        0,
+        12,
+        0.016
+      );
       rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
         rig.bodyPoseGroup.position.y,
         0.26,
@@ -5083,7 +5168,49 @@ export class SceneManager {
     }
 
     if (tackleTimer > 0) {
-      // Aggressive Low Slide-Tackle Lunge Pose ("Cut & Slide")
+      if (actor.role === 'keeper') {
+        // Goalkeeper Full-Stretch Horizontal Dive & Lying-Down Catch Pose on the Turf!
+        const diveSign =
+          Math.abs(actor.vel.x) > 0.25
+            ? Math.sign(actor.vel.x)
+            : actor.pos.x >= 0
+            ? 1
+            : -1;
+        // Rotate facing Z axis vs world X depending on North/South keeper orientation
+        const localDiveRoll =
+          (actor.team === 'rival' ? 1 : -1) * diveSign * (Math.PI / 2.12);
+
+        rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
+          rig.bodyPoseGroup.rotation.z,
+          localDiveRoll,
+          18,
+          0.016
+        );
+        rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
+          rig.bodyPoseGroup.rotation.x,
+          0.12,
+          14,
+          0.016
+        );
+        // Leap slightly at start of dive, then lie flat on the turf (y = 0.26) while catching/holding the ball!
+        const targetGroundY = tackleTimer > 0.65 ? 0.46 : 0.24;
+        rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
+          rig.bodyPoseGroup.position.y,
+          targetGroundY,
+          16,
+          0.016
+        );
+        // Both arms stretched overhead catching/parrying the ball
+        rig.leftArm.rotation.x = -2.75;
+        rig.rightArm.rotation.x = -2.75;
+        rig.leftArm.rotation.z = -0.18;
+        rig.rightArm.rotation.z = 0.18;
+        rig.leftLeg.rotation.x = 0.28;
+        rig.rightLeg.rotation.x = -0.22;
+        return;
+      }
+
+      // Outfield Player Aggressive Low Slide-Tackle Lunge Pose ("Cut & Slide")
       rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
         rig.bodyPoseGroup.rotation.x,
         -Math.PI / 3.1,
@@ -5103,16 +5230,34 @@ export class SceneManager {
       return;
     }
 
-    // Smoothly recover upright posture
+    // Smoothly recover upright posture (and reset goalkeeper horizontal dive roll)
+    rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
+      rig.bodyPoseGroup.rotation.z,
+      0,
+      12,
+      0.016
+    );
+    rig.leftArm.rotation.z = THREE.MathUtils.damp(
+      rig.leftArm.rotation.z,
+      actor.role === 'keeper' ? 0.36 : 0,
+      12,
+      0.016
+    );
+    rig.rightArm.rotation.z = THREE.MathUtils.damp(
+      rig.rightArm.rotation.z,
+      actor.role === 'keeper' ? -0.36 : 0,
+      12,
+      0.016
+    );
     rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
       rig.bodyPoseGroup.rotation.x,
-      0,
+      actor.role === 'keeper' ? 0.18 : 0,
       14,
       0.016
     );
     rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
       rig.bodyPoseGroup.position.y,
-      0,
+      actor.role === 'keeper' ? -0.06 : 0,
       14,
       0.016
     );
@@ -5122,6 +5267,14 @@ export class SceneManager {
       rig.leftLeg.rotation.x = 0.35;
       rig.leftArm.rotation.x = -0.6;
       rig.rightArm.rotation.x = 0.6;
+    } else if (actor.role === 'keeper') {
+      // Agile Goalkeeper Ready Crouch & Lateral Shuffle
+      rig.torso.rotation.x = 0.22;
+      const gkShuffle = Math.sin(animPhase * 1.2) * 0.45 * Math.max(0.2, stride);
+      rig.leftLeg.rotation.x = 0.22 + gkShuffle;
+      rig.rightLeg.rotation.x = 0.22 - gkShuffle;
+      rig.leftArm.rotation.x = -0.65 + Math.sin(elapsed * 4) * 0.08;
+      rig.rightArm.rotation.x = -0.65 - Math.sin(elapsed * 4) * 0.08;
     } else {
       rig.torso.rotation.x = stride * 0.14;
       const swing = Math.sin(animPhase) * 0.82 * Math.max(0.25, stride);
