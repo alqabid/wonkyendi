@@ -1,120 +1,326 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <clipPath id="appIconClip">
-      <rect width="512" height="512" rx="108" ry="108" />
+    <!-- Exact SceneManager Sky & Horizon Gradient -->
+    <linearGradient id="skyHorizon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8C8278" />
+      <stop offset="55%" stop-color="#9E8F7C" />
+      <stop offset="100%" stop-color="#786856" />
+    </linearGradient>
+
+    <!-- Exact createPitchTexture Mowed Grass Gradient -->
+    <linearGradient id="pitchTurf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D5A36" />
+      <stop offset="48%" stop-color="#35683F" />
+      <stop offset="100%" stop-color="#1E4426" />
+    </linearGradient>
+
+    <!-- Warm Subsurface Human Skin Gradients (Tanned Caramel & Golden Bronze) -->
+    <radialGradient id="skinMain" cx="38%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#D49566" />
+      <stop offset="65%" stop-color="#C68655" />
+      <stop offset="100%" stop-color="#4A2814" />
+    </radialGradient>
+    <radialGradient id="skinRival" cx="38%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#C28252" />
+      <stop offset="65%" stop-color="#AD6E3F" />
+      <stop offset="100%" stop-color="#3D200E" />
+    </radialGradient>
+
+    <!-- Exact Green Accra Kit (#2E6B47) -->
+    <radialGradient id="greenAccraKit" cx="38%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#3F885E" />
+      <stop offset="62%" stop-color="#2E6B47" />
+      <stop offset="100%" stop-color="#19422A" />
+    </radialGradient>
+
+    <!-- Exact Kumasi Red Kit (#A8383B) -->
+    <radialGradient id="redKumasiKit" cx="38%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#C74B4E" />
+      <stop offset="62%" stop-color="#A8383B" />
+      <stop offset="100%" stop-color="#691D1F" />
+    </radialGradient>
+
+    <!-- 3D Championship Trophy Cup Gold -->
+    <linearGradient id="trophyGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF2B2" />
+      <stop offset="45%" stop-color="#F5C445" />
+      <stop offset="100%" stop-color="#B47B18" />
+    </linearGradient>
+
+    <!-- 3D Soccer Ball -->
+    <radialGradient id="ballMat" cx="36%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="68%" stop-color="#E7E5E4" />
+      <stop offset="100%" stop-color="#78716C" />
+    </radialGradient>
+
+    <clipPath id="iconClip">
+      <rect width="256" height="256" rx="54" />
     </clipPath>
   </defs>
 
-  <g clip-path="url(#appIconClip)">
-    <!-- Top Ghana Red-Gold-Green Sky & Stadium Header -->
-    <rect x="0" y="0" width="512" height="48" fill="#C92A2A" />
-    <rect x="0" y="48" width="512" height="48" fill="#F5C445" />
-    <rect x="0" y="96" width="512" height="48" fill="#1B6B45" />
-    <!-- Iconic Ghana Black Star in Top Center -->
-    <polygon
-      points="256,48 267,71 292,71 272,85 279,108 256,94 233,108 240,85 220,71 245,71"
-      fill="#181715"
-    />
+  <g clip-path="url(#iconClip)">
+    <!-- 1. Dusk Savanna Sky & Park Horizon -->
+    <rect width="256" height="110" fill="url(#skyHorizon)" />
 
-    <!-- In-Game Mowed Green Park Turf Pitch (Exact #3A5F3B & #426A43 Stripes) -->
-    <rect x="0" y="144" width="512" height="74" fill="#3A5F3B" />
-    <rect x="0" y="218" width="512" height="74" fill="#426A43" />
-    <rect x="0" y="292" width="512" height="74" fill="#3A5F3B" />
-    <rect x="0" y="366" width="512" height="74" fill="#426A43" />
-    <rect x="0" y="440" width="512" height="72" fill="#3A5F3B" />
+    <!-- Distant Park Mango & Coconut Palm Silhouettes -->
+    <circle cx="32" cy="84" r="24" fill="#3B5E3C" opacity="0.88" />
+    <circle cx="56" cy="88" r="19" fill="#4A6F48" opacity="0.88" />
+    <circle cx="226" cy="84" r="25" fill="#3B5E3C" opacity="0.88" />
+    <circle cx="202" cy="89" r="18" fill="#4A6F48" opacity="0.88" />
 
-    <!-- White Pitch Chalk Touchline, Center Line & Center Circle -->
-    <line x1="0" y1="146" x2="512" y2="146" stroke="#F5F5F4" stroke-width="6" stroke-opacity="0.85" />
-    <line x1="256" y1="146" x2="256" y2="512" stroke="#F5F5F4" stroke-width="6" stroke-opacity="0.45" />
-    <ellipse cx="256" cy="410" rx="200" ry="68" fill="none" stroke="#F5F5F4" stroke-width="7" stroke-opacity="0.65" />
+    <!-- 2. Mowed Ghanaian Park Pitch with Alternating Stripes & Chalk Lines -->
+    <rect y="94" width="256" height="162" fill="url(#pitchTurf)" />
+    <polygon points="0,112 256,112 256,134 0,134" fill="#3B7346" opacity="0.42" />
+    <polygon points="0,158 256,158 256,186 0,186" fill="#3B7346" opacity="0.42" />
+    <ellipse cx="128" cy="196" rx="84" ry="24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="3" />
+    <line x1="0" y1="196" x2="256" y2="196" stroke="rgba(255,255,255,0.4)" stroke-width="3" />
 
-    <!-- LEFT CHARACTER: Main In-Game Player (#10 Ghana Gold Star Kit) Facing Right in 1v1 -->
-    <g transform="translate(128, 232)">
-      <!-- Contact Shadow -->
-      <ellipse cx="4" cy="212" rx="64" ry="18" fill="#000000" fill-opacity="0.42" />
-      <!-- Legs -->
-      <rect x="-34" y="128" width="28" height="62" rx="13" fill="#4A2C18" />
-      <rect x="10" y="122" width="28" height="62" rx="13" transform="rotate(-18 24 153)" fill="#4A2C18" />
-      <!-- Chunky Two-Tone Sneakers -->
-      <rect x="-42" y="178" width="46" height="28" rx="12" fill="#E6D5A7" stroke="#1C1917" stroke-width="4" />
-      <rect x="16" y="170" width="48" height="28" rx="12" transform="rotate(-12 40 184)" fill="#E6D5A7" stroke="#1C1917" stroke-width="4" />
-      <!-- Green Kit Shorts -->
-      <rect x="-46" y="88" width="92" height="52" rx="16" fill="#2E5A36" />
-      <!-- Sculpted Rounded Torso (#E5B842 Gold Star Kit) -->
-      <rect x="-52" y="-6" width="104" height="108" rx="34" fill="#E5B842" stroke="#1C1917" stroke-width="4" />
-      <!-- Ghana Chest Stripe -->
-      <rect x="-48" y="18" width="96" height="6" fill="#C92A2A" />
-      <rect x="-48" y="24" width="96" height="6" fill="#F5C445" />
-      <rect x="-48" y="30" width="96" height="6" fill="#1B6B45" />
-      <text x="4" y="76" text-anchor="middle" fill="#1C1917" font-family="sans-serif" font-weight="900" font-size="38">10</text>
-      <!-- Left & Right Arms -->
-      <rect x="-72" y="8" width="26" height="68" rx="13" transform="rotate(18 -59 42)" fill="#4A2C18" />
-      <rect x="46" y="4" width="26" height="68" rx="13" transform="rotate(-28 59 38)" fill="#4A2C18" />
-      <!-- Sculpted 3D Head, Ears, Glossy Bead Eyes, Button Nose & Curly Hair -->
-      <circle cx="-56" cy="-64" r="15" fill="#4A2C18" />
-      <circle cx="56" cy="-64" r="15" fill="#4A2C18" />
-      <circle cx="0" cy="-66" r="56" fill="#4A2C18" stroke="#1C1917" stroke-width="4" />
-      <!-- Sculpted Curly Hair Puffs -->
-      <circle cx="-32" cy="-112" r="22" fill="#1C1613" />
-      <circle cx="-8" cy="-120" r="25" fill="#1C1613" />
-      <circle cx="18" cy="-118" r="24" fill="#1C1613" />
-      <circle cx="38" cy="-106" r="20" fill="#1C1613" />
-      <!-- Glossy Bead Eyes & Rounded Button Nose (Facing Right toward Ball) -->
-      <ellipse cx="-10" cy="-68" rx="6" ry="8" fill="#0F0E0D" />
-      <ellipse cx="22" cy="-68" rx="6" ry="8" fill="#0F0E0D" />
-      <circle cx="8" cy="-54" r="10" fill="#6E3B26" />
+    <!-- 3. North Goalpost, Tire Base & Ghana Flag Pole -->
+    <g transform="translate(64, 52)">
+      <line x1="4" y1="4" x2="64" y2="22" stroke="#D6D3D1" stroke-width="1.2" opacity="0.4" />
+      <line x1="64" y1="4" x2="4" y2="22" stroke="#D6D3D1" stroke-width="1.2" opacity="0.4" />
+      <path d="M 4 42 L 4 4 L 64 4 L 64 42" fill="none" stroke="#F5F5F4" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" />
+      <ellipse cx="4" cy="42" rx="7" ry="3" fill="#1C1917" />
+      <ellipse cx="64" cy="42" rx="7" ry="3" fill="#1C1917" />
     </g>
 
-    <!-- RIGHT CHARACTER: Rival In-Game Player (#7 Kumasi Red Kit) Facing Left in 1v1 -->
-    <g transform="translate(384, 232)">
-      <!-- Contact Shadow -->
-      <ellipse cx="-4" cy="212" rx="64" ry="18" fill="#000000" fill-opacity="0.42" />
-      <!-- Legs -->
-      <rect x="-38" y="122" width="28" height="62" rx="13" transform="rotate(18 -24 153)" fill="#3D2314" />
-      <rect x="6" y="128" width="28" height="62" rx="13" fill="#3D2314" />
-      <!-- Chunky Two-Tone Sneakers -->
-      <rect x="-64" y="170" width="48" height="28" rx="12" transform="rotate(12 -40 184)" fill="#292524" stroke="#D6C496" stroke-width="4" />
-      <rect x="-4" y="178" width="46" height="28" rx="12" fill="#292524" stroke="#D6C496" stroke-width="4" />
-      <!-- Dark Kit Shorts -->
-      <rect x="-46" y="88" width="92" height="52" rx="16" fill="#2B2623" />
-      <!-- Sculpted Rounded Torso (#A8383B Red Kumasi Kit) -->
-      <rect x="-52" y="-6" width="104" height="108" rx="34" fill="#A8383B" stroke="#1C1917" stroke-width="4" />
-      <!-- Ghana Chest Stripe -->
-      <rect x="-48" y="18" width="96" height="6" fill="#C92A2A" />
-      <rect x="-48" y="24" width="96" height="6" fill="#F5C445" />
-      <rect x="-48" y="30" width="96" height="6" fill="#1B6B45" />
-      <text x="-4" y="76" text-anchor="middle" fill="#F5D08A" font-family="sans-serif" font-weight="900" font-size="38">7</text>
-      <!-- Left & Right Arms -->
-      <rect x="-72" y="4" width="26" height="68" rx="13" transform="rotate(28 -59 38)" fill="#3D2314" />
-      <rect x="46" y="8" width="26" height="68" rx="13" transform="rotate(-18 59 42)" fill="#3D2314" />
-      <!-- Sculpted 3D Head, Ears, Glossy Bead Eyes, Button Nose & Curly Hair -->
-      <circle cx="-56" cy="-64" r="15" fill="#3D2314" />
-      <circle cx="56" cy="-64" r="15" fill="#3D2314" />
-      <circle cx="0" cy="-66" r="56" fill="#3D2314" stroke="#1C1917" stroke-width="4" />
-      <!-- Sculpted Curly Hair Puffs -->
-      <circle cx="-38" cy="-106" r="20" fill="#1C1613" />
-      <circle cx="-18" cy="-118" r="24" fill="#1C1613" />
-      <circle cx="8" cy="-120" r="25" fill="#1C1613" />
-      <circle cx="32" cy="-112" r="22" fill="#1C1613" />
-      <!-- Glossy Bead Eyes & Rounded Button Nose (Facing Left toward Ball) -->
-      <ellipse cx="-22" cy="-68" rx="6" ry="8" fill="#0F0E0D" />
-      <ellipse cx="10" cy="-68" rx="6" ry="8" fill="#0F0E0D" />
-      <circle cx="-8" cy="-54" r="10" fill="#592F1D" />
+    <!-- Flag Pole & Waving Ghana Flag -->
+    <g transform="translate(22, 42)">
+      <line x1="6" y1="0" x2="6" y2="56" stroke="#78553A" stroke-width="3" stroke-linecap="round" />
+      <rect x="7" y="4" width="26" height="6" fill="#CE1126" />
+      <rect x="7" y="10" width="26" height="6" fill="#FCD116" />
+      <rect x="7" y="16" width="26" height="6" fill="#006B3F" />
+      <polygon points="20,10.5 21.5,15 17.5,12.2 22.5,12.2 18.5,15" fill="#111111" />
     </g>
 
-    <!-- CENTER 1v1 SOCCER BALL BETWEEN THEIR FEET -->
-    <g transform="translate(256, 412)">
-      <ellipse cx="0" cy="48" rx="54" ry="16" fill="#000000" fill-opacity="0.48" />
-      <circle cx="0" cy="0" r="48" fill="#F5F5F4" stroke="#1C1917" stroke-width="5" />
-      <polygon points="0,-20 19,-6 12,16 -12,16 -19,-6" fill="#1C1917" />
-      <polygon points="0,-48 14,-36 -14,-36" fill="#1C1917" />
-      <polygon points="45,-12 33,-25 31,-3" fill="#1C1917" />
-      <polygon points="-45,-12 -31,-3 -33,-25" fill="#1C1917" />
-      <polygon points="28,38 16,25 36,21" fill="#1C1917" />
-      <polygon points="-28,38 -36,21 -16,25" fill="#1C1917" />
+    <!-- 4. Carved Hardwood Stakes Table & 3D Championship Trophy Cup -->
+    <g transform="translate(186, 62)">
+      <rect x="4" y="34" width="5" height="22" fill="#4A301D" />
+      <rect x="39" y="34" width="5" height="22" fill="#4A301D" />
+      <rect x="0" y="30" width="48" height="6" rx="2" fill="#5C3E28" stroke="#291A0E" stroke-width="1.2" />
+      <rect x="6" y="29" width="36" height="5" rx="1" fill="#1B6B45" />
+      <rect x="19" y="29" width="10" height="5" fill="#F5C445" />
+      <rect x="5" y="24" width="11" height="5" rx="1" fill="#84A98C" stroke="#292524" stroke-width="0.8" />
+      <rect x="17" y="24" width="14" height="6" rx="1" fill="#1C1917" />
+      <path d="M 21 24 L 22 14 L 26 14 L 27 24 Z" fill="url(#trophyGold)" />
+      <path d="M 15 4 L 33 4 L 29 16 L 19 16 Z" fill="url(#trophyGold)" stroke="#925E0C" stroke-width="1" />
+      <path d="M 15 6 C 10 6 10 13 17 14 M 33 6 C 38 6 38 13 31 14" fill="none" stroke="url(#trophyGold)" stroke-width="2" />
     </g>
 
-    <!-- Subtle Golden App Icon Border -->
-    <rect width="512" height="512" rx="108" ry="108" fill="none" stroke="#F5D08A" stroke-width="10" stroke-opacity="0.55" />
+    <!-- =======================================================================
+         5. RIVAL 3D HUMAN CHARACTER (#7 IN KUMASI RED KIT — RIGHT SIDE)
+            Smooth 3D Studio Render: Cornrows + Goatee + Tapered Jawline + Lidded Eyes
+         ======================================================================= -->
+    <g transform="translate(132, 48)">
+      <!-- Ground Contact Shadow -->
+      <ellipse cx="48" cy="172" rx="34" ry="9" fill="rgba(0,0,0,0.45)" />
+      <!-- Rival Ground Ring Indicator -->
+      <ellipse cx="48" cy="172" rx="30" ry="7" fill="none" stroke="#E57373" stroke-width="2.5" opacity="0.78" />
+
+      <!-- Left & Right Sculpted Human Legs (Tailored Shorts + Rounded Knee + Muscular Calf Sock + Contoured Moulded Cleats) -->
+      <g transform="rotate(11 37 122)">
+        <!-- Muscular Knee & Calf -->
+        <path d="M 30 132 C 29 138 29 143 30 147 L 43 147 C 44 143 44 138 43 132 Z" fill="url(#skinRival)" />
+        <!-- Sculpted Calf Sock -->
+        <path d="M 29.5 144 C 27.5 151 28.5 158 31 163 L 41.5 163 C 44 158 44.5 151 43.5 144 Z" fill="#A8383B" />
+        <path d="M 29.5 146 Q 36.5 147.5 43.5 146" fill="none" stroke="#F5C445" stroke-width="2.6" />
+        <!-- Moulded Football Boot -->
+        <path d="M 31 161 C 25 162 20 165 20 169 C 20 171 25 171.5 43 171 C 45 168 44 163 41.5 161 Z" fill="#1C1917" stroke="#F5C445" stroke-width="0.9" />
+      </g>
+      <g transform="rotate(-10 59 122)">
+        <path d="M 53 132 C 52 138 52 143 53 147 L 66 147 C 67 143 67 138 66 132 Z" fill="url(#skinRival)" />
+        <path d="M 52.5 144 C 51.5 151 52 158 54.5 163 L 65 163 C 67.5 158 68.5 151 66.5 144 Z" fill="#A8383B" />
+        <path d="M 52.5 146 Q 59.5 147.5 66.5 146" fill="none" stroke="#F5C445" stroke-width="2.6" />
+        <path d="M 54.5 161 C 52 163 51 168 53 171 C 71 171.5 76 171 76 169 C 76 165 71 162 65 161 Z" fill="#1C1917" stroke="#F5C445" stroke-width="0.9" />
+      </g>
+
+      <!-- Tailored Athletic Shorts with Inseam & Curved Leg Openings -->
+      <path d="M 27 104 L 69 104 C 70 116 69 128 67 135 C 61 136.5 55 136 51 134 L 48 121 L 45 134 C 41 136 35 136.5 29 135 C 27 128 26 116 27 104 Z" fill="#2A2623" />
+
+      <!-- Anatomical Bent-Elbow Human Arms, Deltoid Sleeves & Sculpted Hands -->
+      <path d="M 14 76 C 10 86 12 97 16 105 L 25 103 C 24 95 25 85 24 76 Z" fill="url(#skinRival)" />
+      <path d="M 15 103 C 12 108 14 114 19 115 C 24 116 27 111 25 103 Z" fill="url(#skinRival)" />
+      <path d="M 25 60 C 17 63 12 70 10 81 C 15 84 21 84 25 82 L 28 69 Z" fill="url(#redKumasiKit)" />
+
+      <path d="M 82 76 C 86 86 84 97 80 105 L 71 103 C 72 95 71 85 72 76 Z" fill="url(#skinRival)" />
+      <path d="M 81 103 C 84 108 82 114 77 115 C 72 116 69 111 71 103 Z" fill="url(#skinRival)" />
+      <path d="M 71 60 C 79 63 84 70 86 81 C 81 84 75 84 71 82 L 68 69 Z" fill="url(#redKumasiKit)" />
+
+      <!-- Sculpted Human Torso (Sloped Trapezius -> Broad Chest -> Tapered Waist -> Flared Hip Hem) -->
+      <path d="M 40 54 C 33 56 26 58 22 63 C 25 72 26.5 81 27.5 91 C 28 98 26.5 104 26 109 C 26 113 35 115 48 115 C 61 115 70 113 70 109 C 69.5 104 68 98 68.5 91 C 69.5 81 71 72 74 63 C 70 58 63 56 56 54 Z" fill="url(#redKumasiKit)" />
+      <rect x="26.5" y="71" width="43" height="3" fill="#CE1126" />
+      <rect x="26.5" y="74" width="43" height="3" fill="#F5C445" />
+      <rect x="26.5" y="77" width="43" height="3" fill="#1B6B45" />
+      <path d="M 38 55 Q 48 64 58 55" fill="none" stroke="#F5C445" stroke-width="3.2" stroke-linecap="round" />
+      <text x="48" y="100" text-anchor="middle" fill="#FAFAF9" font-family="Arial Black, sans-serif" font-weight="900" font-size="20">7</text>
+
+      <!-- Muscular Human Neck & Chin Shadow -->
+      <path d="M 41 44 L 55 44 L 56.5 57 C 52 60 44 60 39.5 57 Z" fill="url(#skinRival)" />
+      <ellipse cx="48" cy="51" rx="7" ry="3.5" fill="rgba(0,0,0,0.35)" />
+
+      <!-- Hanging Cornrow Braid Tails -->
+      <rect x="31" y="40" width="4" height="13" rx="2" fill="#1A1411" />
+      <rect x="61" y="40" width="4" height="13" rx="2" fill="#1A1411" />
+
+      <!-- Sculpted Human Ears -->
+      <ellipse cx="26.5" cy="31" rx="4.5" ry="7" fill="url(#skinRival)" />
+      <ellipse cx="69.5" cy="31" rx="4.5" ry="7" fill="url(#skinRival)" />
+
+      <!-- Seamless 3D Sculpted Human Head with Tapered Jawline & Chin -->
+      <path d="M 28 24 C 28 9 36 5 48 5 C 60 5 68 9 68 24 C 68 34 65 42 59 48 C 54 53 51 54 48 54 C 45 54 42 53 37 48 C 31 42 28 34 28 24 Z" fill="url(#skinRival)" />
+      <!-- Temple Taper-Fade Shadow -->
+      <path d="M 28.5 23 C 28.5 11 36 6 48 6 C 60 6 67.5 11 67.5 23 C 64 16 58 13 48 13 C 38 13 32 16 28.5 23 Z" fill="#1A1411" opacity="0.32" />
+
+      <!-- Sleek Braided Cornrows -->
+      <g fill="none" stroke="#1A1411" stroke-width="3.6" stroke-linecap="round">
+        <path d="M 32 16 Q 36 6 42 6" />
+        <path d="M 39 14 Q 42 5 47 5" />
+        <path d="M 48 13 Q 48 5 49 5" />
+        <path d="M 57 14 Q 54 5 49 5" />
+        <path d="M 64 16 Q 60 6 54 6" />
+      </g>
+
+      <!-- Expressive Lidded White-Sclera Eyes + Thick Eyebrows (Lineless 3D) -->
+      <ellipse cx="40" cy="27.5" rx="4.8" ry="3.5" fill="#F8FAFC" />
+      <circle cx="39.5" cy="28" r="2.5" fill="#18100C" />
+      <circle cx="40.3" cy="27" r="0.9" fill="#FFFFFF" />
+      <path d="M 34.8 27 Q 40 26.2 45.2 27 L 45.2 23.2 L 34.8 23.2 Z" fill="#AD6E3F" />
+      <path d="M 35.2 27 Q 40 26.3 44.8 27" fill="none" stroke="#1A100B" stroke-width="0.9" stroke-linecap="round" />
+
+      <ellipse cx="56" cy="27.5" rx="4.8" ry="3.5" fill="#F8FAFC" />
+      <circle cx="55.5" cy="28" r="2.5" fill="#18100C" />
+      <circle cx="56.3" cy="27" r="0.9" fill="#FFFFFF" />
+      <path d="M 50.8 27 Q 56 26.2 61.2 27 L 61.2 23.2 L 50.8 23.2 Z" fill="#AD6E3F" />
+      <path d="M 51.2 27 Q 56 26.3 60.8 27" fill="none" stroke="#1A100B" stroke-width="0.9" stroke-linecap="round" />
+
+      <path d="M 34 21 Q 39.5 19.2 44.8 20.6" fill="none" stroke="#1A1411" stroke-width="2.8" stroke-linecap="round" />
+      <path d="M 62 21 Q 56.5 19.2 51.2 20.6" fill="none" stroke="#1A1411" stroke-width="2.8" stroke-linecap="round" />
+
+      <!-- Single Smooth 3D Nose, Full Lips & Goatee -->
+      <ellipse cx="48" cy="35.2" rx="4.8" ry="2.2" fill="rgba(0,0,0,0.28)" />
+      <path d="M 48 27 C 46 27 44.5 31 43 33.5 C 42.2 35 43.2 36.5 45.2 36.5 C 46.5 36.5 47.2 37 48 37 C 48.8 37 49.5 36.5 50.8 36.5 C 52.8 36.5 53.8 35 53 33.5 C 51.5 31 50 27 48 27 Z" fill="#B85D43" />
+      <circle cx="47.4" cy="34.2" r="1.2" fill="rgba(255,255,255,0.28)" />
+      <path d="M 41.5 41.5 Q 48 39 54.5 41.5" fill="none" stroke="#1A1411" stroke-width="1.6" stroke-linecap="round" />
+      <path d="M 42.5 43 Q 48 45.5 53.5 43" fill="none" stroke="#7C3A2D" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M 41.5 48 Q 48 53.2 54.5 48 Q 53 54 48 54 Q 43 54 41.5 48 Z" fill="#1A1411" />
+    </g>
+
+    <!-- =======================================================================
+         6. MAIN 3D HUMAN CHARACTER (#10 NII KUDUS IN GREEN ACCRA KIT — LEFT SIDE)
+            Smooth 3D Studio Render: High Curls Fade + Goatee + Lidded Eyes
+         ======================================================================= -->
+    <g transform="translate(22, 42)">
+      <!-- Ground Contact Shadow -->
+      <ellipse cx="52" cy="182" rx="38" ry="10" fill="rgba(0,0,0,0.52)" />
+      <!-- Active Controlled Player Gold Ring Indicator -->
+      <ellipse cx="52" cy="182" rx="35" ry="8.5" fill="none" stroke="#F5D08A" stroke-width="3" opacity="0.95" />
+
+      <!-- Floating Champagne Gold Crown Halo -->
+      <ellipse cx="52" cy="-2" rx="17" ry="4.5" fill="none" stroke="#FDE68A" stroke-width="3" />
+
+      <!-- Left & Right Dynamic Stepping Human Legs (Tailored Shorts + Rounded Knee + Muscular Calf Sock + White Moulded Cleats) -->
+      <g transform="rotate(-11 39 128)">
+        <path d="M 31 139 C 30 145 30 150 31 154 L 45 154 C 46 150 46 145 45 139 Z" fill="url(#skinMain)" />
+        <path d="M 30.5 151 C 28.5 158 29.5 166 32 171 L 43.5 171 C 46 166 46.5 158 45.5 151 Z" fill="#2E6B47" />
+        <path d="M 30.5 153 Q 38 154.5 45.5 153" fill="none" stroke="#F5D08A" stroke-width="2.8" />
+        <path d="M 32 169 C 26 170 21 173 21 177.5 C 21 179.5 26 180 45 179.5 C 47 176.5 46 171 43.5 169 Z" fill="#F5F5F4" />
+      </g>
+      <g transform="rotate(14 64 128)">
+        <path d="M 57 139 C 56 145 56 150 57 154 L 71 154 C 72 150 72 145 71 139 Z" fill="url(#skinMain)" />
+        <path d="M 56.5 151 C 55.5 158 56 166 58.5 171 L 70 171 C 72.5 166 73.5 158 71.5 151 Z" fill="#2E6B47" />
+        <path d="M 56.5 153 Q 64 154.5 71.5 153" fill="none" stroke="#F5D08A" stroke-width="2.8" />
+        <path d="M 58.5 169 C 56 171 55 176.5 57 179.5 C 76 180 81 179.5 81 177.5 C 81 173 76 170 70 169 Z" fill="#F5F5F4" />
+      </g>
+
+      <!-- Tailored Khaki Football Shorts with Inseam & Curved Leg Openings -->
+      <path d="M 29 110 L 75 110 C 76 122 75 135 73 142 C 66 143.5 60 143 55 141 L 52 127 L 49 141 C 44 143 38 143.5 31 142 C 29 135 28 122 29 110 Z" fill="#C8B99E" />
+
+      <!-- Anatomical Bent-Elbow Human Arms, Deltoid Sleeves & Sculpted Hands -->
+      <path d="M 15 80 C 11 91 13 102 17 111 L 26 109 C 25 100 26 90 25 80 Z" fill="url(#skinMain)" />
+      <path d="M 16 109 C 13 114 15 120 20 121 C 25 122 28 117 26 109 Z" fill="url(#skinMain)" />
+      <path d="M 27 62 C 18 65 13 73 11 85 C 16 88 22 88 27 86 L 30 72 Z" fill="url(#greenAccraKit)" />
+
+      <path d="M 89 80 C 93 91 91 102 87 111 L 78 109 C 79 100 78 90 79 80 Z" fill="url(#skinMain)" />
+      <path d="M 88 109 C 91 114 89 120 84 121 C 79 122 76 117 78 109 Z" fill="url(#skinMain)" />
+      <path d="M 77 62 C 86 65 91 73 93 85 C 88 88 82 88 77 86 L 74 72 Z" fill="url(#greenAccraKit)" />
+
+      <!-- Sculpted Human Torso in Green Accra Kit (#10) (Sloped Trapezius -> Broad Chest -> Tapered Waist -> Flared Hip Hem) -->
+      <path d="M 43 55 C 36 57 28 60 24 65 C 27 74 28.5 85 29.5 96 C 30 103 28.5 110 28 115 C 28 119 38 121 52 121 C 66 121 76 119 76 115 C 75.5 110 74 103 74.5 96 C 75.5 85 77 74 80 65 C 76 60 68 57 61 55 Z" fill="url(#greenAccraKit)" />
+      <rect x="28.5" y="74" width="47" height="3.2" fill="#CE1126" />
+      <rect x="28.5" y="77.2" width="47" height="3.2" fill="#F5C445" />
+      <rect x="28.5" y="80.4" width="47" height="3.2" fill="#1B6B45" />
+      <path d="M 40 57 Q 52 66 64 57" fill="none" stroke="#F5D08A" stroke-width="3.5" stroke-linecap="round" />
+      <text x="52" y="105" text-anchor="middle" fill="#FAFAF9" font-family="Arial Black, sans-serif" font-weight="900" font-size="21">10</text>
+
+      <!-- Muscular Human Neck & Chin Shadow -->
+      <path d="M 44.5 45 L 59.5 45 L 61 58 C 56 61 48 61 43 58 Z" fill="url(#skinMain)" />
+      <ellipse cx="52" cy="52" rx="7.5" ry="3.8" fill="rgba(0,0,0,0.35)" />
+
+      <!-- Sculpted Human Ears -->
+      <ellipse cx="28.5" cy="32" rx="4.8" ry="7.5" fill="url(#skinMain)" />
+      <ellipse cx="75.5" cy="32" rx="4.8" ry="7.5" fill="url(#skinMain)" />
+
+      <!-- Seamless 3D Sculpted Human Head with Tapered Jawline & Rounded Chin -->
+      <path d="M 30 25 C 30 9 39 5 52 5 C 65 5 74 9 74 25 C 74 36 71 44 64 50 C 59 55 55 56 52 56 C 49 56 45 55 40 50 C 33 44 30 36 30 25 Z" fill="url(#skinMain)" />
+      <!-- Temple Taper-Fade Shadow -->
+      <path d="M 30.5 24 C 30.5 11 39 6 52 6 C 65 6 73.5 11 73.5 24 C 70 16 63 13 52 13 C 41 13 34 16 30.5 24 Z" fill="#1A1411" opacity="0.32" />
+
+      <!-- High Skin-Fade with Tight Textured Curls on Crown (Reference Images 1 & 2) -->
+      <g fill="#1A1411">
+        <path d="M 32 18 C 34 8 42 4 52 4 C 62 4 70 8 72 18 C 65 13 59 12 52 12 C 45 12 39 13 32 18 Z" />
+        <circle cx="37" cy="11" r="5.5" />
+        <circle cx="44" cy="8" r="6.2" />
+        <circle cx="52" cy="7" r="6.5" />
+        <circle cx="60" cy="8" r="6.2" />
+        <circle cx="67" cy="11" r="5.5" />
+      </g>
+
+      <!-- Expressive Lidded White-Sclera Eyes + Thick Eyebrows (Lineless 3D) -->
+      <ellipse cx="43.5" cy="28" rx="5" ry="3.7" fill="#F8FAFC" />
+      <circle cx="44" cy="28.5" r="2.6" fill="#18100C" />
+      <circle cx="44.8" cy="27.5" r="0.9" fill="#FFFFFF" />
+      <path d="M 38 27.5 Q 43.5 26.6 49 27.5 L 49 23.5 L 38 23.5 Z" fill="#C68655" />
+      <path d="M 38.5 27.5 Q 43.5 26.7 48.5 27.5" fill="none" stroke="#1A100B" stroke-width="0.95" stroke-linecap="round" />
+
+      <ellipse cx="60.5" cy="28" rx="5" ry="3.7" fill="#F8FAFC" />
+      <circle cx="60" cy="28.5" r="2.6" fill="#18100C" />
+      <circle cx="60.8" cy="27.5" r="0.9" fill="#FFFFFF" />
+      <path d="M 55 27.5 Q 60.5 26.6 66 27.5 L 66 23.5 L 55 23.5 Z" fill="#C68655" />
+      <path d="M 55.5 27.5 Q 60.5 26.7 65.5 27.5" fill="none" stroke="#1A100B" stroke-width="0.95" stroke-linecap="round" />
+
+      <path d="M 37.5 21.2 Q 43.5 19.2 48.8 20.8" fill="none" stroke="#1A1411" stroke-width="3" stroke-linecap="round" />
+      <path d="M 66.5 21.2 Q 60.5 19.2 55.2 20.8" fill="none" stroke="#1A1411" stroke-width="3" stroke-linecap="round" />
+
+      <!-- Single Smooth 3D Sculpted Nose, Full Lips & Goatee -->
+      <ellipse cx="52" cy="36.2" rx="5" ry="2.4" fill="rgba(0,0,0,0.28)" />
+      <path d="M 52 27.5 C 49.8 27.5 48.2 31.8 46.5 34.5 C 45.6 36.2 46.8 37.8 49 37.8 C 50.4 37.8 51.2 38.3 52 38.3 C 52.8 38.3 53.6 37.8 55 37.8 C 57.2 37.8 58.4 36.2 57.5 34.5 C 55.8 31.8 54.2 27.5 52 27.5 Z" fill="#C46048" />
+      <circle cx="51.3" cy="35.2" r="1.3" fill="rgba(255,255,255,0.3)" />
+      <path d="M 45.2 43 Q 52 40.5 58.8 43" fill="none" stroke="#1A1411" stroke-width="1.6" stroke-linecap="round" />
+      <path d="M 46.2 44.5 Q 52 47 57.8 44.5" fill="none" stroke="#7C3A2D" stroke-width="2.4" stroke-linecap="round" />
+      <path d="M 45 49.5 Q 52 54.8 59 49.5 Q 57.5 56 52 56 Q 46.5 56 45 49.5 Z" fill="#1A1411" />
+    </g>
+
+    <!-- =======================================================================
+         7. 3D SOCCER BALL BETWEEN THEIR FEET ON THE PITCH
+         ======================================================================= -->
+    <g transform="translate(128, 214)">
+      <ellipse cx="0" cy="18" rx="22" ry="6" fill="rgba(0,0,0,0.55)" />
+      <circle cx="0" cy="0" r="19" fill="url(#ballMat)" stroke="#1C1917" stroke-width="1.8" />
+      <polygon points="0,-7 6.5,-2 4,5.5 -4,5.5 -6.5,-2" fill="#18181B" />
+      <polygon points="0,-19 5,-14 -5,-14" fill="#18181B" />
+      <polygon points="18,-4 13,-9 14,2" fill="#18181B" />
+      <polygon points="-18,-4 -13,-9 -14,2" fill="#18181B" />
+      <polygon points="10,16 5,11 13,9" fill="#18181B" />
+      <polygon points="-10,16 -5,11 -13,9" fill="#18181B" />
+      <line x1="0" y1="-7" x2="0" y2="-14" stroke="#18181B" stroke-width="1.4" />
+      <line x1="6.5" y1="-2" x2="13" y2="-5" stroke="#18181B" stroke-width="1.4" />
+      <line x1="-6.5" y1="-2" x2="-13" y2="-5" stroke="#18181B" stroke-width="1.4" />
+      <line x1="4" y1="5.5" x2="8" y2="11" stroke="#18181B" stroke-width="1.4" />
+      <line x1="-4" y1="5.5" x2="-8" y2="11" stroke="#18181B" stroke-width="1.4" />
+    </g>
   </g>
+
+  <!-- Warm Champagne Gold App Icon Frame Border -->
+  <rect x="3" y="3" width="250" height="250" rx="52" fill="none" stroke="#F5D08A" stroke-width="5" opacity="0.65" />
 </svg>

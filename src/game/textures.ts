@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { JerseyPreset } from './types';
+import {
+  JerseyPreset,
+  HumanHairStyle,
+  HumanFacialHair,
+} from './types';
 
 export function createToonGradientMap(): THREE.DataTexture {
   const colors = new Uint8Array([85, 155, 215, 255]);
@@ -661,3 +665,336 @@ export function createConcreteGutterTexture(maxAnisotropy: number = 4): THREE.Ca
   tex.anisotropy = maxAnisotropy;
   return tex;
 }
+
+/**
+ * Generates a 1024x1024 studio-painted PBR human face texture mapped onto the seamless
+ * sculpted 3D head mesh (where u = 0.5 is dead-center on the front face, v = 0.5 is mid-face).
+ * Renders smooth subsurface skin tones, soft temple skin-fade, expressive lidded white-sclera
+ * human eyes with dark irises & catchlights, bold sculpted eyebrows, soft nose/cheek blush,
+ * full human lips, and individual facial hair (clean, goatee, beard, mustache).
+ */
+export function createHumanFaceTexture(
+  skinHex: number,
+  hairStyle: HumanHairStyle,
+  facialHair: HumanFacialHair,
+  playerNumber: number,
+  maxAnisotropy: number = 4
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  const W = 1024;
+  const H = 1024;
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  const baseColor = new THREE.Color(skinHex);
+  const highlightHex = '#' + baseColor.clone().lerp(new THREE.Color(0xffe4c4), 0.18).getHexString();
+  const baseHex = '#' + baseColor.getHexString();
+  const shadowHex = '#' + baseColor.clone().lerp(new THREE.Color(0x2b1508), 0.28).getHexString();
+  const deepShadowHex = '#' + baseColor.clone().lerp(new THREE.Color(0x1f0e05), 0.42).getHexString();
+  const blushHex = '#' + baseColor.clone().lerp(new THREE.Color(0xb84a39), 0.28).getHexString();
+  const upperLipHex = '#' + baseColor.clone().lerp(new THREE.Color(0x5c241d), 0.48).getHexString();
+  const lowerLipHex = '#' + baseColor.clone().lerp(new THREE.Color(0x7c352b), 0.38).getHexString();
+
+  // 1. Seamless Base Skin Fill with Soft Vertical & Frontal Studio Lighting
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, W, H);
+
+  const frontGlow = ctx.createRadialGradient(512, 460, 40, 512, 500, 380);
+  frontGlow.addColorStop(0, highlightHex);
+  frontGlow.addColorStop(0.58, baseHex);
+  frontGlow.addColorStop(1, shadowHex);
+  ctx.fillStyle = frontGlow;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Soft Airbrushed Temple & Back-of-Head Skin-Fade (matching Reference Images 1-4)
+  const fadeGrad = ctx.createLinearGradient(0, 120, 0, 460);
+  fadeGrad.addColorStop(0, 'rgba(22, 17, 14, 0.92)');
+  fadeGrad.addColorStop(0.52, 'rgba(22, 17, 14, 0.45)');
+  fadeGrad.addColorStop(1, 'rgba(22, 17, 14, 0.0)');
+  ctx.fillStyle = fadeGrad;
+  ctx.fillRect(0, 0, W, 460);
+
+  // Carve out clean front forehead hairline arch (u around 0.35..0.65 -> x = 358..666)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(356, 465);
+  ctx.quadraticCurveTo(366, 265, 512, 258);
+  ctx.quadraticCurveTo(658, 265, 668, 465);
+  ctx.closePath();
+  ctx.fillStyle = frontGlow;
+  ctx.fill();
+  ctx.restore();
+
+  // Soft temple fade vignette along the forehead corners
+  [-1, 1].forEach((side) => {
+    const tx = 512 + side * 145;
+    const tGrad = ctx.createRadialGradient(tx, 340, 10, tx, 340, 75);
+    tGrad.addColorStop(0, 'rgba(24, 19, 16, 0.38)');
+    tGrad.addColorStop(1, 'rgba(24, 19, 16, 0)');
+    ctx.fillStyle = tGrad;
+    ctx.beginPath();
+    ctx.arc(tx, 340, 75, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 3. Subtle Warm Cheek & Central Nose Blush (Reference Images 1-4 clay warmth)
+  const noseBlush = ctx.createRadialGradient(512, 555, 8, 512, 555, 68);
+  noseBlush.addColorStop(0, blushHex);
+  noseBlush.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = noseBlush;
+  ctx.beginPath();
+  ctx.arc(512, 555, 68, 0, Math.PI * 2);
+  ctx.fill();
+
+  [-1, 1].forEach((side) => {
+    const cx = 512 + side * 92;
+    const cheekBlush = ctx.createRadialGradient(cx, 545, 5, cx, 545, 55);
+    cheekBlush.addColorStop(0, 'rgba(184, 74, 57, 0.16)');
+    cheekBlush.addColorStop(1, 'rgba(184, 74, 57, 0)');
+    ctx.fillStyle = cheekBlush;
+    ctx.beginPath();
+    ctx.arc(cx, 545, 55, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 4. Expressive Lidded Human Eyes (White Sclera + Dark Iris + Skin Upper Eyelid + Thick Eyebrows)
+  const browTilt = ((playerNumber % 3) - 1) * 0.035;
+  [-1, 1].forEach((side) => {
+    const ex = 512 + side * 74;
+    const ey = 468;
+    const ew = 44;
+    const eh = 31;
+
+    ctx.save();
+    // Subtle orbital socket shadow
+    const sockGrad = ctx.createRadialGradient(ex, ey, ew * 0.4, ex, ey, ew * 1.35);
+    sockGrad.addColorStop(0, 'rgba(35, 16, 8, 0.25)');
+    sockGrad.addColorStop(1, 'rgba(35, 16, 8, 0)');
+    ctx.fillStyle = sockGrad;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, ew * 1.35, eh * 1.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clip to smooth almond/oval eye aperture
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, ew, eh, 0, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Crisp warm-white sclera with soft top shadow from the upper eyelid
+    const scleraGrad = ctx.createLinearGradient(ex, ey - eh, ex, ey + eh);
+    scleraGrad.addColorStop(0, '#D6D3D1');
+    scleraGrad.addColorStop(0.38, '#FAF8F5');
+    scleraGrad.addColorStop(1, '#F5F5F4');
+    ctx.fillStyle = scleraGrad;
+    ctx.fillRect(ex - ew - 4, ey - eh - 4, ew * 2 + 8, eh * 2 + 8);
+
+    // Large Dark Brown / Black Iris & Pupil (centered slightly inward for focused gaze)
+    const ix = ex - side * 3;
+    const iy = ey + 2;
+    const ir = 21;
+    const irisGrad = ctx.createRadialGradient(ix - 3, iy - 3, 2, ix, iy, ir);
+    irisGrad.addColorStop(0, '#090706');
+    irisGrad.addColorStop(0.55, '#1C130E');
+    irisGrad.addColorStop(0.88, '#2E1E16');
+    irisGrad.addColorStop(1, '#0F0A07');
+    ctx.fillStyle = irisGrad;
+    ctx.beginPath();
+    ctx.arc(ix, iy, ir, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp White Studio Specular Catchlight
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(ix + 6.5, iy - 5.5, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath();
+    ctx.arc(ix - 5.5, iy + 6, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sculpted Skin-Toned Upper Eyelid Resting Over the Top of the Eye (exact Reference Images 1-4 look!)
+    const lidGrad = ctx.createLinearGradient(ex, ey - eh, ex, ey + 2);
+    lidGrad.addColorStop(0, shadowHex);
+    lidGrad.addColorStop(0.75, baseHex);
+    lidGrad.addColorStop(1, deepShadowHex);
+    ctx.fillStyle = lidGrad;
+    ctx.beginPath();
+    ctx.moveTo(ex - ew - 6, ey - eh - 6);
+    ctx.lineTo(ex + ew + 6, ey - eh - 6);
+    ctx.lineTo(ex + ew + 6, ey - 3);
+    ctx.quadraticCurveTo(ex, ey - 8, ex - ew - 6, ey - 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Clean Dark Upper Lash Line along the eyelid margin
+    ctx.strokeStyle = '#18110D';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(ex - ew - 2, ey - 2.5);
+    ctx.quadraticCurveTo(ex, ey - 7.5, ex + ew + 2, ey - 2.5);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Soft Upper Eyelid Crease Line above the eye
+    ctx.strokeStyle = deepShadowHex;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(ex, ey + 4, ew * 0.95, Math.PI * 1.16, Math.PI * 1.84);
+    ctx.stroke();
+
+    // Soft Lower Eye Rim Shadow
+    ctx.strokeStyle = 'rgba(43, 21, 8, 0.35)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(ex, ey - 2, ew * 0.92, Math.PI * 0.18, Math.PI * 0.82);
+    ctx.stroke();
+
+    // Thick Sculpted Eyebrows (matching Reference Images 1-4)
+    ctx.save();
+    ctx.translate(ex, ey - 52);
+    ctx.rotate(side * (-0.05 + browTilt));
+    ctx.fillStyle = '#181310';
+    ctx.beginPath();
+    ctx.roundRect(-46, -11, 92, 21, 10.5);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // 5. Sculpted Full Human Lips (Upper Lip, Parting Line, Lower Lip & Chin Shadow)
+  const mouthY = 648;
+  // Subtle shadow under lower lip
+  const chinDimple = ctx.createRadialGradient(512, mouthY + 34, 4, 512, mouthY + 34, 34);
+  chinDimple.addColorStop(0, deepShadowHex);
+  chinDimple.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = chinDimple;
+  ctx.beginPath();
+  ctx.ellipse(512, mouthY + 34, 36, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Upper Lip
+  ctx.fillStyle = upperLipHex;
+  ctx.beginPath();
+  ctx.moveTo(462, mouthY + 2);
+  ctx.quadraticCurveTo(486, mouthY - 14, 512, mouthY - 9);
+  ctx.quadraticCurveTo(538, mouthY - 14, 562, mouthY + 2);
+  ctx.quadraticCurveTo(536, mouthY + 8, 512, mouthY + 6);
+  ctx.quadraticCurveTo(488, mouthY + 8, 462, mouthY + 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Lower Lip
+  ctx.fillStyle = lowerLipHex;
+  ctx.beginPath();
+  ctx.moveTo(465, mouthY + 3);
+  ctx.quadraticCurveTo(512, mouthY + 29, 559, mouthY + 3);
+  ctx.quadraticCurveTo(535, mouthY + 7, 512, mouthY + 6);
+  ctx.quadraticCurveTo(489, mouthY + 7, 465, mouthY + 3);
+  ctx.closePath();
+  ctx.fill();
+
+  // Soft Specular Sheen on Lower Lip
+  ctx.strokeStyle = 'rgba(255, 235, 220, 0.24)';
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(492, mouthY + 14);
+  ctx.quadraticCurveTo(512, mouthY + 18, 532, mouthY + 14);
+  ctx.stroke();
+
+  // Dark Mouth Parting Line
+  ctx.strokeStyle = '#23110C';
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(462, mouthY + 2);
+  ctx.quadraticCurveTo(512, mouthY + 7, 562, mouthY + 2);
+  ctx.stroke();
+
+  // 6. Contoured Facial Hair (Goatee, Chinstrap Beard, Mustache, or Clean-Shaven)
+  if (
+    facialHair === 'goatee' ||
+    facialHair === 'beard' ||
+    facialHair === 'mustache'
+  ) {
+    // Sleek Contoured Pencil Mustache arching above the upper lip (Reference Images 2, 3, 4)
+    ctx.strokeStyle = '#181310';
+    ctx.lineWidth = 9.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(454, mouthY - 2);
+    ctx.quadraticCurveTo(482, mouthY - 22, 507, mouthY - 15);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(570, mouthY - 2);
+    ctx.quadraticCurveTo(542, mouthY - 22, 517, mouthY - 15);
+    ctx.stroke();
+
+    // Soul Patch under the lower lip
+    ctx.fillStyle = '#181310';
+    ctx.beginPath();
+    ctx.ellipse(512, mouthY + 30, 11, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (facialHair === 'goatee') {
+    // Sculpted Chin-Cup Goatee (Reference Images 2 & 3)
+    ctx.fillStyle = '#181310';
+    ctx.beginPath();
+    ctx.moveTo(456, mouthY + 42);
+    ctx.quadraticCurveTo(476, mouthY + 84, 512, mouthY + 86);
+    ctx.quadraticCurveTo(548, mouthY + 84, 568, mouthY + 42);
+    ctx.quadraticCurveTo(558, mouthY + 125, 512, mouthY + 128);
+    ctx.quadraticCurveTo(466, mouthY + 125, 456, mouthY + 42);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle fine vertical goatee side connectors
+    ctx.strokeStyle = 'rgba(24, 19, 16, 0.55)';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(456, mouthY + 2);
+    ctx.quadraticCurveTo(452, mouthY + 26, 460, mouthY + 48);
+    ctx.moveTo(568, mouthY + 2);
+    ctx.quadraticCurveTo(572, mouthY + 26, 564, mouthY + 48);
+    ctx.stroke();
+  } else if (facialHair === 'beard') {
+    // Full Sculpted Jawline Chinstrap Beard running from sideburns to chin (Reference Image 4)
+    ctx.fillStyle = '#181310';
+    ctx.beginPath();
+    ctx.moveTo(352, 450);
+    ctx.quadraticCurveTo(372, 640, 445, mouthY + 52);
+    ctx.quadraticCurveTo(480, mouthY + 76, 512, mouthY + 78);
+    ctx.quadraticCurveTo(544, mouthY + 76, 579, mouthY + 52);
+    ctx.quadraticCurveTo(652, 640, 672, 450);
+    ctx.lineTo(692, 450);
+    ctx.quadraticCurveTo(676, 685, 588, mouthY + 115);
+    ctx.quadraticCurveTo(550, mouthY + 145, 512, mouthY + 148);
+    ctx.quadraticCurveTo(474, mouthY + 145, 436, mouthY + 115);
+    ctx.quadraticCurveTo(348, 685, 332, 450);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // If waves_fade hairstyle, paint subtle 360 wave ripples on the top cap of the texture
+  if (hairStyle === 'waves_fade') {
+    ctx.fillStyle = '#181310';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(W, 0);
+    ctx.lineTo(W, 330);
+    ctx.quadraticCurveTo(660, 290, 512, 282);
+    ctx.quadraticCurveTo(364, 290, 0, 330);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+

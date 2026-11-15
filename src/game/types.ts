@@ -177,6 +177,15 @@ export interface JerseyPreset {
   imageUrl?: string;
 }
 
+export type HumanHairStyle =
+  | 'short_curls_fade'
+  | 'cornrows'
+  | 'dreadlocks'
+  | 'afro_fade'
+  | 'waves_fade';
+
+export type HumanFacialHair = 'clean' | 'goatee' | 'beard' | 'mustache';
+
 export interface PlayerProfile {
   id: string;
   name: string;
@@ -195,6 +204,10 @@ export interface PlayerProfile {
   def: number;
   phy: number;
   skillStars: number;
+  skinHex: number;
+  skinColor: string;
+  hairStyle: HumanHairStyle;
+  facialHair: HumanFacialHair;
 }
 
 export type CelebrationMove = 'run' | 'knee_slide' | 'backflip' | 'dance';
@@ -419,6 +432,10 @@ export const GHANA_PLAYERS: PlayerProfile[] = [
     def: 76,
     phy: 88,
     skillStars: 5,
+    skinHex: 0xb87a4b,
+    skinColor: '#B87A4B',
+    hairStyle: 'cornrows',
+    facialHair: 'goatee',
   },
   {
     id: 'asamoah_kofi',
@@ -438,6 +455,10 @@ export const GHANA_PLAYERS: PlayerProfile[] = [
     def: 70,
     phy: 91,
     skillStars: 4,
+    skinHex: 0x9e6236,
+    skinColor: '#9E6236',
+    hairStyle: 'short_curls_fade',
+    facialHair: 'goatee',
   },
   {
     id: 'abedi_kwame',
@@ -457,6 +478,10 @@ export const GHANA_PLAYERS: PlayerProfile[] = [
     def: 72,
     phy: 84,
     skillStars: 5,
+    skinHex: 0xc68b59,
+    skinColor: '#C68B59',
+    hairStyle: 'short_curls_fade',
+    facialHair: 'clean',
   },
   {
     id: 'essien_yaw',
@@ -476,6 +501,10 @@ export const GHANA_PLAYERS: PlayerProfile[] = [
     def: 96,
     phy: 97,
     skillStars: 4,
+    skinHex: 0x7e4826,
+    skinColor: '#7E4826',
+    hairStyle: 'dreadlocks',
+    facialHair: 'beard',
   },
   {
     id: 'partey_thomas',
@@ -495,6 +524,10 @@ export const GHANA_PLAYERS: PlayerProfile[] = [
     def: 94,
     phy: 95,
     skillStars: 4,
+    skinHex: 0xa86b3e,
+    skinColor: '#A86B3E',
+    hairStyle: 'afro_fade',
+    facialHair: 'beard',
   },
 ];
 
@@ -520,6 +553,10 @@ export const KUMASI_UNITED_PLAYERS: PlayerProfile[] = [
     def: 70,
     phy: 85,
     skillStars: 5,
+    skinHex: 0xba7c4d,
+    skinColor: '#BA7C4D',
+    hairStyle: 'dreadlocks',
+    facialHair: 'beard',
   },
   {
     id: 'boateng_kp',
@@ -539,6 +576,10 @@ export const KUMASI_UNITED_PLAYERS: PlayerProfile[] = [
     def: 78,
     phy: 91,
     skillStars: 5,
+    skinHex: 0xc88e5d,
+    skinColor: '#C88E5D',
+    hairStyle: 'short_curls_fade',
+    facialHair: 'goatee',
   },
   {
     id: 'mensah_john',
@@ -558,6 +599,10 @@ export const KUMASI_UNITED_PLAYERS: PlayerProfile[] = [
     def: 94,
     phy: 96,
     skillStars: 4,
+    skinHex: 0x824b28,
+    skinColor: '#824B28',
+    hairStyle: 'cornrows',
+    facialHair: 'beard',
   },
   {
     id: 'amartey_d',
@@ -577,6 +622,10 @@ export const KUMASI_UNITED_PLAYERS: PlayerProfile[] = [
     def: 93,
     phy: 94,
     skillStars: 4,
+    skinHex: 0x965b32,
+    skinColor: '#965B32',
+    hairStyle: 'waves_fade',
+    facialHair: 'mustache',
   },
   {
     id: 'razak_gk',
@@ -596,5 +645,9 @@ export const KUMASI_UNITED_PLAYERS: PlayerProfile[] = [
     def: 92,
     phy: 90,
     skillStars: 3,
+    skinHex: 0xb27445,
+    skinColor: '#B27445',
+    hairStyle: 'cornrows',
+    facialHair: 'goatee',
   },
 ];

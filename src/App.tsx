@@ -206,6 +206,7 @@ function SculptedKitPortalSvg({
   number: number;
   className?: string;
 }) {
+  const isFty = kit.id === 'fty_free_the_youth';
   return (
     <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
       <defs>
@@ -213,6 +214,9 @@ function SculptedKitPortalSvg({
           <stop offset="0%" stopColor="rgba(255,255,255,0.28)" />
           <stop offset="100%" stopColor="rgba(0,0,0,0.22)" />
         </radialGradient>
+        <clipPath id="kitShirtClip">
+          <path d="M36 55 C36 50 46 48 60 48 C74 48 84 50 84 55 L91 74 L79 77 L76 64 L76 92 L44 92 L44 64 L41 77 L29 74 Z" />
+        </clipPath>
       </defs>
 
       {/* Soft Head & Curly Hair Silhouette */}
@@ -233,17 +237,42 @@ function SculptedKitPortalSvg({
       {/* Rounded T-Shirt / Jersey */}
       <path
         d="M36 55 C36 50 46 48 60 48 C74 48 84 50 84 55 L91 74 L79 77 L76 64 L76 92 L44 92 L44 64 L41 77 L29 74 Z"
-        fill={kit.primaryColor}
+        fill={isFty ? '#0E0E0E' : kit.primaryColor}
       />
+
+      {isFty ? (
+        <g clipPath="url(#kitShirtClip)">
+          {/* Rasta gradient background stripes */}
+          <rect x="44" y="48" width="10" height="44" fill="#16A34A" opacity="0.85" />
+          <rect x="54" y="48" width="12" height="44" fill="#FACC15" opacity="0.85" />
+          <rect x="66" y="48" width="11" height="44" fill="#DC2626" opacity="0.85" />
+          {/* Large central FTY red-bordered black star */}
+          <polygon
+            points="60,54 64.5,65 76.5,65 66.8,72.2 70.5,83.8 60,76.8 49.5,83.8 53.2,72.2 43.5,65 55.5,65"
+            fill="#0B0B0B"
+            stroke="#DC2626"
+            strokeWidth="2.4"
+          />
+          {/* Small white-outlined stars */}
+          <polygon
+            points="51,61 52.2,64 55.2,64 52.8,65.8 53.6,68.8 51,67 48.4,68.8 49.2,65.8 46.8,64 49.8,64"
+            fill="#0B0B0B"
+            stroke="#FFFFFF"
+            strokeWidth="0.9"
+          />
+        </g>
+      ) : (
+        <>
+          <rect x="45" y="59" width="30" height="2" fill="#C92A2A" opacity="0.9" />
+          <rect x="45" y="61" width="30" height="2" fill="#F5C445" opacity="0.9" />
+          <rect x="45" y="63" width="30" height="2" fill="#1B6B45" opacity="0.9" />
+        </>
+      )}
+
       <path
         d="M36 55 C36 50 46 48 60 48 C74 48 84 50 84 55 L91 74 L79 77 L76 64 L76 92 L44 92 L44 64 L41 77 L29 74 Z"
         fill="url(#softStudioLight)"
       />
-
-      {/* Subtle Ghana Flag Chest Ribbon */}
-      <rect x="45" y="59" width="30" height="2" fill="#C92A2A" opacity="0.9" />
-      <rect x="45" y="61" width="30" height="2" fill="#F5C445" opacity="0.9" />
-      <rect x="45" y="63" width="30" height="2" fill="#1B6B45" opacity="0.9" />
 
       {/* Cuffed Shorts */}
       <rect x="45" y="91" width="13.5" height="15" rx="3" fill={kit.shortsColor} />
@@ -252,12 +281,15 @@ function SculptedKitPortalSvg({
       {/* Jersey Number */}
       <text
         x="60"
-        y="82"
+        y="84"
         textAnchor="middle"
-        fill={kit.numberColor}
+        fill={isFty ? '#FFFFFF' : kit.numberColor}
+        stroke={isFty ? '#0B0B0B' : 'none'}
+        strokeWidth={isFty ? '1.8' : '0'}
+        paintOrder="stroke"
         fontFamily="'Plus Jakarta Sans', sans-serif"
-        fontWeight="700"
-        fontSize="16"
+        fontWeight="800"
+        fontSize="15"
       >
         {number}
       </text>

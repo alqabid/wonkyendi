@@ -4489,6 +4489,14 @@ export class SceneManager {
       this.ballMesh.scale.setScalar(1.0);
       this.ballMesh.visible = true;
       this.ballShadow.visible = true;
+
+      const dancerCoords: [number, number][] = [
+        [-2.25, -0.35],
+        [2.25, -0.35],
+        [0.0, -1.65],
+      ];
+      let dancerIdx = 0;
+
       for (const a of this.actors) {
         a.rig.group.visible = true;
         a.rig.bodyPoseGroup.position.set(0, 0, 0);
@@ -4498,10 +4506,29 @@ export class SceneManager {
         a.rig.rightArm.rotation.set(0, 0, 0);
         a.rig.leftLeg.rotation.set(0, 0, 0);
         a.rig.rightLeg.rotation.set(0, 0, 0);
+
+        if (a === this.userActor) {
+          a.pos.set(0.0, 0, 4.75);
+          a.facingAngle = Math.PI - 0.06;
+        } else if (a.role === 'keeper') {
+          a.pos.copy(a.homePos);
+          a.facingAngle = a.team === 'player' ? 0 : Math.PI;
+        } else if (a.team === 'player') {
+          const slot = dancerCoords[dancerIdx % dancerCoords.length];
+          dancerIdx += 1;
+          a.pos.set(slot[0], 0, slot[1]);
+          a.facingAngle = Math.PI;
+        } else {
+          a.pos.set(a.homePos.x, 0, Math.min(-5.2, a.homePos.z - 2.5));
+          a.facingAngle = Math.PI;
+        }
+        a.rig.group.position.copy(a.pos);
+        a.rig.group.rotation.y = a.facingAngle;
       }
+
       this.updateActivePlayerVisuals();
       if (this.state.phase === 'title') {
-        this.ballPos.set(0.62, 0.24, 5.82);
+        this.ballPos.set(0.38, 0.24, 5.08);
         this.ballMesh.position.copy(this.ballPos);
         this.ballShadow.position.set(this.ballPos.x, 0.02, this.ballPos.z);
         this.ballShadow.scale.set(1, 1, 1);
@@ -4728,13 +4755,14 @@ export class SceneManager {
     this.ballShadow.visible = true;
     this.ballMesh.scale.setScalar(1.0);
 
-    const swayX = Math.sin(this.titleOrbitAngle * 0.65) * 0.26;
-    const swayY = 1.48 + Math.cos(this.titleOrbitAngle * 0.5) * 0.05;
+    const swayX = Math.sin(this.titleOrbitAngle * 0.55) * 0.14;
+    const swayY = 1.52 + Math.cos(this.titleOrbitAngle * 0.45) * 0.04;
 
+    // 1. Only ONE selected player (wearing the selected jersey, e.g. FTY) stands in the foreground spotlight
     this.userActor.pos.x = THREE.MathUtils.damp(
       this.userActor.pos.x,
-      0.32,
-      6.5,
+      0.0,
+      7.0,
       dt
     );
     this.userActor.pos.y = THREE.MathUtils.damp(
@@ -4745,18 +4773,22 @@ export class SceneManager {
     );
     this.userActor.pos.z = THREE.MathUtils.damp(
       this.userActor.pos.z,
-      5.45,
-      6.5,
+      4.75,
+      7.0,
       dt
     );
 
-    this.ballPos.set(0.62, 0.24, 5.82);
+    this.ballPos.set(
+      this.userActor.pos.x + 0.36,
+      0.24,
+      this.userActor.pos.z + 0.34
+    );
     this.ballMesh.position.copy(this.ballPos);
     this.ballShadow.position.set(this.ballPos.x, 0.02, this.ballPos.z);
 
-    const targetCamX = -0.12 + swayX;
+    const targetCamX = swayX;
     const targetCamY = swayY + aspectExtra * 0.12;
-    const targetCamZ = 9.35 + aspectExtra * 0.85;
+    const targetCamZ = 9.25 + aspectExtra * 0.95;
 
     this.camera.position.x = THREE.MathUtils.damp(
       this.camera.position.x,
@@ -4776,26 +4808,89 @@ export class SceneManager {
       6.0,
       dt
     );
-    this.camera.lookAt(-0.08, 1.04, 2.8);
+    this.camera.lookAt(0.0, 1.02, 2.2);
     this.userActor.facingAngle =
-      Math.PI - 0.12 + Math.sin(elapsed * 0.85) * 0.1;
+      Math.PI - 0.06 + Math.sin(elapsed * 0.85) * 0.06;
+
+    // Reset head/body pose cleanly for all actors before applying Title showcase poses
+    const dancingTeammates = this.actors.filter(
+      (a) => a.team === 'player' && a !== this.userActor && a.role !== 'keeper'
+    );
+    const dancerSlots: [number, number][] = [
+      [-2.15, -0.35],
+      [2.15, -0.35],
+      [0.0, -1.65],
+    ];
 
     for (const a of this.actors) {
       a.rig.group.visible = true;
       a.pos.y = THREE.MathUtils.damp(a.pos.y, 0, 8.0, dt);
       a.animPhase += dt * 2.6;
-      if (a !== this.userActor && a.role !== 'keeper') {
-        // Background 5v5 players actively jogging in warmup circles so no one stands still
+
+      if (a === this.userActor) {
+        // Confident standing hero pose in the foreground
+        a.rig.bodyPoseGroup.position.set(0, 0, 0);
+        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+        a.rig.headGroup.rotation.set(0, Math.sin(elapsed * 0.9) * 0.06, 0);
+        this.animatePlayerLimbs(a, 0.08, elapsed);
+      } else if (a.role === 'keeper') {
+        // Goalkeepers cleanly stay in their respective goals (never blocking the camera or standing hero)
+        a.pos.x = THREE.MathUtils.damp(a.pos.x, a.homePos.x, 6.0, dt);
+        a.pos.z = THREE.MathUtils.damp(a.pos.z, a.homePos.z, 6.0, dt);
+        a.facingAngle = a.team === 'player' ? 0 : Math.PI;
+        a.rig.bodyPoseGroup.position.set(0, 0, 0);
+        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+        this.animatePlayerLimbs(a, 0.25, elapsed);
+      } else if (a.team === 'player') {
+        // Selected jersey (FTY) teammates dancing & grooving in a clean formation around/behind the standing hero
+        const dIdx = Math.max(0, dancingTeammates.indexOf(a));
+        const slot = dancerSlots[dIdx % dancerSlots.length];
+        const grooveX = slot[0] + Math.sin(elapsed * 2.2 + dIdx * 1.4) * 0.55;
+        const grooveZ = slot[1] + Math.cos(elapsed * 2.0 + dIdx * 1.1) * 0.38;
+        a.pos.x = THREE.MathUtils.damp(a.pos.x, grooveX, 5.5, dt);
+        a.pos.z = THREE.MathUtils.damp(a.pos.z, grooveZ, 5.5, dt);
+        a.facingAngle = Math.PI + Math.sin(elapsed * 2.4 + dIdx) * 0.25;
+
+        const bounce = Math.abs(Math.sin(elapsed * 5.8 + dIdx * 1.3)) * 0.14;
+        a.rig.bodyPoseGroup.position.set(0, bounce, 0);
+        a.rig.bodyPoseGroup.rotation.set(
+          0.04,
+          Math.sin(elapsed * 3.0 + dIdx) * 0.18,
+          Math.sin(elapsed * 5.8 + dIdx) * 0.08
+        );
+        a.rig.torso.rotation.x = 0.08;
+        a.rig.torso.position.y = 1.06;
+        a.rig.leftArm.rotation.set(
+          -1.65 + Math.sin(elapsed * 6.2 + dIdx) * 0.45,
+          0,
+          0.35 + Math.cos(elapsed * 6.2 + dIdx) * 0.2
+        );
+        a.rig.rightArm.rotation.set(
+          -1.65 - Math.sin(elapsed * 6.2 + dIdx) * 0.45,
+          0,
+          -0.35 - Math.cos(elapsed * 6.2 + dIdx) * 0.2
+        );
+        a.rig.leftLeg.rotation.x = Math.sin(elapsed * 5.8 + dIdx) * 0.35;
+        a.rig.rightLeg.rotation.x = -Math.sin(elapsed * 5.8 + dIdx) * 0.35;
+        a.rig.headGroup.rotation.set(
+          -0.04,
+          Math.sin(elapsed * 3.0 + dIdx) * 0.14,
+          Math.sin(elapsed * 5.8 + dIdx) * 0.08
+        );
+      } else {
+        // Rival squad warming up further back in the North half (strictly z <= -4.5 so they never crowd the camera)
         const orbit = elapsed * 0.9 + a.number;
-        const targetX = a.homePos.x + Math.sin(orbit) * 1.4;
-        const targetZ = a.homePos.z + Math.cos(orbit) * 1.1;
+        const targetX = THREE.MathUtils.clamp(a.homePos.x + Math.sin(orbit) * 1.6, -9.5, 9.5);
+        const targetZ = THREE.MathUtils.clamp(a.homePos.z - 2.0 + Math.cos(orbit) * 1.2, -13.5, -4.5);
         a.pos.x = THREE.MathUtils.damp(a.pos.x, targetX, 5.5, dt);
         a.pos.z = THREE.MathUtils.damp(a.pos.z, targetZ, 5.5, dt);
         a.facingAngle = Math.atan2(-Math.cos(orbit), Math.sin(orbit));
+        a.rig.bodyPoseGroup.position.set(0, 0, 0);
+        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+        a.rig.headGroup.rotation.set(0, 0, 0);
         this.animatePlayerLimbs(a, 3.2, elapsed);
-      } else {
-        this.animatePlayerLimbs(a, 0.2, elapsed);
       }
+
       a.rig.group.position.copy(a.pos);
       a.rig.group.rotation.y = a.facingAngle;
     }
