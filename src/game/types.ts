@@ -208,6 +208,9 @@ export interface PlayerProfile {
   skinColor: string;
   hairStyle: HumanHairStyle;
   facialHair: HumanFacialHair;
+  hasSunglasses?: boolean;
+  hasDiamondGrillz?: boolean;
+  hasTattoos?: boolean;
 }
 
 export type CelebrationMove = 'run' | 'knee_slide' | 'backflip' | 'dance';
@@ -332,14 +335,15 @@ export const JERSEY_PRESETS: JerseyPreset[] = [
   },
   {
     id: 'green_accra',
-    name: 'Green Kit',
-    shortLabel: 'Green',
-    subtitle: 'Home Kit',
-    primaryColor: '#4F6D44',
-    secondaryColor: '#D9C398',
-    shortsColor: '#A68B61',
-    socksColor: '#E6D5A7',
-    numberColor: '#F5F5F4',
+    name: 'FTY Tank Top',
+    shortLabel: 'FTY Tank',
+    subtitle: 'Free The Youth Tank',
+    primaryColor: '#8B7355',
+    secondaryColor: '#DC2626',
+    shortsColor: '#36322E',
+    socksColor: '#8B7355',
+    numberColor: '#FACC15',
+    imageUrl: '/assets/aistudio/Screenshot_2026-11-15_160427_efc67bb1.png',
   },
   {
     id: 'black_stars_white',
@@ -459,6 +463,7 @@ export const GHANA_PLAYERS: PlayerProfile[] = [
     skinColor: '#9E6236',
     hairStyle: 'short_curls_fade',
     facialHair: 'goatee',
+    hasTattoos: true,
   },
   {
     id: 'abedi_kwame',
@@ -480,8 +485,11 @@ export const GHANA_PLAYERS: PlayerProfile[] = [
     skillStars: 5,
     skinHex: 0xc68b59,
     skinColor: '#C68B59',
-    hairStyle: 'short_curls_fade',
-    facialHair: 'clean',
+    hairStyle: 'dreadlocks',
+    facialHair: 'goatee',
+    hasSunglasses: true,
+    hasDiamondGrillz: true,
+    hasTattoos: true,
   },
   {
     id: 'essien_yaw',
@@ -505,6 +513,9 @@ export const GHANA_PLAYERS: PlayerProfile[] = [
     skinColor: '#7E4826',
     hairStyle: 'dreadlocks',
     facialHair: 'beard',
+    hasSunglasses: true,
+    hasDiamondGrillz: true,
+    hasTattoos: true,
   },
   {
     id: 'partey_thomas',
@@ -557,6 +568,9 @@ export const KUMASI_UNITED_PLAYERS: PlayerProfile[] = [
     skinColor: '#BA7C4D',
     hairStyle: 'dreadlocks',
     facialHair: 'beard',
+    hasSunglasses: true,
+    hasDiamondGrillz: true,
+    hasTattoos: true,
   },
   {
     id: 'boateng_kp',
@@ -580,6 +594,8 @@ export const KUMASI_UNITED_PLAYERS: PlayerProfile[] = [
     skinColor: '#C88E5D',
     hairStyle: 'short_curls_fade',
     facialHair: 'goatee',
+    hasSunglasses: true,
+    hasTattoos: true,
   },
   {
     id: 'mensah_john',
@@ -603,6 +619,8 @@ export const KUMASI_UNITED_PLAYERS: PlayerProfile[] = [
     skinColor: '#824B28',
     hairStyle: 'cornrows',
     facialHair: 'beard',
+    hasDiamondGrillz: true,
+    hasTattoos: true,
   },
   {
     id: 'amartey_d',

@@ -20,6 +20,9 @@ export interface WonkyendiCharacterPortraitProps {
   isKeeper?: boolean;
   pose?: 'clapping' | 'captain' | 'profile_left' | 'front' | 'compact';
   showGhanaStripe?: boolean;
+  hasSunglasses?: boolean;
+  hasDiamondGrillz?: boolean;
+  hasTattoos?: boolean;
   className?: string;
 }
 
@@ -58,6 +61,9 @@ export function WonkyendiGameCharacterSvg({
   isKeeper,
   pose = 'compact',
   showGhanaStripe = true,
+  hasSunglasses = false,
+  hasDiamondGrillz = false,
+  hasTattoos = false,
   className = 'w-full h-full',
 }: WonkyendiCharacterPortraitProps) {
   const numVal = typeof number === 'number' ? number : parseInt(String(number), 10) || 10;
@@ -67,6 +73,7 @@ export function WonkyendiGameCharacterSvg({
     facialHair || FALLBACK_FACIAL_HAIR[Math.abs(numVal) % FALLBACK_FACIAL_HAIR.length];
   const resolvedKeeper = isKeeper ?? numVal === 1;
   const isFtyKit = kitId === 'fty_free_the_youth';
+  const isFtyTank = kitId === 'green_accra' && !resolvedKeeper;
 
   const isCompact = pose === 'compact';
   const viewBox = isCompact ? '26 4 168 212' : '0 0 220 265';
@@ -137,6 +144,14 @@ export function WonkyendiGameCharacterSvg({
           <stop offset="100%" stopColor="#DC2626" />
         </linearGradient>
 
+        {/* Chrome / Platinum Metallic Gradient for Silver Teeth & Diamond Grillz */}
+        <linearGradient id={`wkSilverTooth-${idSuffix}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#CBD5E1" />
+          <stop offset="32%" stopColor="#FFFFFF" />
+          <stop offset="65%" stopColor="#94A3B8" />
+          <stop offset="100%" stopColor="#F8FAFC" />
+        </linearGradient>
+
         {/* Eye Clip Paths so Sclera & Iris sit naturally inside the eye socket */}
         <clipPath id={`wkEyeClipL-${idSuffix}`}>
           <ellipse cx="94.5" cy="57.5" rx="9" ry="6.6" />
@@ -144,9 +159,9 @@ export function WonkyendiGameCharacterSvg({
         <clipPath id={`wkEyeClipR-${idSuffix}`}>
           <ellipse cx="125.5" cy="57.5" rx="9" ry="6.6" />
         </clipPath>
-        {/* Clip Path for anatomical human torso so jersey stripes & stars follow the waist taper & hip flare */}
+        {/* Clip Path for sleek tailored footballer torso */}
         <clipPath id={`wkTorsoClip-${idSuffix}`}>
-          <path d="M 92 108 C 76 112 58 118 48 128 C 54 146 57 166 59 188 C 60 205 56 222 54 236 C 53 244 74 250 110 250 C 146 250 167 244 166 236 C 164 222 160 205 161 188 C 163 166 166 146 172 128 C 162 118 144 112 128 108 Z" />
+          <path d="M 94 108 C 78 112 63 118 55 126 C 60 145 63 165 64 188 C 65 204 62 218 61 232 C 60 239 78 244 110 244 C 142 244 160 239 159 232 C 158 218 155 204 156 188 C 157 165 160 145 165 126 C 157 118 142 112 126 108 Z" />
         </clipPath>
       </defs>
 
@@ -175,198 +190,292 @@ export function WonkyendiGameCharacterSvg({
         )}
 
         {/* =================================================================
-            2. TAILORED FOOTBALL SHORTS & MUSCULAR HUMAN THIGHS (Lower Body)
+            2. TAILORED A-LINE FOOTBALL SHORTS & TONED HUMAN THIGHS
            ================================================================= */}
         <g>
-          {/* Left & Right Muscular Human Upper Thighs */}
+          {/* Left & Right Toned Human Lower Thighs with optional knee/thigh tattoos */}
           <path
-            d="M 64 246 C 63 255 62 262 63 266 L 97 266 C 98 262 98 255 97 246 Z"
+            d="M 67 244 C 66 254 67 262 68 266 L 96 266 C 97 262 97 254 96 244 Z"
             fill={`url(#wkSkinBase-${idSuffix})`}
           />
           <path
-            d="M 123 246 C 122 255 122 262 123 266 L 157 266 C 158 262 157 255 156 246 Z"
+            d="M 124 244 C 123 254 123 262 124 266 L 152 266 C 153 262 154 254 153 244 Z"
             fill={`url(#wkSkinBase-${idSuffix})`}
           />
-          {/* Tailored Athletic Pelvis & Thigh Shorts with Curved Leg Openings & Inseam */}
+          {hasTattoos && (
+            <g stroke="#0F172A" fill="#0F172A" opacity="0.68" strokeLinecap="round">
+              <path d="M 75 256 L 82 262 L 89 256" fill="none" strokeWidth="1.6" />
+              <circle cx="82" cy="259" r="2.2" />
+              <path d="M 131 256 L 138 262 L 145 256" fill="none" strokeWidth="1.6" />
+              <circle cx="138" cy="259" r="2.2" />
+            </g>
+          )}
+          {/* Tailored A-Line Flared Shorts with Crisp Hem Separation */}
           <path
-            d="M 56 232 L 164 232 C 166 244 164 254 161 260 C 148 262 132 262 119 259 L 110 245 L 101 259 C 88 262 72 262 59 260 C 56 254 54 244 56 232 Z"
-            fill={isFtyKit ? '#141413' : '#1E1B18'}
+            d="M 62 230 L 158 230 C 161 242 162 252 158 258 C 145 261 130 261 118 258 L 110 242 L 102 258 C 90 261 75 261 62 258 C 58 252 59 242 62 230 Z"
+            fill={isFtyKit ? '#141413' : kitSecondary}
           />
           <path
-            d="M 56 232 L 164 232 C 166 244 164 254 161 260 C 148 262 132 262 119 259 L 110 245 L 101 259 C 88 262 72 262 59 260 C 56 254 54 244 56 232 Z"
+            d="M 62 230 L 158 230 C 161 242 162 252 158 258 C 145 261 130 261 118 258 L 110 242 L 102 258 C 90 261 75 261 62 258 C 58 252 59 242 62 230 Z"
             fill={`url(#wkKitLight-${idSuffix})`}
           />
         </g>
 
         {/* =================================================================
-            3. ANATOMICAL SCULPTED HUMAN ARMS, BENT ELBOWS, TAPERED FOREARMS
-               & 5-FINGER SCULPTED HUMAN HANDS (Zero rectangular blocks)
+            3. LEAN SCULPTED ARMS, EXPOSED TATTOOED BICEPS & SLENDER 5-FINGER HANDS
            ================================================================= */}
-        {/* LEFT ARM: Rounded Deltoid Sleeve -> Bent Elbow -> Muscular Tapered Forearm -> 5-Finger Hand */}
+        {/* LEFT ARM */}
         <g>
-          {/* Tapered Muscular Left Forearm (curves from elbow at x=31,y=164 to wrist at x=36,y=204) */}
+          {/* Exposed Lower Bicep + Lean Forearm from mid-bicep cuff (y=154) to wrist (y=204) */}
           <path
-            d="M 21 162 C 16 175 20 191 26 204 L 44 202 C 43 189 44 174 42 162 Z"
+            d="M 27 154 C 22 170 24 188 29 204 L 44 202 C 42 188 43 170 46 154 Z"
             fill={resolvedKeeper ? kitPrimary : `url(#wkSkinBase-${idSuffix})`}
           />
           <path
-            d="M 21 162 C 16 175 20 191 26 204 L 44 202 C 43 189 44 174 42 162 Z"
+            d="M 27 154 C 22 170 24 188 29 204 L 44 202 C 42 188 43 170 46 154 Z"
             fill={resolvedKeeper ? `url(#wkKitLight-${idSuffix})` : `url(#wkSkin-${idSuffix})`}
           />
-          {/* Contoured Athletic Wrist Tape / GK Strap */}
+          {hasTattoos && !resolvedKeeper && (
+            <g stroke="#0F172A" strokeLinecap="round" fill="none" opacity="0.76">
+              <path d="M 28 162 L 36 167 L 43 161" strokeWidth="1.8" />
+              <path d="M 26 171 Q 35 176 42 170" strokeWidth="1.6" />
+              <path d="M 27 180 L 34 186 L 42 179" strokeWidth="1.7" />
+              <path d="M 29 190 Q 36 194 42 189" strokeWidth="1.3" />
+              <circle cx="35" cy="175" r="2.2" fill="#0F172A" stroke="none" />
+            </g>
+          )}
+          {/* Slim Wrist Tape / GK Strap */}
           <path
-            d="M 25 198 Q 35 201 44 197 L 45 203 Q 35 207 26 204 Z"
+            d="M 28 199 Q 36 201 44 198 L 45 203 Q 36 206 29 204 Z"
             fill={resolvedKeeper ? '#18181B' : '#F8FAFC'}
           />
-          {/* Sculpted 3D Human Left Hand (Contoured Palm + Thumb + Curled Fingers) */}
+          {/* Slender 5-Finger Sculpted Human Left Hand */}
           <path
-            d="M 25 203 C 21 210 22 221 29 226 C 35 229 44 227 48 221 C 51 215 49 206 44 202 Z"
+            d="M 29 203 C 26 211 26 221 30 227 C 32 228 33 221 34 218 C 35 224 37 229 39 229 C 40 229 41 221 41 218 C 43 224 44 227 46 226 C 48 224 47 215 45 203 Z"
             fill={resolvedKeeper ? '#18181B' : `url(#wkSkinBase-${idSuffix})`}
           />
           <path
-            d="M 25 203 C 21 210 22 221 29 226 C 35 229 44 227 48 221 C 51 215 49 206 44 202 Z"
+            d="M 29 203 C 26 211 26 221 30 227 C 32 228 33 221 34 218 C 35 224 37 229 39 229 C 40 229 41 221 41 218 C 43 224 44 227 46 226 C 48 224 47 215 45 203 Z"
             fill={resolvedKeeper ? `url(#wkKitLight-${idSuffix})` : `url(#wkSkin-${idSuffix})`}
           />
-          {/* Opposable Thumb & Articulated Knuckle/Finger Contours */}
           <path
-            d="M 42 204 C 49 206 53 212 50 217 C 47 220 43 217 41 212 Z"
+            d="M 43 205 C 48 207 51 212 49 216 C 46 218 44 215 42 211 Z"
             fill={resolvedKeeper ? '#27272A' : `url(#wkNose-${idSuffix})`}
             opacity="0.88"
           />
-          <path
-            d="M 28 215 Q 36 218 44 214 M 29 220 Q 37 223 44 219"
-            fill="none"
-            stroke={resolvedKeeper ? '#09090B' : '#3B1D0E'}
-            strokeWidth="1.3"
-            opacity="0.45"
-            strokeLinecap="round"
-          />
         </g>
 
-        {/* RIGHT ARM: Supports either Raised Celebration Pose ('captain', like Reference Image 1) or Natural Athletic Bent-Elbow Pose */}
+        {/* RIGHT ARM: Raised Celebration ('captain') or Natural Slender Athletic Pose */}
         {pose === 'captain' ? (
           <g>
-            {/* Raised Right Forearm Bending Upward from Shoulder Sleeve (Reference Image 1 Celebration) */}
             <path
-              d="M 178 152 C 190 144 198 124 196 98 L 178 98 C 178 120 172 136 164 146 Z"
+              d="M 176 150 C 188 142 195 124 193 98 L 177 98 C 177 120 172 136 164 146 Z"
               fill={resolvedKeeper ? kitPrimary : `url(#wkSkinBase-${idSuffix})`}
             />
             <path
-              d="M 178 152 C 190 144 198 124 196 98 L 178 98 C 178 120 172 136 164 146 Z"
+              d="M 176 150 C 188 142 195 124 193 98 L 177 98 C 177 120 172 136 164 146 Z"
               fill={resolvedKeeper ? `url(#wkKitLight-${idSuffix})` : `url(#wkSkin-${idSuffix})`}
             />
-            {/* Wristband */}
             <path
-              d="M 178 102 Q 187 100 196 102 L 196 96 Q 187 94 178 96 Z"
+              d="M 177 102 Q 185 100 193 102 L 193 96 Q 185 94 177 96 Z"
               fill={resolvedKeeper ? '#18181B' : '#F8FAFC'}
             />
-            {/* Sculpted Power Fist at Top of Raised Forearm */}
             <path
-              d="M 175 97 C 172 88 176 78 186 77 C 196 77 201 86 198 96 Z"
+              d="M 175 97 C 172 88 176 79 185 78 C 194 78 198 86 196 96 Z"
               fill={resolvedKeeper ? '#18181B' : `url(#wkSkinBase-${idSuffix})`}
             />
             <path
-              d="M 175 97 C 172 88 176 78 186 77 C 196 77 201 86 198 96 Z"
+              d="M 175 97 C 172 88 176 79 185 78 C 194 78 198 86 196 96 Z"
               fill={resolvedKeeper ? `url(#wkKitLight-${idSuffix})` : `url(#wkSkin-${idSuffix})`}
             />
             <ellipse
-              cx="181"
+              cx="180"
               cy="89"
-              rx="6"
-              ry="4.2"
+              rx="5.5"
+              ry="4.0"
               fill={resolvedKeeper ? '#27272A' : `url(#wkNose-${idSuffix})`}
               opacity="0.88"
             />
           </g>
         ) : (
           <g>
-            {/* Tapered Muscular Right Forearm (curves from elbow at x=189,y=164 to wrist at x=184,y=204) */}
+            {/* Exposed Lower Bicep + Lean Forearm */}
             <path
-              d="M 199 162 C 204 175 200 191 194 204 L 176 202 C 177 189 176 174 178 162 Z"
+              d="M 193 154 C 198 170 196 188 191 204 L 176 202 C 178 188 177 170 174 154 Z"
               fill={resolvedKeeper ? kitPrimary : `url(#wkSkinBase-${idSuffix})`}
             />
             <path
-              d="M 199 162 C 204 175 200 191 194 204 L 176 202 C 177 189 176 174 178 162 Z"
+              d="M 193 154 C 198 170 196 188 191 204 L 176 202 C 178 188 177 170 174 154 Z"
               fill={resolvedKeeper ? `url(#wkKitLight-${idSuffix})` : `url(#wkSkin-${idSuffix})`}
             />
-            {/* Contoured Athletic Wrist Tape / GK Strap */}
+            {hasTattoos && !resolvedKeeper && (
+              <g stroke="#0F172A" strokeLinecap="round" fill="none" opacity="0.76">
+                <path d="M 192 162 L 184 167 L 177 161" strokeWidth="1.8" />
+                <path d="M 194 171 Q 185 176 178 170" strokeWidth="1.6" />
+                <path d="M 193 180 L 186 186 L 178 179" strokeWidth="1.7" />
+                <path d="M 191 190 Q 184 194 178 189" strokeWidth="1.3" />
+                <circle cx="185" cy="175" r="2.2" fill="#0F172A" stroke="none" />
+              </g>
+            )}
             <path
-              d="M 195 198 Q 185 201 176 197 L 175 203 Q 185 207 194 204 Z"
+              d="M 192 199 Q 184 201 176 198 L 175 203 Q 184 206 191 204 Z"
               fill={resolvedKeeper ? '#18181B' : '#F8FAFC'}
             />
-            {/* Sculpted 3D Human Right Hand (Contoured Palm + Thumb + Curled Fingers) */}
+            {/* Slender 5-Finger Sculpted Human Right Hand */}
             <path
-              d="M 195 203 C 199 210 198 221 191 226 C 185 229 176 227 172 221 C 169 215 171 206 176 202 Z"
+              d="M 191 203 C 194 211 194 221 190 227 C 188 228 187 221 186 218 C 185 224 183 229 181 229 C 180 229 179 221 179 218 C 177 224 176 227 174 226 C 172 224 173 215 175 203 Z"
               fill={resolvedKeeper ? '#18181B' : `url(#wkSkinBase-${idSuffix})`}
             />
             <path
-              d="M 195 203 C 199 210 198 221 191 226 C 185 229 176 227 172 221 C 169 215 171 206 176 202 Z"
+              d="M 191 203 C 194 211 194 221 190 227 C 188 228 187 221 186 218 C 185 224 183 229 181 229 C 180 229 179 221 179 218 C 177 224 176 227 174 226 C 172 224 173 215 175 203 Z"
               fill={resolvedKeeper ? `url(#wkKitLight-${idSuffix})` : `url(#wkSkin-${idSuffix})`}
             />
-            {/* Opposable Thumb & Articulated Knuckle/Finger Contours */}
             <path
-              d="M 178 204 C 171 206 167 212 170 217 C 173 220 177 217 179 212 Z"
+              d="M 177 205 C 172 207 169 212 171 216 C 174 218 176 215 178 211 Z"
               fill={resolvedKeeper ? '#27272A' : `url(#wkNose-${idSuffix})`}
               opacity="0.88"
-            />
-            <path
-              d="M 192 215 Q 184 218 176 214 M 191 220 Q 183 223 176 219"
-              fill="none"
-              stroke={resolvedKeeper ? '#09090B' : '#3B1D0E'}
-              strokeWidth="1.3"
-              opacity="0.45"
-              strokeLinecap="round"
             />
           </g>
         )}
 
         {/* =================================================================
-            4. ANATOMICAL 3D HUMAN TORSO, SLOPED SHOULDERS & DELTOID SLEEVES
-               (Organic chest, narrow waist taper, flared hip hem & 3D cloth folds)
+            4. TAILORED PIXAR FOOTBALLER TORSO & MID-BICEP SHORT SLEEVES
            ================================================================= */}
-        {/* Left & Right Rounded Deltoid Shoulder Sleeves */}
+        {/* Left & Right Tailored Mid-Bicep Short Sleeves (ending cleanly at y=156 above bare tattooed biceps) */}
         <path
-          d="M 52 124 C 36 128 24 142 19 165 C 27 171 37 172 46 169 L 58 144 Z"
-          fill={isFtyKit ? `url(#wkFtyGrad-${idSuffix})` : kitPrimary}
+          d="M 58 122 C 42 126 30 138 25 156 C 32 160 41 160 49 157 L 61 139 Z"
+          fill={
+            isFtyTank
+              ? `url(#wkSkinBase-${idSuffix})`
+              : isFtyKit
+              ? `url(#wkFtyGrad-${idSuffix})`
+              : kitPrimary
+          }
         />
         <path
-          d="M 52 124 C 36 128 24 142 19 165 C 27 171 37 172 46 169 L 58 144 Z"
-          fill={`url(#wkKitLight-${idSuffix})`}
+          d="M 58 122 C 42 126 30 138 25 156 C 32 160 41 160 49 157 L 61 139 Z"
+          fill={isFtyTank ? `url(#wkSkin-${idSuffix})` : `url(#wkKitLight-${idSuffix})`}
         />
         <path
-          d="M 168 124 C 184 128 196 142 201 165 C 193 171 183 172 174 169 L 162 144 Z"
-          fill={isFtyKit ? `url(#wkFtyGrad-${idSuffix})` : kitPrimary}
+          d="M 162 122 C 178 126 190 138 195 156 C 188 160 179 160 171 157 L 159 139 Z"
+          fill={
+            isFtyTank
+              ? `url(#wkSkinBase-${idSuffix})`
+              : isFtyKit
+              ? `url(#wkFtyGrad-${idSuffix})`
+              : kitPrimary
+          }
         />
         <path
-          d="M 168 124 C 184 128 196 142 201 165 C 193 171 183 172 174 169 L 162 144 Z"
-          fill={`url(#wkKitLight-${idSuffix})`}
+          d="M 162 122 C 178 126 190 138 195 156 C 188 160 179 160 171 157 L 159 139 Z"
+          fill={isFtyTank ? `url(#wkSkin-${idSuffix})` : `url(#wkKitLight-${idSuffix})`}
         />
+        {isFtyTank && hasTattoos && (
+          <g stroke="#0F172A" strokeWidth="1.7" strokeLinecap="round" fill="none" opacity="0.72">
+            <path d="M 46 134 Q 36 141 33 153" />
+            <path d="M 49 143 L 38 151" />
+            <path d="M 174 134 Q 184 141 187 153" />
+            <path d="M 171 143 L 182 151" />
+          </g>
+        )}
 
-        {/* Sleeve Trim Cuffs */}
-        <path
-          d="M 20 164 Q 33 170 46 168"
-          fill="none"
-          stroke={isFtyKit ? '#111111' : collarColor}
-          strokeWidth="4.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 200 164 Q 187 170 174 168"
-          fill="none"
-          stroke={isFtyKit ? '#111111' : collarColor}
-          strokeWidth="4.8"
-          strokeLinecap="round"
-        />
+        {/* Mid-Bicep Colored Sleeve Trim Cuffs */}
+        {!isFtyTank && (
+          <>
+            <path
+              d="M 26 155 Q 38 160 49 157"
+              fill="none"
+              stroke={isFtyKit ? '#111111' : collarColor}
+              strokeWidth="4.4"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 194 155 Q 182 160 171 157"
+              fill="none"
+              stroke={isFtyKit ? '#111111' : collarColor}
+              strokeWidth="4.4"
+              strokeLinecap="round"
+            />
+          </>
+        )}
 
-        {/* Sculpted Human Torso Silhouette (Sloped Trapezius -> Broad Pectorals/Lats -> Tapered Waist -> Flared Hip Hem) */}
+        {/* Sleek Tailored Footballer Torso Silhouette */}
         <path
-          d="M 92 108 C 76 112 58 118 48 128 C 54 146 57 166 59 188 C 60 205 56 222 54 236 C 53 244 74 250 110 250 C 146 250 167 244 166 236 C 164 222 160 205 161 188 C 163 166 166 146 172 128 C 162 118 144 112 128 108 Z"
-          fill={isFtyKit ? `url(#wkFtyGrad-${idSuffix})` : kitPrimary}
+          d="M 94 108 C 78 112 63 118 55 126 C 60 145 63 165 64 188 C 65 204 62 218 61 232 C 60 239 78 244 110 244 C 142 244 160 239 159 232 C 158 218 155 204 156 188 C 157 165 160 145 165 126 C 157 118 142 112 126 108 Z"
+          fill={
+            isFtyTank
+              ? '#8B7355'
+              : isFtyKit
+              ? `url(#wkFtyGrad-${idSuffix})`
+              : kitPrimary
+          }
         />
 
         {/* Jersey Pattern & Number Clipped cleanly inside the anatomical torso */}
         <g clipPath={`url(#wkTorsoClip-${idSuffix})`}>
-          {isFtyKit ? (
+          {isFtyTank ? (
+            <g>
+              {/* Realtree Camo Organic Bark & Oak Leaf Patches */}
+              <path d="M 54 134 L 84 126 L 76 154 Z" fill="#5A4632" opacity="0.78" />
+              <path d="M 134 128 L 168 138 L 154 162 Z" fill="#4B5335" opacity="0.76" />
+              <path d="M 62 170 L 96 158 L 88 192 Z" fill="#3D2F22" opacity="0.75" />
+              <path d="M 118 164 L 156 174 L 142 204 Z" fill="#5A4632" opacity="0.78" />
+              <path d="M 56 212 L 94 204 L 84 242 Z" fill="#4B5335" opacity="0.75" />
+              <path d="M 122 214 L 162 208 L 152 246 Z" fill="#3D2F22" opacity="0.72" />
+              {/* Rasta Red-Yellow-Green Tank Armhole Trim */}
+              <path d="M 50 128 Q 57 148 59 166" fill="none" stroke="#DC2626" strokeWidth="5.2" strokeLinecap="round" />
+              <path d="M 52 128 Q 59 148 61 166" fill="none" stroke="#FACC15" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M 54 128 Q 61 148 63 166" fill="none" stroke="#16A34A" strokeWidth="2.4" strokeLinecap="round" />
+              <path d="M 170 128 Q 163 148 161 166" fill="none" stroke="#DC2626" strokeWidth="5.2" strokeLinecap="round" />
+              <path d="M 168 128 Q 161 148 159 166" fill="none" stroke="#FACC15" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M 166 128 Q 159 148 157 166" fill="none" stroke="#16A34A" strokeWidth="2.4" strokeLinecap="round" />
+              {/* 3 Green FTY Stars */}
+              <polygon points="88,136 91,143 98,143 92.5,147 94.5,154 88,150 81.5,154 83.5,147 78,143 85,143" fill="#16A34A" stroke="#DC2626" strokeWidth="1.2" />
+              <polygon points="110,130 114,140 124,140 116,146 119,156 110,150 101,156 104,146 96,140 106,140" fill="#16A34A" stroke="#DC2626" strokeWidth="1.3" />
+              <polygon points="132,136 135,143 142,143 136.5,147 138.5,154 132,150 125.5,154 127.5,147 122,143 129,143" fill="#16A34A" stroke="#DC2626" strokeWidth="1.2" />
+              {/* Bold Yellow / Red / Green FTY Lettering */}
+              <text
+                x="110"
+                y="194"
+                textAnchor="middle"
+                fill="#16A34A"
+                fontFamily="'Archivo Black', sans-serif"
+                fontWeight="900"
+                fontSize="30"
+                transform="translate(2, 3)"
+              >
+                FTY
+              </text>
+              <text
+                x="110"
+                y="194"
+                textAnchor="middle"
+                fill="#FACC15"
+                stroke="#DC2626"
+                strokeWidth="3.5"
+                paintOrder="stroke"
+                fontFamily="'Archivo Black', sans-serif"
+                fontWeight="900"
+                fontSize="30"
+              >
+                FTY
+              </text>
+              <text
+                x="110"
+                y="230"
+                textAnchor="middle"
+                fill="#FACC15"
+                stroke="#DC2626"
+                strokeWidth="2.4"
+                paintOrder="stroke"
+                fontFamily="'Archivo Black', 'Plus Jakarta Sans', sans-serif"
+                fontWeight="900"
+                fontSize="24"
+              >
+                {number}
+              </text>
+            </g>
+          ) : isFtyKit ? (
             <g>
               <rect x="70" y="110" width="12" height="142" fill="#111111" opacity="0.28" />
               <rect x="104" y="110" width="12" height="142" fill="#111111" opacity="0.28" />
@@ -465,7 +574,7 @@ export function WonkyendiGameCharacterSvg({
 
         {/* 3D Studio Lighting Overlay on Sculpted Torso */}
         <path
-          d="M 92 108 C 76 112 58 118 48 128 C 54 146 57 166 59 188 C 60 205 56 222 54 236 C 53 244 74 250 110 250 C 146 250 167 244 166 236 C 164 222 160 205 161 188 C 163 166 166 146 172 128 C 162 118 144 112 128 108 Z"
+          d="M 94 108 C 78 112 63 118 55 126 C 60 145 63 165 64 188 C 65 204 62 218 61 232 C 60 239 78 244 110 244 C 142 244 160 239 159 232 C 158 218 155 204 156 188 C 157 165 160 145 165 126 C 157 118 142 112 126 108 Z"
           fill={`url(#wkKitLight-${idSuffix})`}
         />
 
@@ -486,9 +595,39 @@ export function WonkyendiGameCharacterSvg({
           fill="#1F0E06"
           opacity="0.42"
         />
+        {hasTattoos && (
+          <g stroke="#0F172A" fill="#0F172A" opacity="0.66" strokeLinecap="round">
+            <path d="M 97 109 Q 103 113 107 109" fill="none" strokeWidth="1.4" />
+            <path d="M 114 111 L 118 107 L 122 111 L 118 115 Z" />
+          </g>
+        )}
 
         {/* Athletic V-Neck / Polo Collar */}
-        {isFtyKit ? (
+        {isFtyTank ? (
+          <g>
+            <path
+              d="M 85 113 Q 110 135 135 113"
+              fill="none"
+              stroke="#16A34A"
+              strokeWidth="8.2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 86 113 Q 110 134 134 113"
+              fill="none"
+              stroke="#FACC15"
+              strokeWidth="5.2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 87 113 Q 110 133 133 113"
+              fill="none"
+              stroke="#DC2626"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+          </g>
+        ) : isFtyKit ? (
           <g>
             <path
               d="M 85 112 L 96 128 L 110 122 L 124 128 L 135 112"
@@ -568,287 +707,328 @@ export function WonkyendiGameCharacterSvg({
           />
         </g>
 
-        {/* Seamless 3D Sculpted Human Head with Tapered Jawline & Rounded Chin */}
+        {/* Anatomically Proportioned Adult Human Head with Cheekbone, Gonial Jaw & Chiseled Chin */}
         <path
-          d="M 70 49 C 70 21 86 13 110 13 C 134 13 150 21 150 49 C 150 67 145 83 134 95 C 124 104 117 107 110 107 C 103 107 96 104 86 95 C 75 83 70 67 70 49 Z"
+          d="M 74 48 C 74 22 89 14 110 14 C 131 14 146 22 146 48 C 146 61 144 74 139 85 C 132 97 121 106 110 106 C 99 106 88 97 81 85 C 76 74 74 61 74 48 Z"
           fill={`url(#wkSkinBase-${idSuffix})`}
           filter={`url(#wkSoftShadow-${idSuffix})`}
         />
         <path
-          d="M 70 49 C 70 21 86 13 110 13 C 134 13 150 21 150 49 C 150 67 145 83 134 95 C 124 104 117 107 110 107 C 103 107 96 104 86 95 C 75 83 70 67 70 49 Z"
+          d="M 74 48 C 74 22 89 14 110 14 C 131 14 146 22 146 48 C 146 61 144 74 139 85 C 132 97 121 106 110 106 C 99 106 88 97 81 85 C 76 74 74 61 74 48 Z"
           fill={`url(#wkSkin-${idSuffix})`}
         />
 
-        {/* Airbrushed Temple Taper-Fade Shadow on Upper Sides of Head */}
+        {/* Temple Taper-Fade & Subtle Sub-Malar Cheek Contour */}
         <path
-          d="M 70.5 48 C 70.5 26 86 15 110 15 C 134 15 149.5 26 149.5 48 C 145 35 132 29 110 29 C 88 29 75 35 70.5 48 Z"
+          d="M 74.5 47 C 74.5 26 89 15 110 15 C 131 15 145.5 26 145.5 47 C 141 34 129 29 110 29 C 91 29 79 34 74.5 47 Z"
           fill="#16110E"
           opacity="0.34"
         />
-
-        {/* Soft Warm Cheek Blush & Studio Rim Light */}
-        <ellipse cx="83" cy="69" rx="10" ry="6.5" fill="#D96B52" opacity="0.22" />
-        <ellipse cx="137" cy="69" rx="10" ry="6.5" fill="#D96B52" opacity="0.22" />
         <path
-          d="M 92 24 Q 110 19 128 24"
+          d="M 80 65 Q 84 79 92 86 M 140 65 Q 136 79 128 86"
           fill="none"
-          stroke="rgba(255,255,255,0.16)"
-          strokeWidth="4"
+          stroke="#2A1208"
+          strokeWidth="3.2"
+          opacity="0.16"
           strokeLinecap="round"
         />
 
-        {/* =================================================================
-            6. EXPRESSIVE 3D HUMAN EYES & EYEBROWS
-               (Exact Reference Images 1-4 look: recessed eye socket shadow,
-                crisp white half-moon sclera, large dark iris, specular catchlight,
-                and smooth 3D skin-toned upper eyelid fold—no harsh comic strokes)
-           ================================================================= */}
-        {/* Eye Socket Ambient Shadows */}
-        <ellipse cx="94.5" cy="57.2" rx="10.2" ry="7.6" fill="#2A1308" opacity="0.35" />
-        <ellipse cx="125.5" cy="57.2" rx="10.2" ry="7.6" fill="#2A1308" opacity="0.35" />
+        {/* Subtle T-zone & Cheekbone Specular Highlights */}
+        <ellipse cx="110" cy="40" rx="14" ry="7" fill="rgba(255,236,214,0.14)" />
+        <ellipse cx="87" cy="66" rx="7" ry="3.8" fill="#E2A47E" opacity="0.16" />
+        <ellipse cx="133" cy="66" rx="7" ry="3.8" fill="#E2A47E" opacity="0.16" />
 
-        {/* Left Eye (Clipped Inside Eye Socket) */}
+        {/* =================================================================
+            6. REALISTIC ALMOND HUMAN EYES & FEATHERED EYEBROWS
+           ================================================================= */}
+        {/* Deep Orbital Socket Shading */}
+        <ellipse cx="95" cy="56.5" rx="9.8" ry="6.2" fill="#251006" opacity="0.34" />
+        <ellipse cx="125" cy="56.5" rx="9.8" ry="6.2" fill="#251006" opacity="0.34" />
+
+        {/* Left Eye (Almond aperture, warm ivory sclera, dark umber iris fibers) */}
         <g clipPath={`url(#wkEyeClipL-${idSuffix})`}>
-          {/* Warm-White Sclera with Subtle Top Shadow */}
-          <ellipse cx="94.5" cy="57.5" rx="9" ry="6.6" fill="#F8FAFC" />
-          <ellipse cx="94.5" cy="53" rx="9.5" ry="4" fill="#CBD5E1" opacity="0.55" />
-          {/* Large Rich Dark Brown/Black Iris & Pupil */}
-          <circle cx="95" cy="58.2" r="5" fill="#23140D" />
-          <circle cx="95" cy="58.2" r="2.8" fill="#090605" />
-          {/* Dual Specular Catchlights */}
-          <circle cx="96.8" cy="56.5" r="1.6" fill="#FFFFFF" />
-          <circle cx="93.4" cy="59.8" r="0.75" fill="#FFFFFF" opacity="0.75" />
-          {/* Smooth 3D Skin-Toned Upper Eyelid Resting Across Top Half of Eye */}
+          <ellipse cx="95" cy="56.8" rx="8.2" ry="5.0" fill="#ECE6E0" />
+          <ellipse cx="95" cy="53" rx="8.8" ry="3.2" fill="#9CA3AF" opacity="0.48" />
+          <circle cx="95.4" cy="56.8" r="4.1" fill="#3B2112" />
+          <circle cx="95.4" cy="56.8" r="2.2" fill="#060403" />
+          <circle cx="96.8" cy="55.4" r="1.2" fill="#FFFFFF" opacity="0.9" />
           <path
-            d="M 83 49 L 106 49 L 106 56.8 Q 94.5 55.2 83 56.8 Z"
+            d="M 85 50 L 105 50 L 105 55.6 Q 95 53.6 85 55.6 Z"
             fill={`url(#wkLid-${idSuffix})`}
           />
-          {/* Soft Dark Lash Margin Line */}
           <path
-            d="M 84 56.8 Q 94.5 55.2 105 56.8"
+            d="M 86 55.6 Q 95 53.5 104 55.8"
             fill="none"
-            stroke="#1C100B"
-            strokeWidth="1.5"
+            stroke="#160C07"
+            strokeWidth="1.4"
             strokeLinecap="round"
           />
         </g>
-        {/* Upper Eyelid Crease Line */}
         <path
-          d="M 85.5 51.8 Q 94.5 48.8 103.5 51.8"
+          d="M 86.5 51.8 Q 95 49.2 103.5 51.8"
           fill="none"
-          stroke="#3B1D0E"
-          strokeWidth="1.2"
-          opacity="0.55"
+          stroke="#30160A"
+          strokeWidth="1.0"
+          opacity="0.52"
           strokeLinecap="round"
         />
 
-        {/* Right Eye (Clipped Inside Eye Socket) */}
+        {/* Right Eye */}
         <g clipPath={`url(#wkEyeClipR-${idSuffix})`}>
-          <ellipse cx="125.5" cy="57.5" rx="9" ry="6.6" fill="#F8FAFC" />
-          <ellipse cx="125.5" cy="53" rx="9.5" ry="4" fill="#CBD5E1" opacity="0.55" />
-          <circle cx="125" cy="58.2" r="5" fill="#23140D" />
-          <circle cx="125" cy="58.2" r="2.8" fill="#090605" />
-          <circle cx="126.8" cy="56.5" r="1.6" fill="#FFFFFF" />
-          <circle cx="123.4" cy="59.8" r="0.75" fill="#FFFFFF" opacity="0.75" />
+          <ellipse cx="125" cy="56.8" rx="8.2" ry="5.0" fill="#ECE6E0" />
+          <ellipse cx="125" cy="53" rx="8.8" ry="3.2" fill="#9CA3AF" opacity="0.48" />
+          <circle cx="124.6" cy="56.8" r="4.1" fill="#3B2112" />
+          <circle cx="124.6" cy="56.8" r="2.2" fill="#060403" />
+          <circle cx="126.1" cy="55.4" r="1.2" fill="#FFFFFF" opacity="0.9" />
           <path
-            d="M 114 49 L 137 49 L 137 56.8 Q 125.5 55.2 114 56.8 Z"
+            d="M 115 50 L 135 50 L 135 55.6 Q 125 53.6 115 55.6 Z"
             fill={`url(#wkLid-${idSuffix})`}
           />
           <path
-            d="M 115 56.8 Q 125.5 55.2 136 56.8"
+            d="M 116 55.8 Q 125 53.5 134 55.6"
             fill="none"
-            stroke="#1C100B"
-            strokeWidth="1.5"
+            stroke="#160C07"
+            strokeWidth="1.4"
             strokeLinecap="round"
           />
         </g>
         <path
-          d="M 116.5 51.8 Q 125.5 48.8 134.5 51.8"
+          d="M 116.5 51.8 Q 125 49.2 133.5 51.8"
           fill="none"
-          stroke="#3B1D0E"
-          strokeWidth="1.2"
-          opacity="0.55"
+          stroke="#30160A"
+          strokeWidth="1.0"
+          opacity="0.52"
           strokeLinecap="round"
         />
 
-        {/* Thick Sculpted 3D Eyebrows (Reference Images 1-4) */}
+        {/* Feathered Athletic Eyebrows */}
         <path
-          d="M 82.5 46.5 Q 93.5 43.2 103.5 45.8"
+          d="M 84.5 47.4 Q 94.5 44.5 103.5 46.8"
           fill="none"
           stroke={`url(#wkHair-${idSuffix})`}
-          strokeWidth="5.2"
+          strokeWidth="3.6"
           strokeLinecap="round"
         />
         <path
-          d="M 137.5 46.5 Q 126.5 43.2 116.5 45.8"
+          d="M 135.5 47.4 Q 125.5 44.5 116.5 46.8"
           fill="none"
           stroke={`url(#wkHair-${idSuffix})`}
-          strokeWidth="5.2"
+          strokeWidth="3.6"
           strokeLinecap="round"
         />
 
         {/* =================================================================
-            7. SINGLE SMOOTH 3D SCULPTED NOSE (Lineless Warm-Blushed Teardrop)
+            7. ANATOMICAL DORSAL NOSE BRIDGE, ALAR WINGS & NOSTRILS
            ================================================================= */}
-        {/* Soft Ambient Drop Shadow Under Nose */}
-        <ellipse cx="110" cy="73.2" rx="9" ry="4.2" fill="#2A1208" opacity="0.38" />
-        {/* Subtle Nose Bridge Contour */}
+        {/* Under-nose Columella Shadow */}
+        <ellipse cx="110" cy="73.2" rx="7.6" ry="2.8" fill="#240F07" opacity="0.44" />
+        {/* Lateral Nasal Bridge Shadows */}
         <path
-          d="M 106.5 54 Q 105 63 103 68 M 113.5 54 Q 115 63 117 68"
+          d="M 106.5 54 Q 105.5 62.5 103 68 M 113.5 54 Q 114.5 62.5 117 68"
           fill="none"
-          stroke="#3B1D0E"
-          strokeWidth="1.4"
-          opacity="0.24"
+          stroke="#2E150A"
+          strokeWidth="1.8"
+          opacity="0.34"
           strokeLinecap="round"
         />
-        {/* Single Seamless 3D Sculpted Nose Tip & Wings */}
+        {/* Sculpted Alar Base & Bridge Highlight */}
         <path
-          d="M 110 56 C 106.5 56 104 63 101 67.5 C 99.5 70 101 73 104.5 73 C 106.5 73 108 73.8 110 73.8 C 112 73.8 113.5 73 115.5 73 C 119 73 120.5 70 119 67.5 C 116 63 113.5 56 110 56 Z"
-          fill={`url(#wkNose-${idSuffix})`}
+          d="M 110 54.5 C 107.6 54.5 106.5 62 103.8 66.8 C 102.4 69 103.6 71.8 106.2 71.8 C 107.8 71.8 108.8 72.6 110 72.6 C 111.2 72.6 112.2 71.8 113.8 71.8 C 116.4 71.8 117.6 69 116.2 66.8 C 113.5 62 112.4 54.5 110 54.5 Z"
+          fill={`url(#wkSkinBase-${idSuffix})`}
+          opacity="0.88"
         />
-        {/* Soft Nostril Shadows */}
-        <ellipse cx="105.2" cy="71.8" rx="2.1" ry="1.1" fill="#240E07" opacity="0.55" />
-        <ellipse cx="114.8" cy="71.8" rx="2.1" ry="1.1" fill="#240E07" opacity="0.55" />
-        {/* 3D Specular Highlight on Nose Bridge & Tip */}
+        <ellipse cx="105.6" cy="71.2" rx="2.0" ry="1.0" fill="#1D0A04" opacity="0.65" />
+        <ellipse cx="114.4" cy="71.2" rx="2.0" ry="1.0" fill="#1D0A04" opacity="0.65" />
         <path
-          d="M 109.5 57.5 L 109.2 66.5"
+          d="M 110 55.5 L 110 66.5"
           fill="none"
-          stroke="rgba(255,255,255,0.25)"
+          stroke="rgba(255,232,210,0.28)"
+          strokeWidth="2.0"
+          strokeLinecap="round"
+        />
+        {/* Philtrum Dimple */}
+        <path
+          d="M 110 74.5 L 110 80.5"
+          fill="none"
+          stroke="#261007"
           strokeWidth="2.2"
+          opacity="0.22"
           strokeLinecap="round"
         />
-        <ellipse cx="109" cy="68.8" rx="2.6" ry="1.7" fill="rgba(255,255,255,0.3)" />
 
         {/* =================================================================
-            8. SCULPTED 3D FULL LIPS & FACIAL HAIR (Goatee / Beard / Mustache / Clean)
+            8. CUPID'S BOW LIPS, SILVER/DIAMOND GRILLZ & DERMAL INK
            ================================================================= */}
-        {/* Upper Lip */}
-        <path
-          d="M 99 84.5 Q 104.5 81.2 110 82.6 Q 115.5 81.2 121 84.5 Q 115.5 86.5 110 86.5 Q 104.5 86.5 99 84.5 Z"
-          fill="#6E3326"
-        />
-        {/* Lower Lip with Soft 3D Sheen */}
-        <path
-          d="M 100 85.2 Q 110 92 120 85.2 Q 115 87.5 110 87.5 Q 105 87.5 100 85.2 Z"
-          fill="#8C4436"
-        />
-        <ellipse cx="110" cy="88.2" rx="4.5" ry="1.2" fill="rgba(255,255,255,0.18)" />
-        {/* Mouth Parting Line */}
-        <path
-          d="M 99.5 84.8 Q 110 86.2 120.5 84.8"
-          fill="none"
-          stroke="#260F08"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
+        {hasTattoos && (
+          <g stroke="#0F172A" fill="#0F172A" opacity="0.72" strokeLinecap="round">
+            <path d="M 85 65 L 87.5 68.5 L 84.5 69.5 L 87 73" fill="none" strokeWidth="1.4" />
+            <polygon points="134,65 135.4,67.5 138,68.8 135.4,70 134,72.5 132.6,70 130,68.8 132.6,67.5" />
+          </g>
+        )}
+
+        {hasDiamondGrillz ? (
+          <g>
+            {/* Upper & Lower Lips parted for confident diamond grillz grin */}
+            <path
+              d="M 97.5 83.2 Q 104 79.4 110 81.2 Q 116 79.4 122.5 83.2 Q 116.5 81.8 110 82.0 Q 103.5 81.8 97.5 83.2 Z"
+              fill="#58281E"
+            />
+            <path
+              d="M 98.5 85.2 Q 110 92.8 121.5 85.2 Q 115.5 88.2 110 88.4 Q 104.5 88.2 98.5 85.2 Z"
+              fill="#7F3F33"
+            />
+            <ellipse cx="110" cy="84.7" rx="11.2" ry="3.2" fill="#140605" />
+            {/* Iced-out Chrome / Silver Grillz Tooth Row + Diamond Sparkles */}
+            {[-8.4, -5.6, -2.8, 0, 2.8, 5.6].map((dx, i) => (
+              <g key={i}>
+                <rect
+                  x={110 + dx}
+                  y="82.2"
+                  width="2.5"
+                  height="4.6"
+                  rx="0.6"
+                  fill={`url(#wkSilverTooth-${idSuffix})`}
+                  stroke="#334155"
+                  strokeWidth="0.45"
+                />
+                {i >= 1 && i <= 4 && (
+                  <circle cx={111.25 + dx} cy="84.3" r="0.65" fill="#FFFFFF" />
+                )}
+              </g>
+            ))}
+            <path d="M 106 81.6 L 106 84.8 M 104.4 83.2 L 107.6 83.2" stroke="#FFFFFF" strokeWidth="0.9" strokeLinecap="round" />
+            <path d="M 115 83.5 L 115 86.3 M 113.6 84.9 L 116.4 84.9" stroke="#FFFFFF" strokeWidth="0.9" strokeLinecap="round" />
+          </g>
+        ) : (
+          <g>
+            <path
+              d="M 99.5 83.8 Q 104.8 80.8 110 82.2 Q 115.2 80.8 120.5 83.8 Q 115.5 85.4 110 85.4 Q 104.5 85.4 99.5 83.8 Z"
+              fill="#58281E"
+            />
+            <path
+              d="M 100.5 84.4 Q 110 90.4 119.5 84.4 Q 114.8 86.2 110 86.2 Q 105.2 86.2 100.5 84.4 Z"
+              fill="#7F3F33"
+            />
+            <ellipse cx="110" cy="87.2" rx="4.2" ry="1.0" fill="rgba(255,224,205,0.22)" />
+            <path
+              d="M 99.8 84.1 Q 110 85.4 120.2 84.1"
+              fill="none"
+              stroke="#200C06"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+          </g>
+        )}
 
         {/* Facial Hair Variants */}
         {(resolvedFacial === 'goatee' ||
           resolvedFacial === 'mustache' ||
           resolvedFacial === 'beard') && (
           <g>
-            {/* Contoured Mustache Framing the Upper Lip (Reference Images 2, 3, 4) */}
             <path
-              d="M 96.5 83.2 Q 103 77.8 110 79.4 Q 117 77.8 123.5 83.2"
+              d="M 97.5 82.4 Q 103.5 77.6 110 79.2 Q 116.5 77.6 122.5 82.4"
               fill="none"
               stroke={`url(#wkHair-${idSuffix})`}
-              strokeWidth="2.8"
+              strokeWidth="2.4"
               strokeLinecap="round"
             />
-            {/* Soul Patch Under Lower Lip */}
-            <ellipse cx="110" cy="92.2" rx="2.6" ry="1.9" fill={`url(#wkHair-${idSuffix})`} />
+            <ellipse cx="110" cy="91.2" rx="2.4" ry="1.7" fill={`url(#wkHair-${idSuffix})`} />
           </g>
         )}
 
         {resolvedFacial === 'goatee' && (
-          /* Sculpted Chin-Cup Goatee (Reference Images 2 & 3) */
           <path
-            d="M 97.5 95.5 Q 102 102.5 110 103 Q 118 102.5 122.5 95.5 Q 120.5 106.8 110 107.2 Q 99.5 106.8 97.5 95.5 Z"
+            d="M 99 94.5 Q 103 101 110 101.5 Q 117 101 121 94.5 Q 119 105.5 110 106 Q 101 105.5 99 94.5 Z"
             fill={`url(#wkHair-${idSuffix})`}
           />
         )}
 
         {resolvedFacial === 'beard' && (
-          /* Full Sculpted Jawline Chinstrap Beard (Reference Image 4) */
           <path
-            d="M 71.5 61 C 73.5 81 86 97.5 110 98.5 C 134 97.5 146.5 81 148.5 61 C 147.5 84.5 135 106.8 110 107.5 C 85 106.8 72.5 84.5 71.5 61 Z"
+            d="M 75.5 60 C 77.5 79 88 96 110 97 C 132 96 142.5 79 144.5 60 C 143.5 83.5 133 105.5 110 106.5 C 87 105.5 76.5 83.5 75.5 60 Z"
             fill={`url(#wkHair-${idSuffix})`}
           />
         )}
 
         {/* =================================================================
-            9. 5 DISTINCT 3D SCULPTED HAIRSTYLES (With 3D Volume Shading)
+            9. 5 TEXTURED NON-BUBBLE HAIRSTYLES
            ================================================================= */}
         {resolvedHair === 'short_curls_fade' && (
-          /* Reference Images 1 & 2: High Skin-Fade with Tight 3D Textured Curls on Crown */
           <g fill={`url(#wkHair-${idSuffix})`}>
-            <path d="M 73 35 C 75 16 90 10 110 10 C 130 10 145 16 147 35 C 136 26 124 24 110 24 C 96 24 84 26 73 35 Z" />
-            <circle cx="80" cy="23" r="9" />
-            <circle cx="93" cy="17.5" r="10.5" />
-            <circle cx="110" cy="15.5" r="11" />
-            <circle cx="127" cy="17.5" r="10.5" />
-            <circle cx="140" cy="23" r="9" />
-            <circle cx="87" cy="25" r="8" />
-            <circle cx="101" cy="23" r="8.5" />
-            <circle cx="119" cy="23" r="8.5" />
-            <circle cx="133" cy="25" r="8" />
-            {/* Subtle 3D Curl Highlights */}
+            <path d="M 75 36 C 76 17 91 9 110 9 C 129 9 144 17 145 36 C 134 26 123 24 110 24 C 97 24 86 26 75 36 Z" />
             <path
-              d="M 88 15 Q 93 12 98 15 M 105 13 Q 110 10 115 13 M 122 15 Q 127 12 132 15"
+              d="M 84 21 Q 90 15 97 19 Q 104 13 110 17 Q 116 13 123 19 Q 130 15 136 21"
               fill="none"
               stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1.8"
+              strokeWidth="1.6"
               strokeLinecap="round"
             />
           </g>
         )}
 
         {resolvedHair === 'cornrows' && (
-          /* Reference Image 3: Sleek Braided Cornrows Running Front-to-Back */
           <g fill="none" stroke={`url(#wkHair-${idSuffix})`} strokeLinecap="round">
-            <path d="M 77 33 Q 82 13 94 12" strokeWidth="6.2" />
-            <path d="M 88 28 Q 93 10 103 10" strokeWidth="6.8" />
-            <path d="M 102 26 Q 106 9 110 9" strokeWidth="6.8" />
-            <path d="M 118 26 Q 114 9 110 9" strokeWidth="6.8" />
-            <path d="M 132 28 Q 127 10 117 10" strokeWidth="6.8" />
-            <path d="M 143 33 Q 138 13 126 12" strokeWidth="6.2" />
+            <path d="M 78 33 Q 83 14 94 12" strokeWidth="5.2" />
+            <path d="M 88 28 Q 93 10 103 10" strokeWidth="5.8" />
+            <path d="M 102 26 Q 106 9 110 9" strokeWidth="5.8" />
+            <path d="M 118 26 Q 114 9 110 9" strokeWidth="5.8" />
+            <path d="M 132 28 Q 127 10 117 10" strokeWidth="5.8" />
+            <path d="M 142 33 Q 137 14 126 12" strokeWidth="5.2" />
+          </g>
+        )}
+
+        {/* Pixar-Style Glossy Black Sunglasses */}
+        {hasSunglasses && (
+          <g>
+            {/* Temple arms */}
+            <path d="M 74 54.5 L 82 54.5 M 138 54.5 L 146 54.5" stroke="#0B0B0D" strokeWidth="2.8" strokeLinecap="round" />
+            {/* Nose bridge */}
+            <path d="M 106.5 53.8 Q 110 51.8 113.5 53.8" fill="none" stroke="#0B0B0D" strokeWidth="3.0" strokeLinecap="round" />
+            {/* Left & Right Glossy Black Frames + Polarized Dark Lenses */}
+            <rect x="80.5" y="49.5" width="26.5" height="15.5" rx="4.5" fill="#09090B" stroke="#18181B" strokeWidth="1.3" />
+            <rect x="113" y="49.5" width="26.5" height="15.5" rx="4.5" fill="#09090B" stroke="#18181B" strokeWidth="1.3" />
+            <path d="M 85 52 L 91 52 L 86.5 62 L 83 62 Z" fill="rgba(255,255,255,0.22)" />
+            <path d="M 117.5 52 L 123.5 52 L 119 62 L 115.5 62 Z" fill="rgba(255,255,255,0.22)" />
           </g>
         )}
 
         {resolvedHair === 'dreadlocks' && (
-          /* Reference Image 4: Crown Twists + Temple Fade (with flowing shoulder locs in layer 1) */
           <g fill={`url(#wkHair-${idSuffix})`}>
-            <path d="M 75 34 C 78 16 92 10 110 10 C 128 10 142 16 145 34 C 134 25 122 23 110 23 C 98 23 86 25 75 34 Z" />
-            <ellipse cx="90" cy="17" rx="9" ry="5.2" transform="rotate(-12 90 17)" />
-            <ellipse cx="110" cy="15" rx="10" ry="5.2" />
-            <ellipse cx="130" cy="17" rx="9" ry="5.2" transform="rotate(12 130 17)" />
+            <path d="M 76 34 C 79 16 92 10 110 10 C 128 10 141 16 144 34 C 133 25 122 23 110 23 C 98 23 87 25 76 34 Z" />
+            {/* Front temple/cheek framing dreadlocks + gold loc cuffs */}
+            <path d="M 79 25 Q 67 52 67 86 Q 71 89 75 84 Q 76 55 85 30 Z" />
+            <path d="M 141 25 Q 153 52 153 86 Q 149 89 145 84 Q 144 55 135 30 Z" />
+            <rect x="67.5" y="68" width="6.5" height="3.2" rx="1" fill="#F5C445" />
+            <rect x="146" y="68" width="6.5" height="3.2" rx="1" fill="#F5C445" />
+            <path d="M 84 18 Q 95 12 106 16" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M 114 16 Q 125 12 136 18" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.6" strokeLinecap="round" />
           </g>
         )}
 
         {resolvedHair === 'afro_fade' && (
-          /* High-Top Sponge Twist Fade */
           <g fill={`url(#wkHair-${idSuffix})`}>
-            <path d="M 72 35 L 75 14 Q 110 4 145 14 L 148 35 Q 110 24 72 35 Z" />
-            <circle cx="83" cy="14" r="8.8" />
-            <circle cx="97" cy="11" r="9.8" />
-            <circle cx="110" cy="10" r="10.2" />
-            <circle cx="123" cy="11" r="9.8" />
-            <circle cx="137" cy="14" r="8.8" />
+            <path d="M 75 35 L 78 13 Q 110 5 142 13 L 145 35 Q 110 24 75 35 Z" />
+            <path
+              d="M 84 17 Q 95 12 110 14 Q 125 12 136 17"
+              fill="none"
+              stroke="rgba(255,255,255,0.12)"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
           </g>
         )}
 
         {resolvedHair === 'waves_fade' && (
-          /* Crisp 360 Waves Close-Cropped Fade with Razor Line-Up */
           <g>
             <path
-              d="M 71 37 C 72 17 88 12 110 12 C 132 12 148 17 149 37 C 137 27 124 25 110 25 C 96 25 83 27 71 37 Z"
+              d="M 74 37 C 75 18 90 13 110 13 C 130 13 145 18 146 37 C 135 27 123 25 110 25 C 97 25 85 27 74 37 Z"
               fill={`url(#wkHair-${idSuffix})`}
             />
             <path
-              d="M 84 19 Q 110 14 136 19 M 80 25 Q 110 20 140 25"
+              d="M 85 19 Q 110 14 135 19 M 82 25 Q 110 20 138 25"
               fill="none"
               stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1.5"
+              strokeWidth="1.4"
               strokeLinecap="round"
             />
           </g>
@@ -1045,6 +1225,9 @@ export function TournamentSplashScreen({
                 skinColor="#BA7A4A"
                 hairStyle="dreadlocks"
                 facialHair="beard"
+                hasSunglasses={true}
+                hasDiamondGrillz={true}
+                hasTattoos={true}
                 showGhanaStripe={false}
               />
             </div>

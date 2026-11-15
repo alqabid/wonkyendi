@@ -137,6 +137,62 @@ function JerseyLogoSvg({
   className?: string;
 }) {
   const isFty = kitId === 'fty_free_the_youth';
+  const isFtyTank = kitId === 'green_accra';
+  if (isFtyTank) {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className={className}
+        fill="none"
+        aria-hidden="true"
+      >
+        {/* Sleeveless Tank Top Silhouette */}
+        <path
+          d="M7.2 3.5H9.6C10.1 6.2 13.9 6.2 14.4 3.5H16.8C16.2 6.8 16.5 9.2 17.6 10.6V20.5H6.4V10.6C7.5 9.2 7.8 6.8 7.2 3.5Z"
+          fill="#8B7355"
+          stroke={trimColor}
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        {/* Realtree Camo Leaf Patches */}
+        <path d="M7.5 11.5L10.5 10L9.8 13.2Z" fill="#5A4632" />
+        <path d="M13.5 14L16.5 12.5L15.8 16.2Z" fill="#4B5335" />
+        <path d="M8.2 16.5L11.5 15.5L10.2 19.2Z" fill="#3D2F22" />
+        {/* Rasta Red-Yellow-Green Tank Trim */}
+        <path
+          d="M9.6 3.7C10.2 6.6 13.8 6.6 14.4 3.7"
+          stroke="#DC2626"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <path
+          d="M6.9 4.2C7.4 7 7.3 9.2 6.5 10.4M17.1 4.2C16.6 7 16.7 9.2 17.5 10.4"
+          stroke="#FACC15"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+        {/* Green Star & FTY Text */}
+        <polygon
+          points="12,8.1 12.6,9.7 14.3,9.7 12.9,10.7 13.4,12.3 12,11.3 10.6,12.3 11.1,10.7 9.7,9.7 11.4,9.7"
+          fill="#16A34A"
+        />
+        <text
+          x="12"
+          y="17.2"
+          textAnchor="middle"
+          fill="#FACC15"
+          stroke="#DC2626"
+          strokeWidth="0.7"
+          paintOrder="stroke"
+          fontFamily="'Archivo Black', sans-serif"
+          fontWeight="900"
+          fontSize="4.9"
+        >
+          FTY
+        </text>
+      </svg>
+    );
+  }
   return (
     <svg
       viewBox="0 0 24 24"
@@ -207,6 +263,7 @@ function SculptedKitPortalSvg({
   className?: string;
 }) {
   const isFty = kit.id === 'fty_free_the_youth';
+  const isFtyTank = kit.id === 'green_accra';
   return (
     <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
       <defs>
@@ -216,6 +273,9 @@ function SculptedKitPortalSvg({
         </radialGradient>
         <clipPath id="kitShirtClip">
           <path d="M36 55 C36 50 46 48 60 48 C74 48 84 50 84 55 L91 74 L79 77 L76 64 L76 92 L44 92 L44 64 L41 77 L29 74 Z" />
+        </clipPath>
+        <clipPath id="kitTankClip">
+          <path d="M44 49 L51 48 C53 56 67 56 69 48 L76 49 C74 56 75 61 77 65 L76 92 L44 92 L43 65 C45 61 46 56 44 49 Z" />
         </clipPath>
       </defs>
 
@@ -234,45 +294,110 @@ function SculptedKitPortalSvg({
       <circle cx="65.5" cy="35" r="1.6" fill="#141210" />
       <circle cx="60" cy="37.5" r="2.2" fill="#8C5238" />
 
-      {/* Rounded T-Shirt / Jersey */}
-      <path
-        d="M36 55 C36 50 46 48 60 48 C74 48 84 50 84 55 L91 74 L79 77 L76 64 L76 92 L44 92 L44 64 L41 77 L29 74 Z"
-        fill={isFty ? '#0E0E0E' : kit.primaryColor}
-      />
-
-      {isFty ? (
-        <g clipPath="url(#kitShirtClip)">
-          {/* Rasta gradient background stripes */}
-          <rect x="44" y="48" width="10" height="44" fill="#16A34A" opacity="0.85" />
-          <rect x="54" y="48" width="12" height="44" fill="#FACC15" opacity="0.85" />
-          <rect x="66" y="48" width="11" height="44" fill="#DC2626" opacity="0.85" />
-          {/* Large central FTY red-bordered black star */}
-          <polygon
-            points="60,54 64.5,65 76.5,65 66.8,72.2 70.5,83.8 60,76.8 49.5,83.8 53.2,72.2 43.5,65 55.5,65"
-            fill="#0B0B0B"
+      {isFtyTank ? (
+        <>
+          {/* Bare Skin Upper Arms & Shoulders underneath Sleeveless Tank */}
+          <path
+            d="M36 55 C36 50 46 48 60 48 C74 48 84 50 84 55 L91 74 L79 77 L76 64 L76 92 L44 92 L44 64 L41 77 L29 74 Z"
+            fill="#7C4D34"
+          />
+          {/* Realtree Camo Sleeveless Tank Top */}
+          <g clipPath="url(#kitTankClip)">
+            <rect x="40" y="46" width="40" height="48" fill="#8B7355" />
+            <path d="M44 56 L55 52 L52 63 Z" fill="#5A4632" opacity="0.8" />
+            <path d="M62 59 L76 54 L73 67 Z" fill="#4B5335" opacity="0.8" />
+            <path d="M45 72 L60 68 L55 82 Z" fill="#3D2F22" opacity="0.75" />
+            <path d="M61 75 L76 72 L72 88 Z" fill="#5A4632" opacity="0.78" />
+            {/* 3 Green Stars */}
+            <polygon points="53,61 54,63 56,63 54.4,64.2 55,66.2 53,65 51,66.2 51.6,64.2 50,63 52,63" fill="#16A34A" stroke="#DC2626" strokeWidth="0.5" />
+            <polygon points="60,59.5 61.2,62 63.8,62 61.7,63.5 62.5,66 60,64.5 57.5,66 58.3,63.5 56.2,62 58.8,62" fill="#16A34A" stroke="#DC2626" strokeWidth="0.5" />
+            <polygon points="67,61 68,63 70,63 68.4,64.2 69,66.2 67,65 65,66.2 65.6,64.2 64,63 66,63" fill="#16A34A" stroke="#DC2626" strokeWidth="0.5" />
+            {/* Bubble FTY Chest Lettering */}
+            <text
+              x="60"
+              y="77"
+              textAnchor="middle"
+              fill="#FACC15"
+              stroke="#DC2626"
+              strokeWidth="1.6"
+              paintOrder="stroke"
+              fontFamily="'Archivo Black', sans-serif"
+              fontWeight="900"
+              fontSize="11"
+            >
+              FTY
+            </text>
+          </g>
+          {/* Rasta Red-Yellow-Green Tank Collar & Armhole Binding */}
+          <path
+            d="M50 48.5 C52.5 56.5 67.5 56.5 70 48.5"
+            fill="none"
             stroke="#DC2626"
             strokeWidth="2.4"
+            strokeLinecap="round"
           />
-          {/* Small white-outlined stars */}
-          <polygon
-            points="51,61 52.2,64 55.2,64 52.8,65.8 53.6,68.8 51,67 48.4,68.8 49.2,65.8 46.8,64 49.8,64"
-            fill="#0B0B0B"
-            stroke="#FFFFFF"
-            strokeWidth="0.9"
+          <path
+            d="M51 48.5 C53.5 55 66.5 55 69 48.5"
+            fill="none"
+            stroke="#FACC15"
+            strokeWidth="1.1"
+            strokeLinecap="round"
           />
-        </g>
+          <path
+            d="M44 49 C46 56 45 61 43 65 M76 49 C74 56 75 61 77 65"
+            fill="none"
+            stroke="#16A34A"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M44 49 L51 48 C53 56 67 56 69 48 L76 49 C74 56 75 61 77 65 L76 92 L44 92 L43 65 C45 61 46 56 44 49 Z"
+            fill="url(#softStudioLight)"
+          />
+        </>
       ) : (
         <>
-          <rect x="45" y="59" width="30" height="2" fill="#C92A2A" opacity="0.9" />
-          <rect x="45" y="61" width="30" height="2" fill="#F5C445" opacity="0.9" />
-          <rect x="45" y="63" width="30" height="2" fill="#1B6B45" opacity="0.9" />
+          {/* Rounded T-Shirt / Jersey */}
+          <path
+            d="M36 55 C36 50 46 48 60 48 C74 48 84 50 84 55 L91 74 L79 77 L76 64 L76 92 L44 92 L44 64 L41 77 L29 74 Z"
+            fill={isFty ? '#0E0E0E' : kit.primaryColor}
+          />
+
+          {isFty ? (
+            <g clipPath="url(#kitShirtClip)">
+              {/* Rasta gradient background stripes */}
+              <rect x="44" y="48" width="10" height="44" fill="#16A34A" opacity="0.85" />
+              <rect x="54" y="48" width="12" height="44" fill="#FACC15" opacity="0.85" />
+              <rect x="66" y="48" width="11" height="44" fill="#DC2626" opacity="0.85" />
+              {/* Large central FTY red-bordered black star */}
+              <polygon
+                points="60,54 64.5,65 76.5,65 66.8,72.2 70.5,83.8 60,76.8 49.5,83.8 53.2,72.2 43.5,65 55.5,65"
+                fill="#0B0B0B"
+                stroke="#DC2626"
+                strokeWidth="2.4"
+              />
+              {/* Small white-outlined stars */}
+              <polygon
+                points="51,61 52.2,64 55.2,64 52.8,65.8 53.6,68.8 51,67 48.4,68.8 49.2,65.8 46.8,64 49.8,64"
+                fill="#0B0B0B"
+                stroke="#FFFFFF"
+                strokeWidth="0.9"
+              />
+            </g>
+          ) : (
+            <>
+              <rect x="45" y="59" width="30" height="2" fill="#C92A2A" opacity="0.9" />
+              <rect x="45" y="61" width="30" height="2" fill="#F5C445" opacity="0.9" />
+              <rect x="45" y="63" width="30" height="2" fill="#1B6B45" opacity="0.9" />
+            </>
+          )}
+
+          <path
+            d="M36 55 C36 50 46 48 60 48 C74 48 84 50 84 55 L91 74 L79 77 L76 64 L76 92 L44 92 L44 64 L41 77 L29 74 Z"
+            fill="url(#softStudioLight)"
+          />
         </>
       )}
-
-      <path
-        d="M36 55 C36 50 46 48 60 48 C74 48 84 50 84 55 L91 74 L79 77 L76 64 L76 92 L44 92 L44 64 L41 77 L29 74 Z"
-        fill="url(#softStudioLight)"
-      />
 
       {/* Cuffed Shorts */}
       <rect x="45" y="91" width="13.5" height="15" rx="3" fill={kit.shortsColor} />
@@ -281,15 +406,15 @@ function SculptedKitPortalSvg({
       {/* Jersey Number */}
       <text
         x="60"
-        y="84"
+        y={isFtyTank ? '88' : '84'}
         textAnchor="middle"
         fill={isFty ? '#FFFFFF' : kit.numberColor}
-        stroke={isFty ? '#0B0B0B' : 'none'}
-        strokeWidth={isFty ? '1.8' : '0'}
+        stroke={isFty || isFtyTank ? '#0B0B0B' : 'none'}
+        strokeWidth={isFty || isFtyTank ? '1.8' : '0'}
         paintOrder="stroke"
         fontFamily="'Plus Jakarta Sans', sans-serif"
         fontWeight="800"
-        fontSize="15"
+        fontSize={isFtyTank ? '11' : '15'}
       >
         {number}
       </text>
@@ -1482,7 +1607,14 @@ export default function App() {
                                 kitSecondary={currentKit.shortsColor}
                                 collarColor={currentKit.secondaryColor}
                                 numberColor={currentKit.numberColor}
-                                skinColor="#4A2C18"
+                                skinColor={p.skinColor}
+                                hairStyle={p.hairStyle}
+                                facialHair={p.facialHair}
+                                kitId={currentKit.id}
+                                hasSunglasses={p.hasSunglasses}
+                                hasDiamondGrillz={p.hasDiamondGrillz}
+                                hasTattoos={p.hasTattoos}
+                                isKeeper={p.position === 'GK'}
                                 pose="compact"
                               />
                             </div>
@@ -1521,7 +1653,14 @@ export default function App() {
                                   kitSecondary={currentKit.shortsColor}
                                   collarColor={currentKit.secondaryColor}
                                   numberColor={currentKit.numberColor}
-                                  skinColor={skinTones[idx % skinTones.length]}
+                                  skinColor={p.skinColor || skinTones[idx % skinTones.length]}
+                                  hairStyle={p.hairStyle}
+                                  facialHair={p.facialHair}
+                                  kitId={currentKit.id}
+                                  hasSunglasses={p.hasSunglasses}
+                                  hasDiamondGrillz={p.hasDiamondGrillz}
+                                  hasTattoos={p.hasTattoos}
+                                  isKeeper={p.position === 'GK'}
                                   pose="compact"
                                 />
                               </div>
@@ -1797,13 +1936,29 @@ export default function App() {
             </button>
           </div>
 
-          {/* BOTTOM CONTROLS: Interactive FIFA/PES Goal Celebration Bar OR Clean Gameplay Controls */}
+          {/* BOTTOM CONTROLS: Interactive FIFA/PES Goal Celebration Bar + Live Human Steering Stick */}
           {gameState.phase === 'goal_scored' ? (
-            <div className="w-full flex flex-col items-center gap-2 pb-1 pointer-events-auto">
-              <div className="glass-panel rounded-[26px] px-4 py-3 max-w-xl w-full flex flex-col sm:flex-row items-center justify-between gap-2.5">
+            <div className="w-full flex items-end justify-between gap-2 pb-1 px-1 sm:px-3 pointer-events-none">
+              {showVirtualGamepad ? (
+                <div className="flex flex-col items-center gap-1 pointer-events-auto shrink-0">
+                  <div className="glass-panel rounded-full px-2.5 py-0.5 text-[9px] font-semibold text-[#F5D08A]">
+                    Steer Celebration
+                  </div>
+                  <GlassVirtualJoystick
+                    isRotatedLandscape={isRotatedLandscape}
+                    onMove={(dx, dz) =>
+                      sceneManagerRef.current?.setTouchJoystick(dx, dz)
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="hidden sm:block" />
+              )}
+
+              <div className="glass-panel rounded-[26px] px-4 py-3 max-w-xl w-full flex flex-col sm:flex-row items-center justify-between gap-2.5 pointer-events-auto mx-auto">
                 <div className="text-center sm:text-left">
                   <div className="text-[10px] text-[#F5D08A] font-semibold">
-                    GOAL!
+                    GOAL! · STEER WITH WASD / STICK
                   </div>
                   <div className="text-sm sm:text-base font-display font-medium text-white">
                     {gameState.lastScorerName} ({gameState.playerScore} -{' '}
@@ -1814,6 +1969,11 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   {(
                     [
+                      {
+                        id: 'run' as CelebrationMove,
+                        label: '🏃 Run',
+                        keyHint: 'R',
+                      },
                       {
                         id: 'knee_slide' as CelebrationMove,
                         label: '△ Knee Slide',
@@ -3333,25 +3493,37 @@ export default function App() {
                       <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between gap-2">
                         <div className="text-[10px] text-stone-300 leading-tight">
                           <div className="font-display font-bold text-[#F5D08A] uppercase">
-                            FTY · Free The Youth
+                            {currentKit.id === 'green_accra'
+                              ? 'FTY · Tank Top'
+                              : 'FTY · Free The Youth'}
                           </div>
                           <div className="text-[9px] text-stone-400">
-                            Front Star &amp; Back Youth Edition
+                            {currentKit.id === 'green_accra'
+                              ? 'Realtree Camo Front & Back'
+                              : 'Front Star & Back Youth Edition'}
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <div className="w-9 h-9 rounded-lg bg-white/95 p-0.5 overflow-hidden border border-[#F5D08A]/50">
                             <img
                               src={currentKit.imageUrl}
-                              alt="FTY Jersey Front"
-                              className="w-full h-[180%] object-cover object-top"
+                              alt={`${currentKit.name} Front`}
+                              className={
+                                currentKit.id === 'green_accra'
+                                  ? 'w-[225%] max-w-none h-full object-cover object-left'
+                                  : 'w-full h-[180%] object-cover object-top'
+                              }
                             />
                           </div>
                           <div className="w-9 h-9 rounded-lg bg-white/95 p-0.5 overflow-hidden border border-[#F5D08A]/50">
                             <img
                               src={currentKit.imageUrl}
-                              alt="FTY Jersey Back"
-                              className="w-full h-[180%] object-cover object-bottom"
+                              alt={`${currentKit.name} Back`}
+                              className={
+                                currentKit.id === 'green_accra'
+                                  ? 'w-[225%] max-w-none h-full object-cover object-right'
+                                  : 'w-full h-[180%] object-cover object-bottom'
+                              }
                             />
                           </div>
                         </div>

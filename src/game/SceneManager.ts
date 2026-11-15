@@ -50,6 +50,11 @@ interface ActorEntity {
   vel: THREE.Vector3;
   homePos: THREE.Vector3;
   facingAngle: number;
+  prevFacingAngle: number;
+  prevSpeed: number;
+  turnBank: number;
+  accelLean: number;
+  blinkTimer: number;
   animPhase: number;
   kickTimer: number;
   tackleTimer: number;
@@ -814,7 +819,8 @@ export class SceneManager {
       (p) =>
         p.id !== userPreset.id &&
         p.id !== rivalPreset.id &&
-        p.id !== 'fty_free_the_youth'
+        p.id !== 'fty_free_the_youth' &&
+        p.id !== 'green_accra'
     );
     const gkUserPreset = availableGkPresets[0] || JERSEY_PRESETS[3];
     const gkRivalPreset =
@@ -843,10 +849,18 @@ export class SceneManager {
       const rig = createGhanaianPlayerMesh(
         isKeeper ? gkUserPreset : userPreset,
         profile.number,
-        skinTones[idx % skinTones.length],
+        profile.skinHex || skinTones[idx % skinTones.length],
         true,
         this.maxAnisotropy,
-        this.contactShadowTex
+        this.contactShadowTex,
+        {
+          hairStyle: profile.hairStyle,
+          facialHair: profile.facialHair,
+          isKeeper,
+          hasSunglasses: profile.hasSunglasses,
+          hasDiamondGrillz: profile.hasDiamondGrillz,
+          hasTattoos: profile.hasTattoos,
+        }
       );
       this.scene.add(rig.group);
 
@@ -874,6 +888,11 @@ export class SceneManager {
         vel: new THREE.Vector3(),
         homePos: homeVec,
         facingAngle: 0, // facing North (-Z)
+        prevFacingAngle: 0,
+        prevSpeed: 0,
+        turnBank: 0,
+        accelLean: 0,
+        blinkTimer: 1.4 + idx * 0.65,
         animPhase: idx * 1.1,
         kickTimer: 0,
         tackleTimer: 0,
@@ -906,6 +925,14 @@ export class SceneManager {
       'Razak GK',
     ];
     const rivalNumbers = [9, 11, 14, 4, 1];
+    const rivalHairs = [
+      'cornrows',
+      'short_curls_fade',
+      'dreadlocks',
+      'waves_fade',
+      'afro_fade',
+    ] as const;
+    const rivalBeards = ['goatee', 'clean', 'beard', 'mustache', 'goatee'] as const;
     const rivalHomeCoords: [number, number][] = [
       [0, -2.5],
       [-5.6, -4.8],
@@ -925,10 +952,18 @@ export class SceneManager {
       const rig = createGhanaianPlayerMesh(
         isKeeper ? gkRivalPreset : rivalPreset,
         num,
-        skinTones[(i + 2) % skinTones.length],
+        p2Profile.skinHex || skinTones[(i + 2) % skinTones.length],
         false,
         this.maxAnisotropy,
-        this.contactShadowTex
+        this.contactShadowTex,
+        {
+          hairStyle: p2Profile.hairStyle || rivalHairs[i % rivalHairs.length],
+          facialHair: p2Profile.facialHair || rivalBeards[i % rivalBeards.length],
+          isKeeper,
+          hasSunglasses: p2Profile.hasSunglasses,
+          hasDiamondGrillz: p2Profile.hasDiamondGrillz,
+          hasTattoos: p2Profile.hasTattoos,
+        }
       );
       this.scene.add(rig.group);
 
@@ -953,6 +988,11 @@ export class SceneManager {
         vel: new THREE.Vector3(),
         homePos: homeVec,
         facingAngle: Math.PI, // facing South (+Z)
+        prevFacingAngle: Math.PI,
+        prevSpeed: 0,
+        turnBank: 0,
+        accelLean: 0,
+        blinkTimer: 1.7 + i * 0.72,
         animPhase: i * 1.3 + 0.5,
         kickTimer: 0,
         tackleTimer: 0,
@@ -1214,6 +1254,7 @@ export class SceneManager {
         a.rig.jerseyMaterial.map = newTex;
         a.rig.jerseyMaterial.needsUpdate = true;
         a.rig.shortsMaterial.color.set(rivalPreset.shortsColor);
+        a.rig.applyKitStyle?.(rivalPreset);
       }
     }
     this.onStateUpdate({ ...this.state });
@@ -1257,10 +1298,7 @@ export class SceneManager {
       a.kickTimer = 0;
       a.headerTimer = 0;
       a.gkCatchHoldTimer = 0;
-      a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
-      a.rig.bodyPoseGroup.position.set(0, 0, 0);
-      a.rig.leftArm.rotation.set(0, 0, 0);
-      a.rig.rightArm.rotation.set(0, 0, 0);
+      this.resetRigPose(a.rig);
       a.facingAngle = a.team === 'player' ? 0 : Math.PI;
     }
 
@@ -1291,6 +1329,31 @@ export class SceneManager {
         shotCharge: 0,
       });
     }
+  }
+
+  private resetRigPose(rig: PlayerRig) {
+    rig.bodyPoseGroup.position.set(0, 0, 0);
+    rig.bodyPoseGroup.rotation.set(0, 0, 0);
+    rig.pelvisGroup.position.set(0, 0.92, 0);
+    rig.pelvisGroup.rotation.set(0, 0, 0);
+    rig.spineGroup.rotation.set(0, 0, 0);
+    rig.torso.position.y = 0.27;
+    rig.torso.rotation.set(0, 0, 0);
+    rig.headGroup.rotation.set(0, 0, 0);
+    if (rig.leftUpperLid) rig.leftUpperLid.rotation.x = 0.16;
+    if (rig.rightUpperLid) rig.rightUpperLid.rotation.x = 0.16;
+    if (rig.leftEye) rig.leftEye.rotation.set(0, 0, 0);
+    if (rig.rightEye) rig.rightEye.rotation.set(0, 0, 0);
+    rig.leftArm.rotation.set(0, 0, 0);
+    rig.rightArm.rotation.set(0, 0, 0);
+    rig.leftElbow.rotation.set(-0.34, 0, 0.06);
+    rig.rightElbow.rotation.set(-0.34, 0, -0.06);
+    rig.leftLeg.rotation.set(0, 0, 0);
+    rig.rightLeg.rotation.set(0, 0, 0);
+    rig.leftKnee.rotation.set(0, 0, 0);
+    rig.rightKnee.rotation.set(0, 0, 0);
+    rig.leftAnkle.rotation.set(0, 0, 0);
+    rig.rightAnkle.rotation.set(0, 0, 0);
   }
 
   public startNewMatch(
@@ -1437,6 +1500,7 @@ export class SceneManager {
         a.rig.jerseyMaterial.map = newTex;
         a.rig.jerseyMaterial.needsUpdate = true;
         a.rig.shortsMaterial.color.set(preset.shortsColor);
+        a.rig.applyKitStyle?.(preset);
       } else if (
         this.multiplayerRole === 'none' &&
         a.team === 'rival' &&
@@ -1451,6 +1515,7 @@ export class SceneManager {
         a.rig.jerseyMaterial.map = newRivalTex;
         a.rig.jerseyMaterial.needsUpdate = true;
         a.rig.shortsMaterial.color.set(rivalPreset.shortsColor);
+        a.rig.applyKitStyle?.(rivalPreset);
       }
     }
 
@@ -1571,10 +1636,18 @@ export class SceneManager {
     }
     this.celebrationAnimTimer = 1.35;
     // Extend timer slightly if nearly over so the player sees the move complete
-    this.goalResetTimer = Math.max(this.goalResetTimer, 1.8);
+    this.goalResetTimer = Math.max(this.goalResetTimer, 2.0);
     soundEngine.playKick(0.55);
 
     const scorer = this.celebratingScorer || this.userActor;
+    // Give Knee Slide an authentic forward turf-glide momentum impulse along facing direction
+    if (move === 'knee_slide') {
+      const fx = -Math.sin(scorer.facingAngle);
+      const fz = -Math.cos(scorer.facingAngle);
+      const currentSpeed = Math.hypot(scorer.vel.x, scorer.vel.z);
+      const boostSpeed = Math.max(currentSpeed, 6.8);
+      scorer.vel.set(fx * boostSpeed, 0, fz * boostSpeed);
+    }
     this.spawnParticleBurst(
       scorer.pos,
       26,
@@ -2428,8 +2501,23 @@ export class SceneManager {
       return;
     }
 
-    // Interactive Goal Celebration Controls (Perform Moves or Skip like FIFA / PES)
+    // Interactive Goal Celebration Controls (Full 360° Human Body Steering + Signature Moves + Skip)
     if (this.state.phase === 'goal_scored') {
+      if (
+        code === 'KeyW' ||
+        code === 'KeyS' ||
+        code === 'KeyA' ||
+        code === 'KeyD' ||
+        code === 'ArrowUp' ||
+        code === 'ArrowDown' ||
+        code === 'ArrowLeft' ||
+        code === 'ArrowRight' ||
+        code === 'ShiftLeft' ||
+        code === 'ShiftRight'
+      ) {
+        this.keysHeld.add(code);
+        return;
+      }
       if ((code === 'Enter' || code === 'Backspace') && !e.repeat) {
         e.preventDefault();
         this.skipGoalCelebration();
@@ -2442,6 +2530,9 @@ export class SceneManager {
       } else if ((code === 'KeyX' || code === 'KeyE') && !e.repeat) {
         e.preventDefault();
         this.triggerCelebrationMove('dance');
+      } else if (code === 'KeyR' && !e.repeat) {
+        e.preventDefault();
+        this.triggerCelebrationMove('run');
       }
       return;
     }
@@ -3175,7 +3266,7 @@ export class SceneManager {
   private updateGoalCelebration(dt: number, elapsed: number) {
     const scorer = this.celebratingScorer || this.userActor;
     const scoringTeam = this.state.lastScoringTeam || 'player';
-    const move = this.state.celebrationMove;
+    let move = this.state.celebrationMove;
 
     if (this.celebrationAnimTimer > 0) {
       this.celebrationAnimTimer = Math.max(0, this.celebrationAnimTimer - dt);
@@ -3188,128 +3279,313 @@ export class SceneManager {
       this.spawnConfettiRain(scorer.pos, 10);
     }
 
-    // 1. Scorer runs toward the front corner/touchline or executes the chosen signature celebration move
-    const targetCornerX = scorer.pos.x >= 0 ? 5.2 : -5.2;
-    const targetCornerZ = scoringTeam === 'player' ? -8.5 : 8.5;
+    // 1. Live 1:1 Human Body Steering Control during Goal Celebrations (WASD / Arrow Keys / Virtual Stick)
+    let steerX = 0;
+    let steerZ = 0;
+    let wantsSprint = false;
+    const isOnlineRivalScoring =
+      this.multiplayerRole !== 'none' && scoringTeam === 'rival';
 
-    _vec3A.set(targetCornerX - scorer.pos.x, 0, targetCornerZ - scorer.pos.z);
-    if (_vec3A.length() > 0.6 && move === 'run') {
-      _vec3A.normalize();
-      scorer.vel.x = THREE.MathUtils.damp(scorer.vel.x, _vec3A.x * 5.2, 8, dt);
-      scorer.vel.z = THREE.MathUtils.damp(scorer.vel.z, _vec3A.z * 5.2, 8, dt);
-      scorer.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+    if (isOnlineRivalScoring) {
+      steerX = this.remoteP2Input.moveX;
+      steerZ = this.remoteP2Input.moveZ;
+      wantsSprint = this.remoteP2Input.sprint;
+    } else if (scoringTeam === 'player' || this.multiplayerRole === 'none') {
+      steerX = this.touchMoveX;
+      steerZ = this.touchMoveZ;
+      if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) steerZ -= 1;
+      if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) steerZ += 1;
+      if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) steerX -= 1;
+      if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) steerX += 1;
+      wantsSprint =
+        this.touchSprintHeld ||
+        this.keysHeld.has('ShiftLeft') ||
+        this.keysHeld.has('ShiftRight');
+    }
+
+    const steerMag = Math.hypot(steerX, steerZ);
+    const hasManualSteer = steerMag > 0.12;
+
+    // If dancing or backflip finished and user pushes the stick/WASD, smoothly break out into a run!
+    if (hasManualSteer && (move === 'dance' || (move === 'backflip' && this.celebrationAnimTimer <= 0.1))) {
+      move = 'run';
+      if (this.state.celebrationMove !== 'run') {
+        this.syncState({ celebrationMove: 'run' });
+      }
+    }
+
+    if (hasManualSteer && (move === 'run' || (move === 'backflip' && this.celebrationAnimTimer <= 0.1))) {
+      const clampedMag = Math.min(1, steerMag);
+      const nx = (steerX / steerMag) * clampedMag;
+      const nz = (steerZ / steerMag) * clampedMag;
+      const runSpeed = wantsSprint ? 7.8 : 5.8;
+      scorer.vel.x = THREE.MathUtils.damp(scorer.vel.x, nx * runSpeed, 11, dt);
+      scorer.vel.z = THREE.MathUtils.damp(scorer.vel.z, nz * runSpeed, 11, dt);
+      const targetAngle = Math.atan2(-nx, -nz);
+      let angleDiff = targetAngle - scorer.facingAngle;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+      scorer.facingAngle += angleDiff * Math.min(1, dt * 14);
+    } else if (move === 'knee_slide') {
+      // Turf slide decelerates smoothly along the player's momentum with slight curve control
+      if (hasManualSteer) {
+        const nx = steerX / steerMag;
+        const nz = steerZ / steerMag;
+        scorer.vel.x += nx * 2.2 * dt;
+        scorer.vel.z += nz * 2.2 * dt;
+      }
+      scorer.vel.x = THREE.MathUtils.damp(scorer.vel.x, 0, 2.2, dt);
+      scorer.vel.z = THREE.MathUtils.damp(scorer.vel.z, 0, 2.2, dt);
+    } else if (!hasManualSteer && move === 'run') {
+      // Autonomous celebratory sprint toward front touchline/corner flag if no manual stick input yet
+      const targetCornerX = scorer.pos.x >= 0 ? 5.2 : -5.2;
+      const targetCornerZ = scoringTeam === 'player' ? -8.5 : 8.5;
+      _vec3A.set(targetCornerX - scorer.pos.x, 0, targetCornerZ - scorer.pos.z);
+      if (_vec3A.length() > 0.6) {
+        _vec3A.normalize();
+        scorer.vel.x = THREE.MathUtils.damp(scorer.vel.x, _vec3A.x * 5.0, 7, dt);
+        scorer.vel.z = THREE.MathUtils.damp(scorer.vel.z, _vec3A.z * 5.0, 7, dt);
+        scorer.facingAngle = Math.atan2(-_vec3A.x, -_vec3A.z);
+      } else {
+        scorer.vel.x = THREE.MathUtils.damp(scorer.vel.x, 0, 9, dt);
+        scorer.vel.z = THREE.MathUtils.damp(scorer.vel.z, 0, 9, dt);
+        scorer.facingAngle = THREE.MathUtils.damp(scorer.facingAngle, Math.PI, 8, dt);
+      }
     } else {
       scorer.vel.x = THREE.MathUtils.damp(scorer.vel.x, 0, 10, dt);
       scorer.vel.z = THREE.MathUtils.damp(scorer.vel.z, 0, 10, dt);
-      // Face toward the celebration camera
-      scorer.facingAngle = THREE.MathUtils.damp(
-        scorer.facingAngle,
-        Math.PI,
-        8,
-        dt
-      );
+      if (move === 'dance') {
+        // Face celebration camera squarely during Azonto routine
+        const faceCamAngle = this.multiplayerRole === 'guest' ? 0 : Math.PI;
+        let diff = faceCamAngle - scorer.facingAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        scorer.facingAngle += diff * Math.min(1, dt * 8);
+      }
     }
 
     scorer.pos.x = THREE.MathUtils.clamp(scorer.pos.x + scorer.vel.x * dt, -11.5, 11.5);
     scorer.pos.z = THREE.MathUtils.clamp(scorer.pos.z + scorer.vel.z * dt, -14.5, 14.0);
 
-    // Pose the scorer based on active CelebrationMove ('run' | 'knee_slide' | 'backflip' | 'dance')
+    // 2. Multi-Joint Anatomical Human Pose for Scorer
     const { rig } = scorer;
-    scorer.animPhase += dt * 9.5;
+    const scorerSpeed = Math.hypot(scorer.vel.x, scorer.vel.z);
+    scorer.animPhase += dt * (move === 'run' ? Math.max(6.5, scorerSpeed * 2.15) : 9.0);
+
+    // Always preserve anatomical chest height inside spineGroup + compute centrifugal turn lean
+    rig.torso.position.y = 0.27;
+    rig.torso.rotation.set(0, 0, 0);
+    this.updateActorKinematicsSample(scorer, scorerSpeed, dt);
+    this.updateActorEyesAndBlink(scorer, dt, elapsed, true);
 
     if (move === 'backflip' && this.celebrationAnimTimer > 0) {
       const progress = 1.0 - this.celebrationAnimTimer / 1.35;
-      rig.bodyPoseGroup.position.y = Math.sin(progress * Math.PI) * 1.65;
-      rig.bodyPoseGroup.rotation.x = progress * Math.PI * 2;
-      rig.leftArm.rotation.x = -2.4;
-      rig.rightArm.rotation.x = -2.4;
-      rig.leftLeg.rotation.x = 0.55;
-      rig.rightLeg.rotation.x = 0.55;
+      rig.bodyPoseGroup.rotation.set(0, 0, 0);
+
+      if (progress < 0.2) {
+        // Phase A: Deep athletic knee-bend takeoff crouch + arm backswing
+        const prep = progress / 0.2;
+        rig.bodyPoseGroup.position.y = 0;
+        rig.pelvisGroup.position.y = THREE.MathUtils.lerp(0.92, 0.72, prep);
+        rig.pelvisGroup.rotation.set(0, 0, 0);
+        rig.spineGroup.rotation.set(-0.34 * prep, 0, 0);
+        rig.headGroup.rotation.set(0.22 * prep, 0, 0);
+        rig.leftLeg.rotation.set(-0.56 * prep, 0, 0);
+        rig.rightLeg.rotation.set(-0.56 * prep, 0, 0);
+        rig.leftKnee.rotation.set(1.08 * prep, 0, 0);
+        rig.rightKnee.rotation.set(1.08 * prep, 0, 0);
+        rig.leftAnkle.rotation.set(-0.35 * prep, 0, 0);
+        rig.rightAnkle.rotation.set(-0.35 * prep, 0, 0);
+        rig.leftArm.rotation.set(0.85 * prep, 0, 0.14);
+        rig.rightArm.rotation.set(0.85 * prep, 0, -0.14);
+        rig.leftElbow.rotation.set(-0.45, 0, 0.06);
+        rig.rightElbow.rotation.set(-0.45, 0, -0.06);
+      } else if (progress < 0.82) {
+        // Phase B: Explosive aerial launch + tight tucked backward somersault around pelvis CG
+        const airT = (progress - 0.2) / 0.62;
+        const tuck = Math.sin(airT * Math.PI);
+        rig.bodyPoseGroup.position.y = tuck * 1.48;
+        rig.pelvisGroup.position.y = 0.92;
+        rig.pelvisGroup.rotation.set(airT * Math.PI * 2, 0, 0);
+        rig.spineGroup.rotation.set(-0.38 * tuck, 0, 0);
+        rig.headGroup.rotation.set(-0.28 * tuck, 0, 0);
+        rig.leftLeg.rotation.set(-1.12 * tuck, 0, 0);
+        rig.rightLeg.rotation.set(-1.12 * tuck, 0, 0);
+        rig.leftKnee.rotation.set(1.88 * tuck, 0, 0);
+        rig.rightKnee.rotation.set(1.88 * tuck, 0, 0);
+        rig.leftAnkle.rotation.set(0.45 * tuck, 0, 0);
+        rig.rightAnkle.rotation.set(0.45 * tuck, 0, 0);
+        rig.leftArm.rotation.set(-1.45 * tuck - 0.6 * (1 - tuck), 0, 0.18);
+        rig.rightArm.rotation.set(-1.45 * tuck - 0.6 * (1 - tuck), 0, -0.18);
+        rig.leftElbow.rotation.set(-1.35 * tuck - 0.35, 0, 0.06);
+        rig.rightElbow.rotation.set(-1.35 * tuck - 0.35, 0, -0.06);
+      } else {
+        // Phase C: Controlled two-foot landing with knee impact absorption -> proud chest pop
+        const landT = (progress - 0.82) / 0.18;
+        const absorb = Math.sin(landT * Math.PI);
+        rig.bodyPoseGroup.position.y = 0;
+        rig.pelvisGroup.position.y = 0.92 - absorb * 0.16;
+        rig.pelvisGroup.rotation.set(0, 0, 0);
+        rig.spineGroup.rotation.set(-0.18 * absorb + 0.12 * landT, 0, 0);
+        rig.headGroup.rotation.set(0.12 * absorb, 0, 0);
+        rig.leftLeg.rotation.set(-0.42 * absorb, 0, 0);
+        rig.rightLeg.rotation.set(-0.42 * absorb, 0, 0);
+        rig.leftKnee.rotation.set(0.88 * absorb + 0.12, 0, 0);
+        rig.rightKnee.rotation.set(0.88 * absorb + 0.12, 0, 0);
+        rig.leftAnkle.rotation.set(-0.25 * absorb, 0, 0);
+        rig.rightAnkle.rotation.set(-0.25 * absorb, 0, 0);
+        rig.leftArm.rotation.set(-2.1 * landT, 0, 0.42);
+        rig.rightArm.rotation.set(-2.1 * landT, 0, -0.42);
+        rig.leftElbow.rotation.set(-0.65, 0, 0.06);
+        rig.rightElbow.rotation.set(-0.65, 0, -0.06);
+      }
     } else if (move === 'knee_slide') {
-      rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
-        rig.bodyPoseGroup.position.y,
-        -0.22,
-        12,
-        dt
-      );
-      rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
-        rig.bodyPoseGroup.rotation.x,
-        -0.38,
-        12,
-        dt
-      );
-      rig.leftLeg.rotation.x = 1.15;
-      rig.rightLeg.rotation.x = 1.15;
-      rig.leftArm.rotation.x = -2.2 + Math.sin(elapsed * 12) * 0.25;
-      rig.rightArm.rotation.x = -2.2 + Math.cos(elapsed * 12) * 0.25;
-      if (Math.random() < 0.35) {
-        this.spawnParticleBurst(scorer.pos, 2, [0xb06835, 0xf5d08a], 1.8);
+      // Authentic Pro Footballer Knee Slide: shins folded 90deg along turf, chest arched up, arms wide & pumping!
+      rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(rig.bodyPoseGroup.position.y, 0, 14, dt);
+      rig.bodyPoseGroup.rotation.set(0, 0, scorer.turnBank * 0.45);
+      rig.pelvisGroup.position.y = THREE.MathUtils.damp(rig.pelvisGroup.position.y, 0.44, 14, dt);
+      rig.pelvisGroup.rotation.x = THREE.MathUtils.damp(rig.pelvisGroup.rotation.x, 0.08, 12, dt);
+      rig.pelvisGroup.rotation.y = 0;
+      rig.pelvisGroup.rotation.z = 0;
+      rig.spineGroup.rotation.x = THREE.MathUtils.damp(rig.spineGroup.rotation.x, 0.28, 12, dt);
+      rig.spineGroup.rotation.y = Math.sin(elapsed * 4.5) * 0.08;
+      rig.spineGroup.rotation.z = -scorer.turnBank * 0.25;
+      rig.headGroup.rotation.set(-0.24, Math.sin(elapsed * 3.8) * 0.12, 0);
+
+      // Thighs angled slightly forward while knees fold 95deg back onto turf
+      rig.leftLeg.rotation.set(-0.38, 0, 0.05);
+      rig.rightLeg.rotation.set(-0.34, 0, -0.05);
+      rig.leftKnee.rotation.set(1.74, 0, 0);
+      rig.rightKnee.rotation.set(1.70, 0, 0);
+      rig.leftAnkle.rotation.set(0.45, 0, 0);
+      rig.rightAnkle.rotation.set(0.45, 0, 0);
+
+      // Wide triumphant open arms & celebratory fist pumps
+      const pump = Math.sin(elapsed * 10) * 0.22;
+      rig.leftArm.rotation.set(-1.35 + pump, 0, 0.65);
+      rig.rightArm.rotation.set(-1.35 - pump, 0, -0.65);
+      rig.leftElbow.rotation.set(-0.78 - Math.max(0, pump) * 0.5, 0, 0.08);
+      rig.rightElbow.rotation.set(-0.78 - Math.max(0, -pump) * 0.5, 0, -0.08);
+
+      if (scorerSpeed > 1.2 && Math.random() < 0.48) {
+        this.spawnParticleBurst(scorer.pos, 2, [0xb06835, 0xf5d08a, 0x3b8f4c], 2.0);
       }
     } else if (move === 'dance') {
-      // Ghanaian Azonto rhythmic step & arm pump
-      rig.bodyPoseGroup.position.y = Math.abs(Math.sin(elapsed * 11)) * 0.22;
-      rig.bodyPoseGroup.rotation.x = Math.sin(elapsed * 5.5) * 0.12;
-      rig.torso.rotation.z = Math.sin(elapsed * 11) * 0.22;
-      rig.leftArm.rotation.x = -1.7 + Math.sin(elapsed * 11) * 0.75;
-      rig.rightArm.rotation.x = -1.7 - Math.sin(elapsed * 11) * 0.75;
-      rig.leftLeg.rotation.x = Math.sin(elapsed * 11) * 0.65;
-      rig.rightLeg.rotation.x = -Math.sin(elapsed * 11) * 0.65;
-    } else {
-      // Joyful celebration run & jumping fist pumps
-      rig.bodyPoseGroup.position.y = Math.abs(Math.sin(elapsed * 9)) * 0.28;
-      rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
-        rig.bodyPoseGroup.rotation.x,
-        0,
-        10,
-        dt
+      // Authentic Full-Body Ghanaian Azonto Dance: knee groove dip, pelvis sway, shoulder isolation & bent-elbow wrist pops
+      const beat = elapsed * 10.5;
+      const doubleBeat = Math.abs(Math.sin(beat));
+      const sway = Math.sin(beat * 0.5);
+      rig.bodyPoseGroup.position.y = doubleBeat * 0.08;
+      rig.bodyPoseGroup.rotation.set(0, 0, 0);
+
+      rig.pelvisGroup.position.y = 0.89 - doubleBeat * 0.11;
+      rig.pelvisGroup.rotation.set(-0.06, sway * 0.22, sway * 0.12);
+
+      // Upper chest counter-grooves against pelvis
+      rig.spineGroup.rotation.set(
+        -0.10 + Math.cos(beat) * 0.06,
+        -sway * 0.24,
+        -sway * 0.11
       );
-      rig.leftArm.rotation.x = -2.35 + Math.sin(elapsed * 12) * 0.35;
-      rig.rightArm.rotation.x = -2.35 + Math.cos(elapsed * 12) * 0.35;
-      rig.leftLeg.rotation.x = Math.sin(scorer.animPhase) * 0.65;
-      rig.rightLeg.rotation.x = -Math.sin(scorer.animPhase) * 0.65;
+      rig.headGroup.rotation.set(
+        0.10 + doubleBeat * 0.14,
+        sway * 0.16,
+        sway * 0.08
+      );
+
+      // Alternating Azonto step & knee bend
+      const leftStep = Math.max(0, Math.sin(beat * 0.5));
+      const rightStep = Math.max(0, -Math.sin(beat * 0.5));
+      rig.leftLeg.rotation.set(-0.18 - leftStep * 0.48, 0, 0.08);
+      rig.rightLeg.rotation.set(-0.18 - rightStep * 0.48, 0, -0.08);
+      rig.leftKnee.rotation.set(0.28 + leftStep * 0.78, 0, 0);
+      rig.rightKnee.rotation.set(0.28 + rightStep * 0.78, 0, 0);
+      rig.leftAnkle.rotation.set(-0.14 * leftStep, 0, 0);
+      rig.rightAnkle.rotation.set(-0.14 * rightStep, 0, 0);
+
+      // Signature bent-elbow Azonto arm/hand rolls
+      rig.leftArm.rotation.set(-1.05 + sway * 0.55, 0.25, 0.42 + doubleBeat * 0.15);
+      rig.rightArm.rotation.set(-1.05 - sway * 0.55, -0.25, -0.42 - doubleBeat * 0.15);
+      rig.leftElbow.rotation.set(-1.32 + Math.cos(beat) * 0.45, 0, 0.14);
+      rig.rightElbow.rotation.set(-1.32 - Math.cos(beat) * 0.45, 0, -0.14);
+    } else {
+      // Interactive Celebration Run (user steers freely!) with Centrifugal Turn Lean + Joyful Airplane / Fist-Pump Arms
+      this.animatePlayerLimbs(scorer, Math.max(scorerSpeed, 0.2), elapsed);
+      rig.bodyPoseGroup.position.y =
+        scorerSpeed > 1.0 ? Math.abs(Math.sin(scorer.animPhase)) * 0.06 : 0;
+
+      if (scorerSpeed > 2.4) {
+        // Airplane wings / fist-pump blend on top of genuine human running stride & banking!
+        const pump = Math.sin(elapsed * 10) * 0.24;
+        rig.spineGroup.rotation.x = -0.14;
+        rig.headGroup.rotation.x = 0.08;
+        rig.leftArm.rotation.set(-0.85 + pump, 0, 0.82);
+        rig.rightArm.rotation.set(-0.85 - pump, 0, -0.82);
+        rig.leftElbow.rotation.set(-0.42 - Math.max(0, pump) * 0.5, 0, 0.08);
+        rig.rightElbow.rotation.set(-0.42 - Math.max(0, -pump) * 0.5, 0, -0.08);
+      } else {
+        // Proud chest-out cheering stance when standing still between moves
+        const fist = Math.sin(elapsed * 8.5) * 0.28;
+        rig.spineGroup.rotation.x = 0.10;
+        rig.headGroup.rotation.x = -0.08;
+        rig.leftArm.rotation.set(-2.05 + fist, 0, 0.34);
+        rig.rightArm.rotation.set(-2.05 - fist, 0, -0.34);
+        rig.leftElbow.rotation.set(-1.15, 0, 0.06);
+        rig.rightElbow.rotation.set(-1.15, 0, -0.06);
+      }
     }
 
     scorer.rig.group.position.copy(scorer.pos);
     scorer.rig.group.rotation.y = scorer.facingAngle;
 
-    // 2. Teammates sprint over to gather around the scorer and cheer together!
+    // 3. Teammates sprint over to gather around the scorer and celebrate with real human knee/arm biomechanics!
     let mateIdx = 0;
     for (const a of this.actors) {
       if (a === scorer) continue;
       if (a.team === scoringTeam && a.role !== 'keeper') {
-        const arcAngle = -0.9 + mateIdx * 0.6;
-        const radius = 1.85;
-        const gatherX = scorer.pos.x + Math.sin(arcAngle) * radius;
-        const gatherZ = scorer.pos.z - Math.cos(arcAngle) * radius;
+        const arcAngle = -0.95 + mateIdx * 0.62;
+        const radius = 1.9;
+        const gatherX = THREE.MathUtils.clamp(scorer.pos.x + Math.sin(arcAngle) * radius, -11.5, 11.5);
+        const gatherZ = THREE.MathUtils.clamp(scorer.pos.z - Math.cos(arcAngle) * radius, -14.2, 14.0);
         mateIdx++;
 
         _vec3B.set(gatherX - a.pos.x, 0, gatherZ - a.pos.z);
         const dist = _vec3B.length();
-        if (dist > 0.35) {
+        if (dist > 0.45) {
           _vec3B.normalize();
-          a.pos.x += _vec3B.x * 6.8 * dt;
-          a.pos.z += _vec3B.z * 6.8 * dt;
+          a.pos.x += _vec3B.x * 6.5 * dt;
+          a.pos.z += _vec3B.z * 6.5 * dt;
           a.facingAngle = Math.atan2(-_vec3B.x, -_vec3B.z);
           a.animPhase += dt * 11;
           this.animatePlayerLimbs(a, 6.0, elapsed);
         } else {
-          // Arrived next to scorer -> face scorer/camera and jump/dance with raised arms!
-          a.facingAngle = THREE.MathUtils.damp(a.facingAngle, Math.PI, 8, dt);
-          a.rig.bodyPoseGroup.position.y =
-            Math.abs(Math.sin(elapsed * 10 + mateIdx * 1.3)) * 0.32;
-          a.rig.bodyPoseGroup.rotation.x = 0;
-          a.rig.leftArm.rotation.x =
-            -2.3 + Math.sin(elapsed * 12 + mateIdx) * 0.4;
-          a.rig.rightArm.rotation.x =
-            -2.3 + Math.cos(elapsed * 12 + mateIdx) * 0.4;
-          a.rig.leftLeg.rotation.x = Math.sin(elapsed * 10 + mateIdx) * 0.35;
-          a.rig.rightLeg.rotation.x = -Math.sin(elapsed * 10 + mateIdx) * 0.35;
+          // Arrived next to scorer -> face toward scorer/camera with rhythmic bent-knee cheers
+          const lookToCam = this.multiplayerRole === 'guest' ? 0 : Math.PI;
+          a.facingAngle = THREE.MathUtils.damp(a.facingAngle, lookToCam, 8, dt);
+          const hop = Math.abs(Math.sin(elapsed * 8.5 + mateIdx * 1.1));
+          a.rig.torso.position.y = 0.27;
+          a.rig.bodyPoseGroup.position.set(0, hop * 0.22, 0);
+          a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+          a.rig.pelvisGroup.position.set(0, 0.90 - (1 - hop) * 0.06, 0);
+          a.rig.pelvisGroup.rotation.set(0, Math.sin(elapsed * 4 + mateIdx) * 0.14, 0);
+          a.rig.spineGroup.rotation.set(0.08, 0, Math.sin(elapsed * 6 + mateIdx) * 0.08);
+          a.rig.headGroup.rotation.set(-0.08, Math.sin(elapsed * 3.5 + mateIdx) * 0.12, 0);
+          a.rig.leftLeg.rotation.set(-0.18 + (1 - hop) * 0.12, 0, 0.04);
+          a.rig.rightLeg.rotation.set(-0.18 + (1 - hop) * 0.12, 0, -0.04);
+          a.rig.leftKnee.rotation.set(0.32 + (1 - hop) * 0.35, 0, 0);
+          a.rig.rightKnee.rotation.set(0.32 + (1 - hop) * 0.35, 0, 0);
+          a.rig.leftAnkle.rotation.set(0.15 * hop, 0, 0);
+          a.rig.rightAnkle.rotation.set(0.15 * hop, 0, 0);
+          a.rig.leftArm.rotation.set(-2.15 + Math.sin(elapsed * 10 + mateIdx) * 0.32, 0, 0.32);
+          a.rig.rightArm.rotation.set(-2.15 + Math.cos(elapsed * 10 + mateIdx) * 0.32, 0, -0.32);
+          a.rig.leftElbow.rotation.set(-0.85, 0, 0.08);
+          a.rig.rightElbow.rotation.set(-0.85, 0, -0.08);
         }
         a.rig.group.position.copy(a.pos);
         a.rig.group.rotation.y = a.facingAngle;
       } else {
-        // Conceding team walks back toward their half
-        this.animatePlayerLimbs(a, 0.4, elapsed);
+        // Conceding team & keepers reset cleanly in natural human stance
+        this.animatePlayerLimbs(a, 0.15, elapsed);
         a.rig.group.position.copy(a.pos);
         a.rig.group.rotation.y = a.facingAngle;
       }
@@ -3340,7 +3616,7 @@ export class SceneManager {
 
     winners.forEach((a, idx) => {
       const circleAngle = (idx / winners.length) * Math.PI * 2 + elapsed * 0.35;
-      const radius = 1.85;
+      const radius = 1.9;
       const targetX = Math.cos(circleAngle) * radius;
       const targetZ = Math.sin(circleAngle) * radius;
 
@@ -3349,13 +3625,24 @@ export class SceneManager {
       // Face inward toward the gleaming Trophy Cup at (0, 0, 0)
       a.facingAngle = Math.atan2(a.pos.x, a.pos.z);
 
-      const jumpBounce = Math.abs(Math.sin(elapsed * 9.5 + idx * 1.2)) * 0.36;
-      a.rig.bodyPoseGroup.position.y = jumpBounce;
-      a.rig.bodyPoseGroup.rotation.x = 0;
-      a.rig.leftArm.rotation.x = -2.45 + Math.sin(elapsed * 12 + idx) * 0.35;
-      a.rig.rightArm.rotation.x = -2.45 + Math.cos(elapsed * 12 + idx) * 0.35;
-      a.rig.leftLeg.rotation.x = Math.sin(elapsed * 9.5 + idx) * 0.4;
-      a.rig.rightLeg.rotation.x = -Math.sin(elapsed * 9.5 + idx) * 0.4;
+      const jumpBounce = Math.abs(Math.sin(elapsed * 8.5 + idx * 1.2));
+      a.rig.torso.position.y = 0.27;
+      a.rig.bodyPoseGroup.position.set(0, jumpBounce * 0.28, 0);
+      a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+      a.rig.pelvisGroup.position.set(0, 0.90 - (1 - jumpBounce) * 0.06, 0);
+      a.rig.pelvisGroup.rotation.set(0, Math.sin(elapsed * 4 + idx) * 0.12, 0);
+      a.rig.spineGroup.rotation.set(0.10, 0, Math.sin(elapsed * 5 + idx) * 0.08);
+      a.rig.headGroup.rotation.set(-0.10, Math.sin(elapsed * 3 + idx) * 0.10, 0);
+      a.rig.leftLeg.rotation.set(-0.22 + (1 - jumpBounce) * 0.1, 0, 0.05);
+      a.rig.rightLeg.rotation.set(-0.22 + (1 - jumpBounce) * 0.1, 0, -0.05);
+      a.rig.leftKnee.rotation.set(0.30 + (1 - jumpBounce) * 0.42, 0, 0);
+      a.rig.rightKnee.rotation.set(0.30 + (1 - jumpBounce) * 0.42, 0, 0);
+      a.rig.leftAnkle.rotation.set(0.20 * jumpBounce, 0, 0);
+      a.rig.rightAnkle.rotation.set(0.20 * jumpBounce, 0, 0);
+      a.rig.leftArm.rotation.set(-2.25 + Math.sin(elapsed * 11 + idx) * 0.35, 0, 0.35);
+      a.rig.rightArm.rotation.set(-2.25 + Math.cos(elapsed * 11 + idx) * 0.35, 0, -0.35);
+      a.rig.leftElbow.rotation.set(-0.92, 0, 0.08);
+      a.rig.rightElbow.rotation.set(-0.92, 0, -0.08);
 
       a.rig.group.position.copy(a.pos);
       a.rig.group.rotation.y = a.facingAngle;
@@ -3366,10 +3653,23 @@ export class SceneManager {
       const sideZ = winningTeam === 'player' ? -10.5 : 10.5;
       a.pos.x = THREE.MathUtils.damp(a.pos.x, sideX, 4.0, dt);
       a.pos.z = THREE.MathUtils.damp(a.pos.z, sideZ, 4.0, dt);
-      a.rig.bodyPoseGroup.position.y = 0;
-      a.rig.bodyPoseGroup.rotation.x = 0.15;
-      a.rig.leftArm.rotation.x = 0.2;
-      a.rig.rightArm.rotation.x = 0.2;
+      a.rig.torso.position.y = 0.27;
+      a.rig.bodyPoseGroup.position.set(0, 0, 0);
+      a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+      a.rig.pelvisGroup.position.set(0, 0.90, 0);
+      a.rig.pelvisGroup.rotation.set(0, 0, 0);
+      a.rig.spineGroup.rotation.set(-0.22, 0, 0);
+      a.rig.headGroup.rotation.set(-0.26, 0, 0);
+      a.rig.leftLeg.rotation.set(-0.08, 0, 0.03);
+      a.rig.rightLeg.rotation.set(0.08, 0, -0.03);
+      a.rig.leftKnee.rotation.set(0.16, 0, 0);
+      a.rig.rightKnee.rotation.set(0.16, 0, 0);
+      a.rig.leftAnkle.rotation.set(0, 0, 0);
+      a.rig.rightAnkle.rotation.set(0, 0, 0);
+      a.rig.leftArm.rotation.set(0.14, 0, 0.12);
+      a.rig.rightArm.rotation.set(0.14, 0, -0.12);
+      a.rig.leftElbow.rotation.set(-0.55, 0, -0.16);
+      a.rig.rightElbow.rotation.set(-0.55, 0, 0.16);
       a.rig.group.position.copy(a.pos);
       a.rig.group.rotation.y = a.facingAngle;
     });
@@ -4499,13 +4799,7 @@ export class SceneManager {
 
       for (const a of this.actors) {
         a.rig.group.visible = true;
-        a.rig.bodyPoseGroup.position.set(0, 0, 0);
-        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
-        a.rig.headGroup.rotation.set(0, 0, 0);
-        a.rig.leftArm.rotation.set(0, 0, 0);
-        a.rig.rightArm.rotation.set(0, 0, 0);
-        a.rig.leftLeg.rotation.set(0, 0, 0);
-        a.rig.rightLeg.rotation.set(0, 0, 0);
+        this.resetRigPose(a.rig);
 
         if (a === this.userActor) {
           a.pos.set(0.0, 0, 4.75);
@@ -4669,55 +4963,64 @@ export class SceneManager {
         a.facingAngle =
           slot.angle + Math.sin(elapsed * 1.1 + idx * 0.7) * 0.04;
 
-        a.rig.bodyPoseGroup.position.set(0, 0, 0);
-        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
-        a.rig.leftLeg.rotation.set(0, 0, 0);
-        a.rig.rightLeg.rotation.set(0, 0, 0);
+        this.resetRigPose(a.rig);
+        a.rig.leftKnee.rotation.set(0.08, 0, 0);
+        a.rig.rightKnee.rotation.set(0.08, 0, 0);
 
         if (slot.pose === 'clapping') {
-          // Raised hands clapping pose (like the front-left captain in the reference splash)
+          // Raised hands clapping pose with natural bent elbows
           const clap = Math.abs(Math.sin(elapsed * 5.2)) * 0.18;
-          a.rig.leftArm.rotation.set(-1.35, 0.42 - clap, -0.25);
-          a.rig.rightArm.rotation.set(-1.35, -0.42 + clap, 0.25);
+          a.rig.spineGroup.rotation.set(0.04, 0.08, 0);
+          a.rig.leftArm.rotation.set(-1.15, 0.42 - clap, 0.15);
+          a.rig.rightArm.rotation.set(-1.15, -0.42 + clap, -0.15);
+          a.rig.leftElbow.rotation.set(-1.45, 0, -0.22);
+          a.rig.rightElbow.rotation.set(-1.45, 0, 0.22);
           a.rig.headGroup.rotation.set(
-            -0.04,
+            0.04,
             0.18 + Math.sin(elapsed * 1.2) * 0.05,
             0
           );
         } else if (slot.pose === 'captain') {
           // Athletic foreground captain stance
+          a.rig.spineGroup.rotation.set(0.03, -0.06, 0);
           a.rig.leftArm.rotation.set(
-            -0.28 + Math.sin(elapsed * 1.8) * 0.05,
+            -0.24 + Math.sin(elapsed * 1.8) * 0.05,
             0,
             0.14
           );
           a.rig.rightArm.rotation.set(
-            -0.42 + Math.cos(elapsed * 1.8) * 0.05,
+            -0.36 + Math.cos(elapsed * 1.8) * 0.05,
             -0.18,
             -0.16
           );
+          a.rig.leftElbow.rotation.set(-0.55, 0, 0.06);
+          a.rig.rightElbow.rotation.set(-0.72, 0, -0.06);
           a.rig.headGroup.rotation.set(
-            -0.03,
+            0.03,
             -0.12 + Math.sin(elapsed * 1.1) * 0.06,
             0
           );
         } else if (slot.pose === 'profile_left') {
-          a.rig.leftArm.rotation.set(-0.15, 0, 0.1);
-          a.rig.rightArm.rotation.set(0.15, 0, -0.1);
+          a.rig.leftArm.rotation.set(-0.15, 0, 0.12);
+          a.rig.rightArm.rotation.set(0.15, 0, -0.12);
+          a.rig.leftElbow.rotation.set(-0.42, 0, 0.06);
+          a.rig.rightElbow.rotation.set(-0.42, 0, -0.06);
           a.rig.headGroup.rotation.set(0, 0.32, 0);
         } else {
           a.rig.leftArm.rotation.set(
             Math.sin(elapsed * 1.5 + idx) * 0.08,
             0,
-            0.1
+            0.12
           );
           a.rig.rightArm.rotation.set(
             -Math.sin(elapsed * 1.5 + idx) * 0.08,
             0,
-            -0.1
+            -0.12
           );
+          a.rig.leftElbow.rotation.set(-0.44, 0, 0.06);
+          a.rig.rightElbow.rotation.set(-0.44, 0, -0.06);
           a.rig.headGroup.rotation.set(
-            -0.02,
+            0.02,
             Math.sin(elapsed * 1.0 + idx) * 0.08,
             0
           );
@@ -4756,7 +5059,7 @@ export class SceneManager {
     this.ballMesh.scale.setScalar(1.0);
 
     const swayX = Math.sin(this.titleOrbitAngle * 0.55) * 0.14;
-    const swayY = 1.52 + Math.cos(this.titleOrbitAngle * 0.45) * 0.04;
+    const swayY = 1.60 + Math.cos(this.titleOrbitAngle * 0.45) * 0.04;
 
     // 1. Only ONE selected player (wearing the selected jersey, e.g. FTY) stands in the foreground spotlight
     this.userActor.pos.x = THREE.MathUtils.damp(
@@ -4788,7 +5091,7 @@ export class SceneManager {
 
     const targetCamX = swayX;
     const targetCamY = swayY + aspectExtra * 0.12;
-    const targetCamZ = 9.25 + aspectExtra * 0.95;
+    const targetCamZ = 9.35 + aspectExtra * 0.95;
 
     this.camera.position.x = THREE.MathUtils.damp(
       this.camera.position.x,
@@ -4808,7 +5111,7 @@ export class SceneManager {
       6.0,
       dt
     );
-    this.camera.lookAt(0.0, 1.02, 2.2);
+    this.camera.lookAt(0.0, 1.12, 2.2);
     this.userActor.facingAngle =
       Math.PI - 0.06 + Math.sin(elapsed * 0.85) * 0.06;
 
@@ -4828,21 +5131,17 @@ export class SceneManager {
       a.animPhase += dt * 2.6;
 
       if (a === this.userActor) {
-        // Confident standing hero pose in the foreground
-        a.rig.bodyPoseGroup.position.set(0, 0, 0);
-        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
-        a.rig.headGroup.rotation.set(0, Math.sin(elapsed * 0.9) * 0.06, 0);
-        this.animatePlayerLimbs(a, 0.08, elapsed);
+        // Confident human hero stance in the foreground with natural relaxed knee & elbow posture
+        this.animatePlayerLimbs(a, 0.02, elapsed);
+        a.rig.headGroup.rotation.set(0.02, Math.sin(elapsed * 0.9) * 0.07, 0);
       } else if (a.role === 'keeper') {
         // Goalkeepers cleanly stay in their respective goals (never blocking the camera or standing hero)
         a.pos.x = THREE.MathUtils.damp(a.pos.x, a.homePos.x, 6.0, dt);
         a.pos.z = THREE.MathUtils.damp(a.pos.z, a.homePos.z, 6.0, dt);
         a.facingAngle = a.team === 'player' ? 0 : Math.PI;
-        a.rig.bodyPoseGroup.position.set(0, 0, 0);
-        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
         this.animatePlayerLimbs(a, 0.25, elapsed);
       } else if (a.team === 'player') {
-        // Selected jersey (FTY) teammates dancing & grooving in a clean formation around/behind the standing hero
+        // Selected jersey (FTY) teammates dancing Ghanaian Azonto behind the standing hero
         const dIdx = Math.max(0, dancingTeammates.indexOf(a));
         const slot = dancerSlots[dIdx % dancerSlots.length];
         const grooveX = slot[0] + Math.sin(elapsed * 2.2 + dIdx * 1.4) * 0.55;
@@ -4851,32 +5150,32 @@ export class SceneManager {
         a.pos.z = THREE.MathUtils.damp(a.pos.z, grooveZ, 5.5, dt);
         a.facingAngle = Math.PI + Math.sin(elapsed * 2.4 + dIdx) * 0.25;
 
-        const bounce = Math.abs(Math.sin(elapsed * 5.8 + dIdx * 1.3)) * 0.14;
-        a.rig.bodyPoseGroup.position.set(0, bounce, 0);
-        a.rig.bodyPoseGroup.rotation.set(
-          0.04,
-          Math.sin(elapsed * 3.0 + dIdx) * 0.18,
-          Math.sin(elapsed * 5.8 + dIdx) * 0.08
-        );
-        a.rig.torso.rotation.x = 0.08;
-        a.rig.torso.position.y = 1.06;
-        a.rig.leftArm.rotation.set(
-          -1.65 + Math.sin(elapsed * 6.2 + dIdx) * 0.45,
-          0,
-          0.35 + Math.cos(elapsed * 6.2 + dIdx) * 0.2
-        );
-        a.rig.rightArm.rotation.set(
-          -1.65 - Math.sin(elapsed * 6.2 + dIdx) * 0.45,
-          0,
-          -0.35 - Math.cos(elapsed * 6.2 + dIdx) * 0.2
-        );
-        a.rig.leftLeg.rotation.x = Math.sin(elapsed * 5.8 + dIdx) * 0.35;
-        a.rig.rightLeg.rotation.x = -Math.sin(elapsed * 5.8 + dIdx) * 0.35;
+        const beat = elapsed * 5.8 + dIdx * 1.3;
+        const bounce = Math.abs(Math.sin(beat));
+        const sway = Math.sin(beat * 0.5);
+        a.rig.torso.position.y = 0.27;
+        a.rig.torso.rotation.set(0, 0, 0);
+        a.rig.bodyPoseGroup.position.set(0, bounce * 0.08, 0);
+        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
+        a.rig.pelvisGroup.position.set(0, 0.90 - bounce * 0.08, 0);
+        a.rig.pelvisGroup.rotation.set(-0.04, sway * 0.18, sway * 0.10);
+        a.rig.spineGroup.rotation.set(-0.08, -sway * 0.20, -sway * 0.08);
+        a.rig.leftArm.rotation.set(-1.05 + sway * 0.45, 0.2, 0.38);
+        a.rig.rightArm.rotation.set(-1.05 - sway * 0.45, -0.2, -0.38);
+        a.rig.leftElbow.rotation.set(-1.25 + Math.cos(beat) * 0.35, 0, 0.10);
+        a.rig.rightElbow.rotation.set(-1.25 - Math.cos(beat) * 0.35, 0, -0.10);
+        a.rig.leftLeg.rotation.set(-0.15 - Math.max(0, sway) * 0.35, 0, 0.04);
+        a.rig.rightLeg.rotation.set(-0.15 - Math.max(0, -sway) * 0.35, 0, -0.04);
+        a.rig.leftKnee.rotation.set(0.24 + Math.max(0, sway) * 0.58, 0, 0);
+        a.rig.rightKnee.rotation.set(0.24 + Math.max(0, -sway) * 0.58, 0, 0);
+        a.rig.leftAnkle.rotation.set(0, 0, 0);
+        a.rig.rightAnkle.rotation.set(0, 0, 0);
         a.rig.headGroup.rotation.set(
-          -0.04,
-          Math.sin(elapsed * 3.0 + dIdx) * 0.14,
-          Math.sin(elapsed * 5.8 + dIdx) * 0.08
+          0.08,
+          sway * 0.14,
+          sway * 0.07
         );
+        this.updateActorEyesAndBlink(a, dt, elapsed, true);
       } else {
         // Rival squad warming up further back in the North half (strictly z <= -4.5 so they never crowd the camera)
         const orbit = elapsed * 0.9 + a.number;
@@ -4885,9 +5184,6 @@ export class SceneManager {
         a.pos.x = THREE.MathUtils.damp(a.pos.x, targetX, 5.5, dt);
         a.pos.z = THREE.MathUtils.damp(a.pos.z, targetZ, 5.5, dt);
         a.facingAngle = Math.atan2(-Math.cos(orbit), Math.sin(orbit));
-        a.rig.bodyPoseGroup.position.set(0, 0, 0);
-        a.rig.bodyPoseGroup.rotation.set(0, 0, 0);
-        a.rig.headGroup.rotation.set(0, 0, 0);
         this.animatePlayerLimbs(a, 3.2, elapsed);
       }
 
@@ -5963,6 +6259,8 @@ export class SceneManager {
 
       const speed = Math.hypot(a.vel.x, a.vel.z);
       a.animPhase += dt * (2.8 + speed * 1.7);
+      this.updateActorKinematicsSample(a, speed, dt);
+      this.updateActorEyesAndBlink(a, dt, elapsed, false);
 
       this.animatePlayerLimbs(a, speed, elapsed);
 
@@ -5971,8 +6269,87 @@ export class SceneManager {
 
       if (a.rig.crownHalo.visible) {
         a.rig.crownHalo.rotation.y = elapsed * 2.8;
-        a.rig.crownHalo.position.y = 2.16 + Math.sin(elapsed * 5.0) * 0.06;
+        a.rig.crownHalo.position.y = 2.06 + Math.sin(elapsed * 5.0) * 0.05;
       }
+    }
+  }
+
+  private updateActorKinematicsSample(
+    actor: ActorEntity,
+    speed: number,
+    dt: number
+  ) {
+    const safeDt = THREE.MathUtils.clamp(dt, 0.008, 0.05);
+    let angleDiff = actor.facingAngle - actor.prevFacingAngle;
+    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    const turnRate = angleDiff / safeDt;
+    const targetBank = THREE.MathUtils.clamp(
+      turnRate * 0.045 * Math.min(1, speed / 3.2),
+      -0.28,
+      0.28
+    );
+    actor.turnBank = THREE.MathUtils.damp(actor.turnBank, targetBank, 14, safeDt);
+
+    const speedDeltaRate = (speed - actor.prevSpeed) / safeDt;
+    const targetAccel = THREE.MathUtils.clamp(speedDeltaRate * 0.015, -0.14, 0.16);
+    actor.accelLean = THREE.MathUtils.damp(actor.accelLean, targetAccel, 10, safeDt);
+
+    actor.prevFacingAngle = actor.facingAngle;
+    actor.prevSpeed = speed;
+  }
+
+  private updateActorEyesAndBlink(
+    actor: ActorEntity,
+    dt: number,
+    elapsed: number,
+    lookAtCamera: boolean
+  ) {
+    const { rig } = actor;
+    if (!rig.leftUpperLid || !rig.rightUpperLid) return;
+
+    // 1. Natural involuntary human blink cadence (~2.6s - 4.8s intervals, 0.13s blink wave)
+    actor.blinkTimer -= dt;
+    if (actor.blinkTimer <= -0.13) {
+      actor.blinkTimer = 2.6 + (((actor.number * 37 + Math.floor(elapsed * 10)) % 22) * 0.1);
+    }
+
+    let lidRotX = 0.16; // relaxed open upper eyelid
+    if (actor.fallTimer > 0) {
+      lidRotX = -0.38; // wince/squint during hard fall
+    } else if (actor.blinkTimer < 0) {
+      const blinkProgress = -actor.blinkTimer / 0.13;
+      const closeFactor = Math.sin(THREE.MathUtils.clamp(blinkProgress, 0, 1) * Math.PI);
+      lidRotX = THREE.MathUtils.lerp(0.16, -0.62, closeFactor);
+    }
+    rig.leftUpperLid.rotation.x = lidRotX;
+    rig.rightUpperLid.rotation.x = lidRotX;
+
+    // 2. Subtle natural eyeball tracking toward ball on pitch or toward camera in portraits
+    if (rig.leftEye && rig.rightEye) {
+      let yaw = 0;
+      let pitch = 0;
+      if (lookAtCamera) {
+        yaw = Math.sin(elapsed * 0.8 + actor.number) * 0.06;
+        pitch = 0.03;
+      } else {
+        const dx = this.ballPos.x - actor.pos.x;
+        const dz = this.ballPos.z - actor.pos.z;
+        const ballDist = Math.hypot(dx, dz);
+        if (ballDist > 0.2) {
+          const worldAngle = Math.atan2(-dx, -dz);
+          let relYaw = worldAngle - actor.facingAngle;
+          while (relYaw > Math.PI) relYaw -= Math.PI * 2;
+          while (relYaw < -Math.PI) relYaw += Math.PI * 2;
+          yaw = THREE.MathUtils.clamp(relYaw * 0.45, -0.22, 0.22);
+          pitch =
+            this.ballOwner === actor
+              ? -0.16
+              : THREE.MathUtils.clamp((this.ballPos.y - 1.55) * 0.08, -0.14, 0.12);
+        }
+      }
+      rig.leftEye.rotation.set(pitch, yaw, 0);
+      rig.rightEye.rotation.set(pitch, yaw, 0);
     }
   }
 
@@ -5984,49 +6361,74 @@ export class SceneManager {
     const { rig, animPhase, kickTimer, tackleTimer, fallTimer, headerTimer } = actor;
     const stride = Math.min(1.0, speed / 5.5);
 
+    // Preserve anatomical chest height & reset torso local offset inside spineGroup
+    rig.torso.position.y = 0.27;
+    rig.torso.rotation.set(0, 0, 0);
+
     if (fallTimer > 0) {
-      // Knocked down flat onto the turf after being slide-tackled!
+      // Knocked down onto the turf after being slide-tackled with natural knee & elbow brace
       rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
         rig.bodyPoseGroup.rotation.x,
-        Math.PI / 2.15,
+        Math.PI / 2.1,
         14,
         0.016
       );
       rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
         rig.bodyPoseGroup.rotation.z,
-        0,
+        0.14,
         12,
         0.016
       );
       rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
         rig.bodyPoseGroup.position.y,
-        0.26,
+        0.16,
         14,
         0.016
       );
-      rig.leftArm.rotation.x = -1.2;
-      rig.rightArm.rotation.x = -1.0;
-      rig.leftLeg.rotation.x = 0.25;
-      rig.rightLeg.rotation.x = -0.25;
+      rig.pelvisGroup.position.set(0, 0.92, 0);
+      rig.pelvisGroup.rotation.set(0, 0, 0);
+      rig.spineGroup.rotation.set(-0.18, 0, 0);
+      rig.headGroup.rotation.set(-0.22, 0.2, 0);
+      rig.leftArm.rotation.set(-1.1, 0, 0.45);
+      rig.rightArm.rotation.set(-0.9, 0, -0.35);
+      rig.leftElbow.rotation.set(-0.95, 0, 0.08);
+      rig.rightElbow.rotation.set(-0.75, 0, -0.08);
+      rig.leftLeg.rotation.set(-0.22, 0, 0.08);
+      rig.rightLeg.rotation.set(0.18, 0, -0.06);
+      rig.leftKnee.rotation.set(0.68, 0, 0);
+      rig.rightKnee.rotation.set(0.28, 0, 0);
+      rig.leftAnkle.rotation.set(0.2, 0, 0);
+      rig.rightAnkle.rotation.set(0.2, 0, 0);
       return;
     }
 
     if (headerTimer && headerTimer > 0) {
-      // Athletic Jumping Header Pose: Player leaps high off the turf, arches torso, and nods head forward!
-      const leapArc = Math.sin((headerTimer / 0.46) * Math.PI);
-      rig.bodyPoseGroup.position.y = leapArc * 0.62;
-      rig.bodyPoseGroup.rotation.x = 0.28 * leapArc;
-      rig.headGroup.rotation.x = 0.45 * leapArc;
-      rig.leftArm.rotation.x = -0.95;
-      rig.rightArm.rotation.x = -0.95;
-      rig.leftLeg.rotation.x = 0.42;
-      rig.rightLeg.rotation.x = 0.35;
+      // Athletic Jumping Header: vertical spring, tucked knees, torso arch -> crisp forehead strike
+      const leapPhase = 1.0 - headerTimer / 0.46;
+      const leapArc = Math.sin(leapPhase * Math.PI);
+      const strike = THREE.MathUtils.clamp((leapPhase - 0.3) * 2.2, -1, 1);
+      rig.bodyPoseGroup.position.y = leapArc * 0.56;
+      rig.bodyPoseGroup.rotation.set(0, 0, 0);
+      rig.pelvisGroup.position.set(0, 0.92, 0);
+      rig.pelvisGroup.rotation.set(0, 0, 0);
+      rig.spineGroup.rotation.set(strike < 0 ? 0.22 * leapArc : -0.24 * strike * leapArc, 0, 0);
+      rig.headGroup.rotation.set(-0.36 * leapArc, 0, 0);
+      rig.leftArm.rotation.set(-0.75, 0, 0.52);
+      rig.rightArm.rotation.set(-0.75, 0, -0.52);
+      rig.leftElbow.rotation.set(-1.05, 0, 0.10);
+      rig.rightElbow.rotation.set(-1.05, 0, -0.10);
+      rig.leftLeg.rotation.set(-0.24 * leapArc, 0, 0.04);
+      rig.rightLeg.rotation.set(-0.14 * leapArc, 0, -0.04);
+      rig.leftKnee.rotation.set(0.58 * leapArc, 0, 0);
+      rig.rightKnee.rotation.set(0.52 * leapArc, 0, 0);
+      rig.leftAnkle.rotation.set(0.32 * leapArc, 0, 0);
+      rig.rightAnkle.rotation.set(0.32 * leapArc, 0, 0);
       return;
     }
 
     if (tackleTimer > 0) {
       if (actor.role === 'keeper') {
-        // Grounded Goalkeeper Dive & Catch on the Turf (never hangs in mid-air; immediately recovers when tackleTimer ends!)
+        // Pro Goalkeeper Lateral Dive & Reach (athletic arm stretch + staggered trailing knee flex)
         const diveSign =
           Math.abs(actor.vel.x) > 0.2
             ? Math.sign(actor.vel.x)
@@ -6034,7 +6436,7 @@ export class SceneManager {
             ? 1
             : -1;
         const localDiveRoll =
-          (actor.team === 'rival' ? 1 : -1) * diveSign * (Math.PI / 2.32);
+          (actor.team === 'rival' ? 1 : -1) * diveSign * (Math.PI / 2.28);
 
         rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
           rig.bodyPoseGroup.rotation.z,
@@ -6044,14 +6446,13 @@ export class SceneManager {
         );
         rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
           rig.bodyPoseGroup.rotation.x,
-          0.12,
+          0.06,
           18,
           0.016
         );
 
-        // Quick spring during initial 0.16s of the dive, then grounded flat on the turf (0.04m)
-        const isInitialLeap = tackleTimer > 0.30;
-        const targetDiveY = isInitialLeap ? 0.16 : 0.04;
+        const isInitialLeap = tackleTimer > 0.3;
+        const targetDiveY = isInitialLeap ? 0.18 : 0.06;
 
         rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
           rig.bodyPoseGroup.position.y,
@@ -6059,101 +6460,267 @@ export class SceneManager {
           22,
           0.016
         );
+        rig.pelvisGroup.position.set(0, 0.92, 0);
+        rig.pelvisGroup.rotation.set(0, 0, 0);
+        rig.spineGroup.rotation.set(-0.08, 0, 0);
+        rig.headGroup.rotation.set(0.18, 0, -localDiveRoll * 0.25);
 
         const isHoldingBall = Boolean(actor.gkCatchHoldTimer && actor.gkCatchHoldTimer > 0);
-        rig.leftArm.rotation.x = isHoldingBall ? -2.15 : -2.65;
-        rig.rightArm.rotation.x = isHoldingBall ? -2.15 : -2.65;
-        rig.leftArm.rotation.z = isHoldingBall ? -0.06 : -0.18;
-        rig.rightArm.rotation.z = isHoldingBall ? 0.06 : 0.18;
-        rig.leftLeg.rotation.x = 0.25;
-        rig.rightLeg.rotation.x = -0.2;
+        rig.leftArm.rotation.set(isHoldingBall ? -2.0 : -2.65, 0, isHoldingBall ? -0.06 : 0.16);
+        rig.rightArm.rotation.set(isHoldingBall ? -2.0 : -2.65, 0, isHoldingBall ? 0.06 : -0.16);
+        rig.leftElbow.rotation.set(isHoldingBall ? -0.95 : -0.25, 0, 0.06);
+        rig.rightElbow.rotation.set(isHoldingBall ? -0.95 : -0.25, 0, -0.06);
+        rig.leftLeg.rotation.set(-0.18, 0, 0.06);
+        rig.rightLeg.rotation.set(0.16, 0, -0.06);
+        rig.leftKnee.rotation.set(0.55, 0, 0);
+        rig.rightKnee.rotation.set(0.18, 0, 0);
+        rig.leftAnkle.rotation.set(0.25, 0, 0);
+        rig.rightAnkle.rotation.set(0.25, 0, 0);
         return;
       }
 
-      // Outfield Player Aggressive Low Slide-Tackle Lunge Pose ("Cut & Slide")
+      // Outfield Player Authentic Soccer Slide Tackle (reclined torso on hip, lead leg extended to sweep ball, trailing knee tucked!)
       rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
         rig.bodyPoseGroup.rotation.x,
-        -Math.PI / 3.1,
+        0,
+        16,
+        0.016
+      );
+      rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
+        rig.bodyPoseGroup.rotation.z,
+        0,
         16,
         0.016
       );
       rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
         rig.bodyPoseGroup.position.y,
-        0.32,
+        0,
         16,
         0.016
       );
-      rig.rightLeg.rotation.x = -1.15;
-      rig.leftLeg.rotation.x = 0.65;
-      rig.leftArm.rotation.x = 0.7;
-      rig.rightArm.rotation.x = -0.5;
+      rig.pelvisGroup.position.y = THREE.MathUtils.damp(
+        rig.pelvisGroup.position.y,
+        0.26,
+        18,
+        0.016
+      );
+      rig.pelvisGroup.rotation.set(0.56, 0, -0.18);
+      rig.spineGroup.rotation.set(0.14, 0.18, 0);
+      rig.headGroup.rotation.set(-0.42, 0, 0.12);
+      rig.rightLeg.rotation.set(-1.32, 0, -0.04);
+      rig.rightKnee.rotation.set(0.12, 0, 0);
+      rig.rightAnkle.rotation.set(0.32, 0, 0);
+      rig.leftLeg.rotation.set(-0.32, 0, 0.18);
+      rig.leftKnee.rotation.set(1.58, 0, 0);
+      rig.leftAnkle.rotation.set(0.25, 0, 0);
+      rig.leftArm.rotation.set(0.52, 0, 0.52);
+      rig.rightArm.rotation.set(-0.72, 0, -0.42);
+      rig.leftElbow.rotation.set(-0.45, 0, 0.08);
+      rig.rightElbow.rotation.set(-0.92, 0, -0.08);
       return;
     }
 
-    // Rapidly recover upright posture so the goalkeeper immediately returns to his ready mode after a catch or dive
-    const recoverSpeed = actor.role === 'keeper' ? 24 : 14;
+    // Smoothly apply centrifugal turn banking on bodyPoseGroup & natural vestibular recovery
+    const recoverSpeed = actor.role === 'keeper' ? 24 : 15;
     rig.bodyPoseGroup.rotation.z = THREE.MathUtils.damp(
       rig.bodyPoseGroup.rotation.z,
-      0,
-      recoverSpeed,
-      0.016
-    );
-    rig.leftArm.rotation.z = THREE.MathUtils.damp(
-      rig.leftArm.rotation.z,
-      actor.role === 'keeper' ? 0.36 : 0,
-      recoverSpeed,
-      0.016
-    );
-    rig.rightArm.rotation.z = THREE.MathUtils.damp(
-      rig.rightArm.rotation.z,
-      actor.role === 'keeper' ? -0.36 : 0,
+      actor.role === 'keeper' ? 0 : actor.turnBank,
       recoverSpeed,
       0.016
     );
     rig.bodyPoseGroup.rotation.x = THREE.MathUtils.damp(
       rig.bodyPoseGroup.rotation.x,
-      actor.role === 'keeper' ? 0.16 : 0,
+      0,
       recoverSpeed,
       0.016
     );
     rig.bodyPoseGroup.position.y = THREE.MathUtils.damp(
       rig.bodyPoseGroup.position.y,
-      actor.role === 'keeper' ? -0.04 : 0,
+      0,
+      recoverSpeed,
+      0.016
+    );
+    rig.pelvisGroup.rotation.z = THREE.MathUtils.damp(
+      rig.pelvisGroup.rotation.z,
+      0,
+      recoverSpeed,
+      0.016
+    );
+    rig.pelvisGroup.rotation.x = THREE.MathUtils.damp(
+      rig.pelvisGroup.rotation.x,
+      0,
       recoverSpeed,
       0.016
     );
 
     if (kickTimer > 0) {
-      rig.rightLeg.rotation.x = -1.15 * Math.sin((kickTimer / 0.38) * Math.PI);
-      rig.leftLeg.rotation.x = 0.35;
-      rig.leftArm.rotation.x = -0.6;
-      rig.rightArm.rotation.x = 0.6;
-    } else if (actor.role === 'keeper') {
-      // Dynamic, lifelike Goalkeeper Ready Stance, Footwork & Hand Tracking toward the Ball
-      rig.torso.rotation.x = 0.24;
-      const gkShuffle = Math.sin(animPhase * 1.35) * 0.48 * Math.max(0.25, stride);
-      rig.leftLeg.rotation.x = 0.24 + gkShuffle;
-      rig.rightLeg.rotation.x = 0.24 - gkShuffle;
+      // Realistic Human Two-Phase Football Strike (Backswing Cocking -> Hip Whip + Knee Snap -> Follow-Through)
+      const kickProgress = 1.0 - kickTimer / 0.38;
+      const followThrough = Math.sin(kickProgress * Math.PI);
+      rig.pelvisGroup.position.set(0, 0.90, 0);
+      if (kickProgress < 0.34) {
+        // Cock leg behind hip with flexed knee while torso twists
+        const wind = kickProgress / 0.34;
+        rig.pelvisGroup.rotation.y = -0.18 * wind;
+        rig.spineGroup.rotation.set(0.08 * wind, 0.28 * wind, -0.10 * wind);
+        rig.headGroup.rotation.set(0.12 * wind, -0.12 * wind, 0);
+        rig.rightLeg.rotation.set(0.74 * wind, 0, -0.06);
+        rig.rightKnee.rotation.set(1.52 * wind, 0, 0);
+        rig.rightAnkle.rotation.set(0.35 * wind, 0, 0);
+        rig.leftLeg.rotation.set(-0.22 * wind, 0, 0.08);
+        rig.leftKnee.rotation.set(0.32 * wind, 0, 0);
+        rig.leftAnkle.rotation.set(0, 0, 0);
+        rig.leftArm.rotation.set(-0.62 * wind, 0, 0.45 * wind);
+        rig.rightArm.rotation.set(0.45 * wind, 0, -0.25 * wind);
+        rig.leftElbow.rotation.set(-0.95, 0, 0.08);
+        rig.rightElbow.rotation.set(-0.65, 0, -0.08);
+      } else {
+        // Explosive strike forward + knee extension + follow-through
+        const snap = Math.sin(((kickProgress - 0.34) / 0.66) * Math.PI);
+        rig.pelvisGroup.rotation.y = 0.22 * snap;
+        rig.spineGroup.rotation.set(-0.14 * snap, -0.30 * snap, 0.12 * snap);
+        rig.headGroup.rotation.set(0.16 * snap, 0.12 * snap, 0);
+        rig.rightLeg.rotation.set(-1.18 * snap, 0, 0.08);
+        rig.rightKnee.rotation.set(0.22 + 0.4 * (1 - snap), 0, 0);
+        rig.rightAnkle.rotation.set(0.45 * followThrough, 0, 0);
+        rig.leftLeg.rotation.set(-0.18 * snap, 0, 0.06);
+        rig.leftKnee.rotation.set(0.28, 0, 0);
+        rig.leftAnkle.rotation.set(0, 0, 0);
+        rig.leftArm.rotation.set(-0.85 * snap, 0, 0.62 * snap);
+        rig.rightArm.rotation.set(0.55 * snap, 0, -0.22);
+        rig.leftElbow.rotation.set(-1.15, 0, 0.08);
+        rig.rightElbow.rotation.set(-0.75, 0, -0.08);
+      }
+      return;
+    }
+
+    if (actor.role === 'keeper') {
+      // Dynamic Athletic Goalkeeper Ready Crouch: knees bent, torso poised forward, head locked level, gloves ready
+      const gkShuffle = Math.sin(animPhase * 1.35) * 0.42 * Math.max(0.2, stride);
       const ballAlertFactor = THREE.MathUtils.clamp(
         1.0 - Math.abs(this.ballPos.z - actor.pos.z) / 16.0,
         0.15,
         1.0
       );
-      rig.leftArm.rotation.x = -0.72 - ballAlertFactor * 0.45 + Math.sin(elapsed * 4.5) * 0.08;
-      rig.rightArm.rotation.x = -0.72 - ballAlertFactor * 0.45 - Math.sin(elapsed * 4.5) * 0.08;
-    } else {
-      rig.torso.rotation.x = stride * 0.14;
-      const swing = Math.sin(animPhase) * 0.82 * Math.max(0.25, stride);
-      rig.leftLeg.rotation.x = swing;
-      rig.rightLeg.rotation.x = -swing;
-      rig.leftArm.rotation.x = -swing * 0.75;
-      rig.rightArm.rotation.x = swing * 0.75;
+      rig.pelvisGroup.position.set(0, 0.85, 0);
+      rig.pelvisGroup.rotation.set(0, 0, 0);
+      rig.spineGroup.rotation.set(-0.26, 0, 0);
+      rig.headGroup.rotation.set(0.22, Math.sin(elapsed * 2.1) * 0.08, 0);
+
+      rig.leftLeg.rotation.set(-0.26 + gkShuffle, 0, 0.08);
+      rig.rightLeg.rotation.set(-0.26 - gkShuffle, 0, -0.08);
+      rig.leftKnee.rotation.set(0.46 + Math.max(0, gkShuffle) * 0.25, 0, 0);
+      rig.rightKnee.rotation.set(0.46 + Math.max(0, -gkShuffle) * 0.25, 0, 0);
+      rig.leftAnkle.rotation.set(-0.16, 0, 0);
+      rig.rightAnkle.rotation.set(-0.16, 0, 0);
+
+      rig.leftArm.rotation.set(
+        -0.55 - ballAlertFactor * 0.35 + Math.sin(elapsed * 4.5) * 0.06,
+        0.2,
+        0.38
+      );
+      rig.rightArm.rotation.set(
+        -0.55 - ballAlertFactor * 0.35 - Math.sin(elapsed * 4.5) * 0.06,
+        -0.2,
+        -0.38
+      );
+      rig.leftElbow.rotation.set(-1.18, 0, 0.14);
+      rig.rightElbow.rotation.set(-1.18, 0, -0.14);
+      return;
     }
 
-    rig.torso.position.y =
-      1.06 +
-      Math.abs(Math.sin(animPhase)) * 0.045 * Math.max(0.25, stride) +
-      Math.sin(elapsed * 3) * 0.01;
+    // 4. Pro Footballer Multi-Joint Locomotion (Idle Balance -> Close-Dribble Cadence -> Explosive Sprint)
+    const isDribbling = this.ballOwner === actor;
+    const dribbleFreq = isDribbling ? animPhase * 1.18 : animPhase;
+    const swing = Math.sin(dribbleFreq) * ((isDribbling ? 0.72 : 0.88) * stride);
+    const leftSwingPhase = dribbleFreq;
+    const rightSwingPhase = dribbleFreq + Math.PI;
+    const bounce =
+      Math.abs(Math.sin(dribbleFreq)) * (isDribbling ? 0.032 : 0.044) * stride +
+      Math.sin(elapsed * 2.6 + actor.number) * 0.006 * (1 - stride);
+
+    // Pelvis athletic knee-bend drop during sprinting, dribbling, or braking deceleration
+    const brakeSquat = actor.accelLean < -0.02 ? Math.abs(actor.accelLean) * 0.45 : 0;
+    const dribbleLow = isDribbling ? 0.026 : 0;
+    rig.pelvisGroup.position.y =
+      0.92 - stride * 0.045 - dribbleLow - brakeSquat + bounce;
+    rig.pelvisGroup.rotation.y = Math.sin(dribbleFreq) * 0.14 * stride;
+    rig.pelvisGroup.rotation.z =
+      Math.cos(dribbleFreq) * 0.032 * stride - actor.turnBank * 0.18;
+
+    // Spine leans into acceleration, stays poised on close dribble, and counter-balances sharp banking
+    rig.spineGroup.rotation.x =
+      -stride * (isDribbling ? 0.24 : 0.20) -
+      actor.accelLean * 0.85 +
+      Math.sin(elapsed * 2.6 + actor.number) * 0.015 * (1 - stride);
+    rig.spineGroup.rotation.y = -Math.sin(dribbleFreq) * 0.17 * stride;
+    rig.spineGroup.rotation.z =
+      -Math.cos(dribbleFreq) * 0.026 * stride - actor.turnBank * 0.34;
+
+    // Head stabilizes horizon level & alternates quick glances between ball at feet and pitch space
+    const dribbleGlancePitch =
+      isDribbling ? -0.07 + Math.sin(elapsed * 2.4) * 0.07 : 0;
+    rig.headGroup.rotation.set(
+      stride * 0.15 + actor.accelLean * 0.5 + dribbleGlancePitch,
+      Math.sin(dribbleFreq) * 0.04 * stride +
+        Math.sin(elapsed * 1.3 + actor.number) * 0.07 * (1 - stride),
+      -actor.turnBank * 0.45
+    );
+
+    // Hip Flexion / Extension
+    rig.leftLeg.rotation.set(swing - 0.04 * (1 - stride), 0, 0.03);
+    rig.rightLeg.rotation.set(-swing + 0.04 * (1 - stride), 0, -0.03);
+
+    // Anatomical Knee Flexion: calf folds cleanly backward (+) during swing recovery & braking plant
+    const leftKneeBend =
+      0.08 +
+      dribbleLow * 3.5 +
+      brakeSquat * 2.6 +
+      Math.max(0, Math.sin(leftSwingPhase + 0.95)) * 1.18 * stride;
+    const rightKneeBend =
+      0.08 +
+      dribbleLow * 3.5 +
+      brakeSquat * 2.6 +
+      Math.max(0, Math.sin(rightSwingPhase + 0.95)) * 1.18 * stride;
+    rig.leftKnee.rotation.set(leftKneeBend, 0, 0);
+    rig.rightKnee.rotation.set(rightKneeBend, 0, 0);
+
+    // Ankle Push-Off & Turn Edge Roll
+    rig.leftAnkle.rotation.set(
+      Math.sin(leftSwingPhase + 0.4) * 0.28 * stride,
+      0,
+      -actor.turnBank * 0.32
+    );
+    rig.rightAnkle.rotation.set(
+      Math.sin(rightSwingPhase + 0.4) * 0.28 * stride,
+      0,
+      -actor.turnBank * 0.32
+    );
+
+    // Shoulder Swing + Athletic Shield Arms when shielding the ball on the dribble
+    const armOutSpread = isDribbling ? 0.20 : 0.07;
+    rig.leftArm.rotation.set(
+      -swing * 0.78 - 0.04 * stride,
+      0,
+      armOutSpread - actor.turnBank * 0.38
+    );
+    rig.rightArm.rotation.set(
+      swing * 0.78 - 0.04 * stride,
+      0,
+      -armOutSpread - actor.turnBank * 0.38
+    );
+
+    const elbowBase = -0.34 - stride * 0.96 - (isDribbling ? 0.14 : 0);
+    rig.leftElbow.rotation.set(
+      elbowBase - Math.max(0, -swing) * 0.35,
+      0,
+      0.06
+    );
+    rig.rightElbow.rotation.set(
+      elbowBase - Math.max(0, swing) * 0.35,
+      0,
+      -0.06
+    );
   }
 
   private updateBallPhysics(dt: number) {
@@ -6523,19 +7090,19 @@ export class SceneManager {
       lookDamp = 7.0;
       nextZoneLabel = 'Champions Cup Cam';
     }
-    // 2. GOAL SCORED INTERACTIVE CELEBRATION CAM (Low-angle FIFA/PES broadcast close-up)
+    // 2. GOAL SCORED INTERACTIVE CELEBRATION CAM (Low-angle FIFA/PES broadcast close-up highlighting human face & full-body moves)
     else if (this.state.phase === 'goal_scored') {
       const scorer = this.celebratingScorer || u;
-      const sway = Math.sin(elapsed * 1.8) * 1.35 * camSideSign;
+      const sway = Math.sin(elapsed * 1.6) * 1.15 * camSideSign;
       _camTargetPos.set(
         scorer.pos.x + sway,
-        2.05,
-        THREE.MathUtils.clamp(scorer.pos.z + 4.6 * camSideSign, -19.5, 19.5)
+        1.85,
+        THREE.MathUtils.clamp(scorer.pos.z + 4.05 * camSideSign, -19.5, 19.5)
       );
-      _camLookAt.set(scorer.pos.x, 1.18, scorer.pos.z);
+      _camLookAt.set(scorer.pos.x, 1.24, scorer.pos.z);
       targetFov = 44;
-      posDamp = 6.5;
-      lookDamp = 9.0;
+      posDamp = 6.8;
+      lookDamp = 9.5;
       nextZoneLabel = 'Goal Celebration Cam';
     }
     // 3. ACTIVE GAMEPLAY LIVE-ZOOM FOOTBALL BROADCAST CAMERA (Each Device Favors the Goal It Scores In!)
