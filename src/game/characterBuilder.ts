@@ -402,6 +402,8 @@ function getStylizedTorsoGeometry(): THREE.BufferGeometry {
     pos.setXYZ(i, nx * width, yAdjust, nz * baseD);
   }
   geo.computeVertexNormals();
+  // Offset -0.055 so SceneManager's hardcoded torso.position.y = 0.27 places torso cleanly at 0.215
+  geo.translate(0, -0.055, 0);
   cachedTorsoGeo = geo;
   return geo;
 }
@@ -430,7 +432,7 @@ function getStylizedThighShortsGeometry(): THREE.BufferGeometry {
   if (cachedThighShortsGeo) return cachedThighShortsGeo;
   const height = 0.214;
   const halfH = height / 2;
-  const geo = new THREE.CylinderGeometry(0.080, 0.094, height, 28, 16, false);
+  const geo = new THREE.CylinderGeometry(0.082, 0.098, height, 28, 16, false);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
@@ -899,11 +901,11 @@ export function buildStylizedPlayerMesh(
     map: hairMaps.map,
     normalMap: hairMaps.normalMap,
     normalScale: new THREE.Vector2(0.45, 0.45),
-    roughness: 0.76,
+    roughness: 0.62,
     metalness: 0.01,
-    sheen: 0.24,
-    sheenRoughness: 0.72,
-    sheenColor: new THREE.Color(0x754b32),
+    sheen: 0.35,
+    sheenRoughness: 0.64,
+    sheenColor: new THREE.Color(0x8b5a3c),
   });
 
   // 2. Existing Football Kit Materials (100% Preserved)
@@ -1030,7 +1032,7 @@ export function buildStylizedPlayerMesh(
   pelvisGroup.add(hips);
 
   const torso = new THREE.Mesh(getStylizedTorsoGeometry(), jerseyMaterial);
-  torso.position.y = 0.215;
+  torso.position.y = 0.27;
   torso.castShadow = true;
   torso.receiveShadow = true;
   spineGroup.add(torso);
@@ -1154,29 +1156,29 @@ export function buildStylizedPlayerMesh(
     eyeMesh.add(new THREE.Mesh(irisMainGeo, irisMainMat));
 
     const glowCap = new THREE.Mesh(irisGlowGeo, irisGlowMat);
-    glowCap.rotation.x = 0.18;
+    glowCap.rotation.x = -0.18;
     eyeMesh.add(glowCap);
 
     eyeMesh.add(new THREE.Mesh(pupilGeo, pupilMat));
 
     const bigCatchlight = new THREE.Mesh(glintBigGeo, catchlightMat);
-    bigCatchlight.rotation.set(-0.23, 0.22, 0);
+    bigCatchlight.rotation.set(0.22, -0.22, 0);
     eyeMesh.add(bigCatchlight);
 
     const smallCatchlight = new THREE.Mesh(glintSmallGeo, catchlightMat);
-    smallCatchlight.rotation.set(0.25, -0.20, 0);
+    smallCatchlight.rotation.set(-0.22, 0.20, 0);
     eyeMesh.add(smallCatchlight);
 
     eyeSocketGroup.add(eyeMesh);
 
-    // Thick tapered curved 3D dark upper lash arc
+    // Thick tapered curved 3D dark upper lash arc hugging eyeball surface
     const lashCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-side * 0.025, 0.004, -0.010),
-      new THREE.Vector3(0, 0.027, -0.016),
-      new THREE.Vector3(side * 0.026, 0.002, -0.008),
+      new THREE.Vector3(-side * 0.023, 0.008, -0.012),
+      new THREE.Vector3(0, 0.022, -0.016),
+      new THREE.Vector3(side * 0.024, 0.006, -0.011),
     ]);
     const lashMesh = new THREE.Mesh(
-      createTaperedHairStrandGeometry(lashCurve, 0.0042, 12, 8),
+      createTaperedHairStrandGeometry(lashCurve, 0.0036, 12, 8),
       lashRimMat
     );
     eyeSocketGroup.add(lashMesh);
@@ -1228,7 +1230,7 @@ export function buildStylizedPlayerMesh(
   cavityShape.quadraticCurveTo(0, 0.005, 0.028, 0.008);
   cavityShape.bezierCurveTo(0.026, -0.019, -0.026, -0.019, -0.028, 0.008);
   const cavityMesh = new THREE.Mesh(
-    createCurvedFacePatch(cavityShape, -0.1095, 4.2),
+    createCurvedFacePatch(cavityShape, -0.1055, 4.2),
     new THREE.MeshStandardMaterial({ color: 0x3a0c0e, roughness: 0.95 })
   );
   mouthGroup.add(cavityMesh);
@@ -1240,7 +1242,7 @@ export function buildStylizedPlayerMesh(
     teethShape.quadraticCurveTo(0.021, 0.0005, 0, 0.0005);
     teethShape.quadraticCurveTo(-0.021, 0.0005, -0.0245, 0.007);
     const teethMesh = new THREE.Mesh(
-      createCurvedFacePatch(teethShape, -0.1106, 4.2),
+      createCurvedFacePatch(teethShape, -0.1066, 4.2),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         roughness: 0.22,
@@ -1257,7 +1259,7 @@ export function buildStylizedPlayerMesh(
   tongueShape.quadraticCurveTo(0.014, -0.017, 0, -0.017);
   tongueShape.quadraticCurveTo(-0.014, -0.017, -0.017, -0.006);
   const tongueMesh = new THREE.Mesh(
-    createCurvedFacePatch(tongueShape, -0.1105, 4.2),
+    createCurvedFacePatch(tongueShape, -0.1065, 4.2),
     new THREE.MeshStandardMaterial({
       color: 0xe86b7d,
       roughness: 0.45,
@@ -1374,67 +1376,26 @@ export function buildStylizedPlayerMesh(
 
     [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].forEach((slot, idx) => {
       const tx = slot * 0.0068;
-      const archZ = -0.112 + Math.abs(slot) * 0.0018;
+      const archZ = -0.108 + Math.abs(slot) * 0.0018;
       const toothMesh = new THREE.Mesh(toothGeo, silverToothMat);
-      toothMesh.position.set(tx, -0.047, archZ);
+      toothMesh.position.set(tx, -0.0475, archZ);
       toothMesh.rotation.y = -slot * 0.11;
       grillzGroup.add(toothMesh);
 
       if (idx >= 1 && idx <= 4) {
         const gem = new THREE.Mesh(diamondGeo, diamondGemMat);
-        gem.position.set(tx, -0.0468, archZ - 0.0020);
+        gem.position.set(tx, -0.0473, archZ - 0.0020);
         grillzGroup.add(gem);
       }
     });
     skullCenter.add(grillzGroup);
   }
 
-  // Tapered 3D Sculpted Kid Hairstyles + Cute Beanie for Goalkeepers
+  // Tapered 3D Sculpted Kid Hairstyles (No Caps / Beanies)
   if (isKeeper || hairStyle === 'waves_fade') {
     const bangsHair = new THREE.Mesh(getStylizedBangsHairGeometry(), hairMat);
     bangsHair.castShadow = true;
     skullCenter.add(bangsHair);
-
-    if (isKeeper) {
-      // Cute ribbed knit beanie in team primary color with warm-tan front patch
-      const beanieMat = new THREE.MeshPhysicalMaterial({
-        color: preset.primaryColor,
-        roughness: 0.85,
-        sheen: 0.35,
-        sheenRoughness: 0.8,
-      });
-      const beanieGroup = new THREE.Group();
-
-      const beanieDome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.136, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.56),
-        beanieMat
-      );
-      beanieDome.scale.set(1.04, 0.92, 1.02);
-      beanieDome.rotation.x = 0.22;
-      beanieDome.position.set(0, 0.020, 0.012);
-      beanieDome.castShadow = true;
-      beanieGroup.add(beanieDome);
-
-      const beanieCuff = new THREE.Mesh(
-        new THREE.TorusGeometry(0.133, 0.020, 12, 32),
-        beanieMat
-      );
-      beanieCuff.rotation.x = Math.PI / 2 + 0.22;
-      beanieCuff.scale.set(1.04, 1.02, 1.08);
-      beanieCuff.position.set(0, 0.058, 0.004);
-      beanieCuff.castShadow = true;
-      beanieGroup.add(beanieCuff);
-
-      const patch = new THREE.Mesh(
-        new THREE.BoxGeometry(0.032, 0.020, 0.008),
-        new THREE.MeshStandardMaterial({ color: 0xb47744, roughness: 0.72 })
-      );
-      patch.position.set(0, 0.088, -0.128);
-      patch.rotation.x = -0.22;
-      beanieGroup.add(patch);
-
-      skullCenter.add(beanieGroup);
-    }
   } else if (hairStyle === 'short_curls_fade') {
     const crownCrop = new THREE.Mesh(getStylizedCurlCrownGeometry(false), hairMat);
     crownCrop.castShadow = true;
@@ -1542,8 +1503,9 @@ export function buildStylizedPlayerMesh(
 
   spineGroup.add(headGroup);
 
-  // 6. Cute Compact Kid Arms, Elbows, Forearms & Chunky 5-Finger Hands
+  // 6. Cute Compact Kid Arms, Seamless Shoulders, Elbows, Forearms & Chunky 5-Finger Hands
   const armSleeveMeshes: THREE.Mesh[] = [];
+  const armShoulderCaps: THREE.Mesh[] = [];
   const armBareUpperMeshes: THREE.Mesh[] = [];
   const armSleeveCuffs: THREE.Mesh[] = [];
   const tankArmholeTrims: THREE.Group[] = [];
@@ -1551,7 +1513,7 @@ export function buildStylizedPlayerMesh(
 
   const buildArm = (side: number): THREE.Group => {
     const armGroup = new THREE.Group();
-    armGroup.position.set(side * 0.186, 0.368, 0.004);
+    armGroup.position.set(side * 0.168, 0.362, 0.004);
 
     const upperArmPose = new THREE.Group();
     upperArmPose.rotation.z = side * 0.14;
@@ -1562,6 +1524,15 @@ export function buildStylizedPlayerMesh(
       : hasTattoos
       ? tattooSkinMat
       : skinMat;
+
+    const shoulderCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055, 16, 12),
+      jerseyMaterial
+    );
+    shoulderCap.position.set(0, -0.004, 0);
+    shoulderCap.castShadow = true;
+    upperArmPose.add(shoulderCap);
+    armShoulderCaps.push(shoulderCap);
 
     const bareUpperArm = new THREE.Mesh(
       getStylizedBareUpperArmGeometry(),
@@ -1621,7 +1592,7 @@ export function buildStylizedPlayerMesh(
       : skinMat;
 
     const elbowJoint = new THREE.Mesh(
-      new THREE.SphereGeometry(0.042, 16, 14),
+      new THREE.SphereGeometry(0.043, 16, 14),
       forearmMat
     );
     elbowGroup.add(elbowJoint);
@@ -1678,7 +1649,7 @@ export function buildStylizedPlayerMesh(
         activeHandMat
       );
       finger.position.set(side * 0.003 * scaleMult, -0.034 * scaleMult, fz * scaleMult);
-      finger.rotation.x = splayX;
+      finger.rotation.x = splayX - 0.18;
       finger.rotation.z = -side * 0.16;
       finger.castShadow = true;
       handGroup.add(finger);
@@ -1762,7 +1733,15 @@ export function buildStylizedPlayerMesh(
     soleBand.position.set(0, -0.036, 0);
     shoeGroup.add(soleBand);
 
-    [-0.048, -0.022, 0.004].forEach((lz) => {
+    const sneakerTongue = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.024, 0.022, 8, 12),
+      bootUpperMat
+    );
+    sneakerTongue.position.set(0, 0.050, -0.002);
+    sneakerTongue.rotation.x = -0.45;
+    shoeGroup.add(sneakerTongue);
+
+    [-0.056, -0.036, -0.016, 0.004].forEach((lz) => {
       const lace = new THREE.Mesh(
         new THREE.CapsuleGeometry(0.0050, 0.040, 6, 8),
         bootStripeMat
@@ -1851,6 +1830,9 @@ export function buildStylizedPlayerMesh(
     const bareArmMat = hasTattoos ? tattooSkinMat : skinMat;
     armBareUpperMeshes.forEach((arm) => {
       arm.material = isKeeper ? jerseyMaterial : bareArmMat;
+    });
+    armShoulderCaps.forEach((cap) => {
+      cap.material = isTank ? bareArmMat : jerseyMaterial;
     });
     armSleeveMeshes.forEach((slv) => {
       slv.visible = !isTank;

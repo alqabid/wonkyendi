@@ -6258,7 +6258,7 @@ export class SceneManager {
       }
 
       const speed = Math.hypot(a.vel.x, a.vel.z);
-      a.animPhase += dt * (2.8 + speed * 1.7);
+      a.animPhase += dt * (3.2 + speed * 2.05);
       this.updateActorKinematicsSample(a, speed, dt);
       this.updateActorEyesAndBlink(a, dt, elapsed, false);
 
@@ -6554,73 +6554,76 @@ export class SceneManager {
     );
 
     if (kickTimer > 0) {
-      // Realistic Human Two-Phase Football Strike (Backswing Cocking -> Hip Whip + Knee Snap -> Follow-Through)
+      // Snappy Kid Football Strike with Athletic Hop Arc, Hip Whip + Knee Snap & Follow-Through
       const kickProgress = 1.0 - kickTimer / 0.38;
       const followThrough = Math.sin(kickProgress * Math.PI);
+      rig.bodyPoseGroup.position.y = followThrough * 0.075;
       rig.pelvisGroup.position.set(0, 0.90, 0);
       if (kickProgress < 0.34) {
         // Cock leg behind hip with flexed knee while torso twists
         const wind = kickProgress / 0.34;
-        rig.pelvisGroup.rotation.y = -0.18 * wind;
-        rig.spineGroup.rotation.set(0.08 * wind, 0.28 * wind, -0.10 * wind);
-        rig.headGroup.rotation.set(0.12 * wind, -0.12 * wind, 0);
-        rig.rightLeg.rotation.set(0.74 * wind, 0, -0.06);
-        rig.rightKnee.rotation.set(1.52 * wind, 0, 0);
+        rig.pelvisGroup.rotation.y = -0.22 * wind;
+        rig.spineGroup.rotation.set(0.10 * wind, 0.32 * wind, -0.12 * wind);
+        rig.headGroup.rotation.set(0.14 * wind, -0.14 * wind, 0);
+        rig.rightLeg.rotation.set(0.78 * wind, 0, -0.06);
+        rig.rightKnee.rotation.set(1.56 * wind, 0, 0);
         rig.rightAnkle.rotation.set(0.35 * wind, 0, 0);
-        rig.leftLeg.rotation.set(-0.22 * wind, 0, 0.08);
-        rig.leftKnee.rotation.set(0.32 * wind, 0, 0);
+        rig.leftLeg.rotation.set(-0.24 * wind, 0, 0.08);
+        rig.leftKnee.rotation.set(0.34 * wind, 0, 0);
         rig.leftAnkle.rotation.set(0, 0, 0);
-        rig.leftArm.rotation.set(-0.62 * wind, 0, 0.45 * wind);
-        rig.rightArm.rotation.set(0.45 * wind, 0, -0.25 * wind);
-        rig.leftElbow.rotation.set(-0.95, 0, 0.08);
-        rig.rightElbow.rotation.set(-0.65, 0, -0.08);
+        rig.leftArm.rotation.set(-0.72 * wind, 0, 0.56 * wind);
+        rig.rightArm.rotation.set(0.52 * wind, 0, -0.32 * wind);
+        rig.leftElbow.rotation.set(-0.98, 0, 0.08);
+        rig.rightElbow.rotation.set(-0.68, 0, -0.08);
       } else {
         // Explosive strike forward + knee extension + follow-through
         const snap = Math.sin(((kickProgress - 0.34) / 0.66) * Math.PI);
-        rig.pelvisGroup.rotation.y = 0.22 * snap;
-        rig.spineGroup.rotation.set(-0.14 * snap, -0.30 * snap, 0.12 * snap);
-        rig.headGroup.rotation.set(0.16 * snap, 0.12 * snap, 0);
-        rig.rightLeg.rotation.set(-1.18 * snap, 0, 0.08);
-        rig.rightKnee.rotation.set(0.22 + 0.4 * (1 - snap), 0, 0);
+        rig.pelvisGroup.rotation.y = 0.26 * snap;
+        rig.spineGroup.rotation.set(-0.18 * snap, -0.34 * snap, 0.14 * snap);
+        rig.headGroup.rotation.set(0.18 * snap, 0.14 * snap, 0);
+        rig.rightLeg.rotation.set(-1.24 * snap, 0, 0.08);
+        rig.rightKnee.rotation.set(0.20 + 0.4 * (1 - snap), 0, 0);
         rig.rightAnkle.rotation.set(0.45 * followThrough, 0, 0);
-        rig.leftLeg.rotation.set(-0.18 * snap, 0, 0.06);
-        rig.leftKnee.rotation.set(0.28, 0, 0);
+        rig.leftLeg.rotation.set(-0.20 * snap, 0, 0.06);
+        rig.leftKnee.rotation.set(0.30, 0, 0);
         rig.leftAnkle.rotation.set(0, 0, 0);
-        rig.leftArm.rotation.set(-0.85 * snap, 0, 0.62 * snap);
-        rig.rightArm.rotation.set(0.55 * snap, 0, -0.22);
-        rig.leftElbow.rotation.set(-1.15, 0, 0.08);
-        rig.rightElbow.rotation.set(-0.75, 0, -0.08);
+        rig.leftArm.rotation.set(-0.96 * snap, 0, 0.72 * snap);
+        rig.rightArm.rotation.set(0.64 * snap, 0, -0.28);
+        rig.leftElbow.rotation.set(-1.18, 0, 0.08);
+        rig.rightElbow.rotation.set(-0.78, 0, -0.08);
       }
       return;
     }
 
     if (actor.role === 'keeper') {
-      // Dynamic Athletic Goalkeeper Ready Crouch: knees bent, torso poised forward, head locked level, gloves ready
+      // Lively Kid Goalkeeper Ready Crouch with Active Hop-Bounce & Glove Readiness
       const gkShuffle = Math.sin(animPhase * 1.35) * 0.42 * Math.max(0.2, stride);
+      const gkHop = Math.abs(Math.sin(elapsed * 5.0)) * 0.028;
       const ballAlertFactor = THREE.MathUtils.clamp(
         1.0 - Math.abs(this.ballPos.z - actor.pos.z) / 16.0,
         0.15,
         1.0
       );
-      rig.pelvisGroup.position.set(0, 0.85, 0);
+      rig.pelvisGroup.position.set(0, 0.85 + gkHop, 0);
       rig.pelvisGroup.rotation.set(0, 0, 0);
       rig.spineGroup.rotation.set(-0.26, 0, 0);
       rig.headGroup.rotation.set(0.22, Math.sin(elapsed * 2.1) * 0.08, 0);
 
-      rig.leftLeg.rotation.set(-0.26 + gkShuffle, 0, 0.08);
-      rig.rightLeg.rotation.set(-0.26 - gkShuffle, 0, -0.08);
-      rig.leftKnee.rotation.set(0.46 + Math.max(0, gkShuffle) * 0.25, 0, 0);
-      rig.rightKnee.rotation.set(0.46 + Math.max(0, -gkShuffle) * 0.25, 0, 0);
+      rig.leftLeg.rotation.set(-0.28 + gkShuffle, 0, 0.08);
+      rig.rightLeg.rotation.set(-0.28 - gkShuffle, 0, -0.08);
+      rig.leftKnee.rotation.set(0.48 + Math.max(0, gkShuffle) * 0.25, 0, 0);
+      rig.rightKnee.rotation.set(0.48 + Math.max(0, -gkShuffle) * 0.25, 0, 0);
       rig.leftAnkle.rotation.set(-0.16, 0, 0);
       rig.rightAnkle.rotation.set(-0.16, 0, 0);
 
+      const gloveBob = Math.sin(elapsed * 5.0) * 0.08;
       rig.leftArm.rotation.set(
-        -0.55 - ballAlertFactor * 0.35 + Math.sin(elapsed * 4.5) * 0.06,
+        -0.55 - ballAlertFactor * 0.35 + gloveBob,
         0.2,
         0.38
       );
       rig.rightArm.rotation.set(
-        -0.55 - ballAlertFactor * 0.35 - Math.sin(elapsed * 4.5) * 0.06,
+        -0.55 - ballAlertFactor * 0.35 - gloveBob,
         -0.2,
         -0.38
       );
@@ -6629,95 +6632,178 @@ export class SceneManager {
       return;
     }
 
-    // 4. Pro Footballer Multi-Joint Locomotion (Idle Balance -> Close-Dribble Cadence -> Explosive Sprint)
+    // 4. Expressive Bouncy Kid Multi-Joint Locomotion (Playful Idle -> Close-Dribble -> Explosive Sprint)
     const isDribbling = this.ballOwner === actor;
     const dribbleFreq = isDribbling ? animPhase * 1.18 : animPhase;
-    const swing = Math.sin(dribbleFreq) * ((isDribbling ? 0.72 : 0.88) * stride);
+    const swing = Math.sin(dribbleFreq) * ((isDribbling ? 0.78 : 0.94) * stride);
     const leftSwingPhase = dribbleFreq;
     const rightSwingPhase = dribbleFreq + Math.PI;
-    const bounce =
-      Math.abs(Math.sin(dribbleFreq)) * (isDribbling ? 0.032 : 0.044) * stride +
-      Math.sin(elapsed * 2.6 + actor.number) * 0.006 * (1 - stride);
+    const idleBounce =
+      Math.abs(Math.sin(elapsed * 3.8 + actor.number)) * 0.016 * (1 - stride);
+    const runBounce =
+      Math.abs(Math.sin(dribbleFreq)) * (isDribbling ? 0.042 : 0.056) * stride;
+    const bounce = runBounce + idleBounce;
 
     // Pelvis athletic knee-bend drop during sprinting, dribbling, or braking deceleration
     const brakeSquat = actor.accelLean < -0.02 ? Math.abs(actor.accelLean) * 0.45 : 0;
     const dribbleLow = isDribbling ? 0.026 : 0;
-    rig.pelvisGroup.position.y =
-      0.92 - stride * 0.045 - dribbleLow - brakeSquat + bounce;
-    rig.pelvisGroup.rotation.y = Math.sin(dribbleFreq) * 0.14 * stride;
+    const targetPelvisY = 0.92 - stride * 0.048 - dribbleLow - brakeSquat + bounce;
+    rig.pelvisGroup.position.y = THREE.MathUtils.damp(
+      rig.pelvisGroup.position.y,
+      targetPelvisY,
+      18,
+      0.016
+    );
+    rig.pelvisGroup.rotation.y = Math.sin(dribbleFreq) * 0.15 * stride;
     rig.pelvisGroup.rotation.z =
-      Math.cos(dribbleFreq) * 0.032 * stride - actor.turnBank * 0.18;
+      Math.cos(dribbleFreq) * 0.036 * stride +
+      Math.sin(elapsed * 2.1 + actor.number) * 0.032 * (1 - stride) -
+      actor.turnBank * 0.18;
 
-    // Spine leans into acceleration, stays poised on close dribble, and counter-balances sharp banking
-    rig.spineGroup.rotation.x =
-      -stride * (isDribbling ? 0.24 : 0.20) -
+    // Smoothly damped spine lean into acceleration & turn banking
+    const targetSpineX =
+      -stride * (isDribbling ? 0.25 : 0.22) -
       actor.accelLean * 0.85 +
-      Math.sin(elapsed * 2.6 + actor.number) * 0.015 * (1 - stride);
-    rig.spineGroup.rotation.y = -Math.sin(dribbleFreq) * 0.17 * stride;
-    rig.spineGroup.rotation.z =
-      -Math.cos(dribbleFreq) * 0.026 * stride - actor.turnBank * 0.34;
-
-    // Head stabilizes horizon level & alternates quick glances between ball at feet and pitch space
-    const dribbleGlancePitch =
-      isDribbling ? -0.07 + Math.sin(elapsed * 2.4) * 0.07 : 0;
-    rig.headGroup.rotation.set(
-      stride * 0.15 + actor.accelLean * 0.5 + dribbleGlancePitch,
-      Math.sin(dribbleFreq) * 0.04 * stride +
-        Math.sin(elapsed * 1.3 + actor.number) * 0.07 * (1 - stride),
-      -actor.turnBank * 0.45
+      Math.sin(elapsed * 3.8 + actor.number) * 0.022 * (1 - stride);
+    const targetSpineY = -Math.sin(dribbleFreq) * 0.18 * stride;
+    const targetSpineZ =
+      -Math.cos(dribbleFreq) * 0.028 * stride - actor.turnBank * 0.36;
+    rig.spineGroup.rotation.x = THREE.MathUtils.damp(
+      rig.spineGroup.rotation.x,
+      targetSpineX,
+      18,
+      0.016
+    );
+    rig.spineGroup.rotation.y = THREE.MathUtils.damp(
+      rig.spineGroup.rotation.y,
+      targetSpineY,
+      18,
+      0.016
+    );
+    rig.spineGroup.rotation.z = THREE.MathUtils.damp(
+      rig.spineGroup.rotation.z,
+      targetSpineZ,
+      18,
+      0.016
     );
 
-    // Hip Flexion / Extension
-    rig.leftLeg.rotation.set(swing - 0.04 * (1 - stride), 0, 0.03);
-    rig.rightLeg.rotation.set(-swing + 0.04 * (1 - stride), 0, -0.03);
+    // Expressive kid head bob, horizon balance & look-into-turn yaw/tilt
+    const dribbleGlancePitch =
+      isDribbling ? -0.07 + Math.sin(elapsed * 2.4) * 0.07 : 0;
+    const targetHeadX =
+      stride * 0.16 +
+      actor.accelLean * 0.5 +
+      dribbleGlancePitch +
+      Math.sin(dribbleFreq * 2) * 0.03 * stride;
+    const targetHeadY =
+      Math.sin(dribbleFreq) * 0.05 * stride -
+      actor.turnBank * 0.52 +
+      Math.sin(elapsed * 1.4 + actor.number) * 0.08 * (1 - stride);
+    const targetHeadZ = -actor.turnBank * 0.55;
+    rig.headGroup.rotation.x = THREE.MathUtils.damp(
+      rig.headGroup.rotation.x,
+      targetHeadX,
+      18,
+      0.016
+    );
+    rig.headGroup.rotation.y = THREE.MathUtils.damp(
+      rig.headGroup.rotation.y,
+      targetHeadY,
+      18,
+      0.016
+    );
+    rig.headGroup.rotation.z = THREE.MathUtils.damp(
+      rig.headGroup.rotation.z,
+      targetHeadZ,
+      18,
+      0.016
+    );
 
-    // Anatomical Knee Flexion: calf folds cleanly backward (+) during swing recovery & braking plant
+    // Smoothly damped Hip Flexion / Extension
+    rig.leftLeg.rotation.x = THREE.MathUtils.damp(
+      rig.leftLeg.rotation.x,
+      swing - 0.06 * (1 - stride),
+      18,
+      0.016
+    );
+    rig.leftLeg.rotation.z = 0.03;
+    rig.rightLeg.rotation.x = THREE.MathUtils.damp(
+      rig.rightLeg.rotation.x,
+      -swing + 0.06 * (1 - stride),
+      18,
+      0.016
+    );
+    rig.rightLeg.rotation.z = -0.03;
+
+    // Snappy Anatomical Knee Drive: calf folds cleanly backward (+) on swing recovery
     const leftKneeBend =
-      0.08 +
+      0.14 +
       dribbleLow * 3.5 +
       brakeSquat * 2.6 +
-      Math.max(0, Math.sin(leftSwingPhase + 0.95)) * 1.18 * stride;
+      Math.max(0, Math.sin(leftSwingPhase + 0.95)) * 1.32 * stride;
     const rightKneeBend =
-      0.08 +
+      0.14 +
       dribbleLow * 3.5 +
       brakeSquat * 2.6 +
-      Math.max(0, Math.sin(rightSwingPhase + 0.95)) * 1.18 * stride;
+      Math.max(0, Math.sin(rightSwingPhase + 0.95)) * 1.32 * stride;
     rig.leftKnee.rotation.set(leftKneeBend, 0, 0);
     rig.rightKnee.rotation.set(rightKneeBend, 0, 0);
 
     // Ankle Push-Off & Turn Edge Roll
     rig.leftAnkle.rotation.set(
-      Math.sin(leftSwingPhase + 0.4) * 0.28 * stride,
+      Math.sin(leftSwingPhase + 0.4) * 0.32 * stride,
       0,
-      -actor.turnBank * 0.32
+      -actor.turnBank * 0.34
     );
     rig.rightAnkle.rotation.set(
-      Math.sin(rightSwingPhase + 0.4) * 0.28 * stride,
+      Math.sin(rightSwingPhase + 0.4) * 0.32 * stride,
       0,
-      -actor.turnBank * 0.32
+      -actor.turnBank * 0.34
     );
 
-    // Shoulder Swing + Athletic Shield Arms when shielding the ball on the dribble
-    const armOutSpread = isDribbling ? 0.20 : 0.07;
-    rig.leftArm.rotation.set(
-      -swing * 0.78 - 0.04 * stride,
-      0,
-      armOutSpread - actor.turnBank * 0.38
+    // Energetic Pumping Kid Arms + Athletic Shield Spread
+    const armOutSpread = isDribbling ? 0.26 : 0.14;
+    const targetLeftArmX =
+      -swing * 1.02 -
+      0.06 * stride +
+      Math.sin(elapsed * 3.8 + actor.number) * 0.05 * (1 - stride);
+    const targetRightArmX =
+      swing * 1.02 -
+      0.06 * stride -
+      Math.sin(elapsed * 3.8 + actor.number) * 0.05 * (1 - stride);
+    rig.leftArm.rotation.x = THREE.MathUtils.damp(
+      rig.leftArm.rotation.x,
+      targetLeftArmX,
+      18,
+      0.016
     );
-    rig.rightArm.rotation.set(
-      swing * 0.78 - 0.04 * stride,
-      0,
-      -armOutSpread - actor.turnBank * 0.38
+    rig.leftArm.rotation.z = THREE.MathUtils.damp(
+      rig.leftArm.rotation.z,
+      armOutSpread - actor.turnBank * 0.38,
+      18,
+      0.016
+    );
+    rig.rightArm.rotation.x = THREE.MathUtils.damp(
+      rig.rightArm.rotation.x,
+      targetRightArmX,
+      18,
+      0.016
+    );
+    rig.rightArm.rotation.z = THREE.MathUtils.damp(
+      rig.rightArm.rotation.z,
+      -armOutSpread - actor.turnBank * 0.38,
+      18,
+      0.016
     );
 
-    const elbowBase = -0.34 - stride * 0.96 - (isDribbling ? 0.14 : 0);
+    const elbowBase = -0.48 - stride * 0.92 - (isDribbling ? 0.14 : 0);
     rig.leftElbow.rotation.set(
-      elbowBase - Math.max(0, -swing) * 0.35,
+      elbowBase - Math.max(0, -swing) * 0.38,
       0,
       0.06
     );
     rig.rightElbow.rotation.set(
-      elbowBase - Math.max(0, swing) * 0.35,
+      elbowBase - Math.max(0, swing) * 0.38,
       0,
       -0.06
     );
