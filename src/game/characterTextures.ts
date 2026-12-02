@@ -450,7 +450,7 @@ export function createStylizedFaceMaps(
     orbitGrad.addColorStop(0, deepShadowHex);
     orbitGrad.addColorStop(0.58, shadowHex);
     orbitGrad.addColorStop(1, 'rgba(30, 14, 6, 0)');
-    ctx.globalAlpha = 0.26;
+    ctx.globalAlpha = 0.10;
     ctx.fillStyle = orbitGrad;
     ctx.beginPath();
     ctx.ellipse(ex, ey + 1, ew * 1.42, eh * 1.45, 0, 0, Math.PI * 2);
@@ -459,24 +459,24 @@ export function createStylizedFaceMaps(
 
     // Soft upper eyelid crease
     ctx.strokeStyle = deepShadowHex;
-    ctx.globalAlpha = 0.30;
-    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(ex - side * (ew * 0.85), ey - eh * 0.92);
     ctx.quadraticCurveTo(ex, ey - eh * 1.68, ex + side * (ew * 0.9), ey - eh * 0.85);
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // Expressive feathered eyebrow (complements 3D brow mesh)
+    // Subtle brow shadow base under 3D sculpted eyebrow
     ctx.save();
     ctx.translate(ex + side * 2, ey - 26);
     ctx.rotate(side * (-0.05 + browTilt));
-    ctx.fillStyle = '#1C100A';
+    ctx.fillStyle = 'rgba(28, 16, 10, 0.32)';
     ctx.beginPath();
-    ctx.moveTo(-side * 26, 2.8);
-    ctx.quadraticCurveTo(-side * 8, -7.8, side * 10, -6.2);
-    ctx.quadraticCurveTo(side * 24, -3.5, side * 28, 2.2);
-    ctx.quadraticCurveTo(side * 12, 2.8, -side * 25, 5.4);
+    ctx.moveTo(-side * 24, 2.5);
+    ctx.quadraticCurveTo(-side * 8, -6.5, side * 10, -5.2);
+    ctx.quadraticCurveTo(side * 22, -3.0, side * 25, 2.0);
+    ctx.quadraticCurveTo(side * 12, 2.4, -side * 23, 4.6);
     ctx.closePath();
     ctx.fill();
     ctx.restore();

@@ -201,40 +201,40 @@ function getStylizedHeadGeometry(
       const browWidthFactor = Math.exp(-Math.pow(x / 0.054, 2));
       z -= Math.exp(-browDistY * browDistY) * browWidthFactor * 0.0085;
 
-      // Expressive orbital sockets
-      const eyeSideX = (Math.abs(x) - 0.031) / 0.0195;
-      const eyeDistY = (y - 0.013) / 0.0155;
-      z += Math.exp(-(eyeSideX * eyeSideX + eyeDistY * eyeDistY)) * 0.0135;
+      // Expressive open orbital sockets so big 3D eyeballs sit proudly forward
+      const eyeSideX = (Math.abs(x) - 0.032) / 0.022;
+      const eyeDistY = (y - 0.014) / 0.0175;
+      z += Math.exp(-(eyeSideX * eyeSideX + eyeDistY * eyeDistY)) * 0.0145;
 
-      // Soft rounded stylized nose
-      const noseX = x / 0.0135;
-      const noseBridgeY = THREE.MathUtils.clamp((y + 0.022) / 0.038, 0, 1);
+      // Soft rounded stylized Pixar nose
+      const noseX = x / 0.0145;
+      const noseBridgeY = THREE.MathUtils.clamp((y + 0.023) / 0.040, 0, 1);
       const bridgeProfile =
-        y > -0.027 && y < 0.022
-          ? Math.pow(Math.sin(noseBridgeY * Math.PI * 0.66), 0.92) * 0.0195
+        y > -0.028 && y < 0.024
+          ? Math.pow(Math.sin(noseBridgeY * Math.PI * 0.68), 0.88) * 0.0245
           : 0;
       const noseCenter = Math.exp(-noseX * noseX) * bridgeProfile;
 
-      const nostrilX = (Math.abs(x) - 0.0135) / 0.0072;
-      const nostrilY = (y + 0.0195) / 0.0074;
+      const nostrilX = (Math.abs(x) - 0.0145) / 0.0076;
+      const nostrilY = (y + 0.020) / 0.0076;
       const nostrilFlare =
-        Math.exp(-(nostrilX * nostrilX + nostrilY * nostrilY)) * 0.0068;
+        Math.exp(-(nostrilX * nostrilX + nostrilY * nostrilY)) * 0.0075;
       z -= noseCenter + nostrilFlare;
 
-      // Smile lips
-      const upperLipX = x / (hasGrin ? 0.029 : 0.027);
-      const upperLipY = (y + 0.0432) / 0.0065;
+      // Recessed 3D smile pocket & sculpted lips
+      const upperLipX = x / (hasGrin ? 0.031 : 0.029);
+      const upperLipY = (y + 0.0425) / 0.0062;
       const upperLipCrest =
-        Math.exp(-(upperLipX * upperLipX + upperLipY * upperLipY)) * 0.0078;
+        Math.exp(-(upperLipX * upperLipX + upperLipY * upperLipY)) * 0.0085;
 
-      const partX = x / (hasGrin ? 0.027 : 0.025);
-      const partY = (y + 0.0485) / 0.0044;
-      const lipPart = Math.exp(-(partX * partX + partY * partY)) * 0.0072;
+      const partX = x / (hasGrin ? 0.029 : 0.027);
+      const partY = (y + 0.0485) / 0.0056;
+      const lipPart = Math.exp(-(partX * partX + partY * partY)) * 0.0105;
 
-      const lowerLipX = x / (hasGrin ? 0.026 : 0.024);
-      const lowerLipY = (y + 0.0548) / 0.0075;
+      const lowerLipX = x / (hasGrin ? 0.028 : 0.026);
+      const lowerLipY = (y + 0.0560) / 0.0075;
       const lowerLipCushion =
-        Math.exp(-(lowerLipX * lowerLipX + lowerLipY * lowerLipY)) * 0.0085;
+        Math.exp(-(lowerLipX * lowerLipX + lowerLipY * lowerLipY)) * 0.0092;
 
       z -= upperLipCrest + lowerLipCushion - lipPart;
     }
@@ -271,7 +271,7 @@ function getStylizedEarGeometry(side: number): THREE.BufferGeometry {
   if (side < 0 && cachedEarLeftGeo) return cachedEarLeftGeo;
   if (side > 0 && cachedEarRightGeo) return cachedEarRightGeo;
 
-  const geo = new THREE.SphereGeometry(0.029, 22, 18);
+  const geo = new THREE.SphereGeometry(0.034, 24, 18);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
@@ -1017,39 +1017,40 @@ export function buildStylizedPlayerMesh(
   headMesh.receiveShadow = true;
   skullCenter.add(headMesh);
 
-  // Expressive Eyes + Blinking Eyelids + 3D Arched Eyebrows
-  const eyeballGeo = new THREE.SphereGeometry(0.0182, 28, 22);
+  // Expressive Eyes + Wide-Open Blinking Eyelids + 3D Arched Eyebrows
+  const eyeballGeo = new THREE.SphereGeometry(0.0205, 28, 22);
   eyeballGeo.rotateY(Math.PI / 2);
   const upperLidGeo = new THREE.SphereGeometry(
-    0.0192,
+    0.0214,
     24,
     12,
     0,
     Math.PI * 2,
     0,
-    Math.PI * 0.48
+    Math.PI * 0.36
   );
+  upperLidGeo.rotateX(0.24); // keeps eyes bright and wide-open at neutral lidRotX=0.16
   const lowerLidGeo = new THREE.SphereGeometry(
-    0.0189,
+    0.0211,
     24,
     10,
     0,
     Math.PI * 2,
-    Math.PI * 0.66,
-    Math.PI * 0.34
+    Math.PI * 0.72,
+    Math.PI * 0.28
   );
-  const lashArcGeo = new THREE.TorusGeometry(0.0190, 0.0012, 6, 18, Math.PI * 0.9);
+  const lashArcGeo = new THREE.TorusGeometry(0.0213, 0.0013, 6, 18, Math.PI * 0.88);
   const browMat = new THREE.MeshPhysicalMaterial({
     color: 0x1c100a,
-    roughness: 0.70,
-    sheen: 0.20,
+    roughness: 0.68,
+    sheen: 0.22,
     sheenColor: 0x5c3824,
   });
 
   const eyeRigRefs: { eye: THREE.Mesh; upperLid: THREE.Mesh }[] = [];
   [-1, 1].forEach((side) => {
     const eyeSocketGroup = new THREE.Group();
-    eyeSocketGroup.position.set(side * 0.031, 0.013, -0.0985);
+    eyeSocketGroup.position.set(side * 0.032, 0.014, -0.1045);
 
     const eyeMesh = new THREE.Mesh(eyeballGeo, eyeMat);
     eyeSocketGroup.add(eyeMesh);
@@ -1057,8 +1058,8 @@ export function buildStylizedPlayerMesh(
     const upperLid = new THREE.Mesh(upperLidGeo, eyelidMat);
     upperLid.rotation.x = 0.16;
     const lashRim = new THREE.Mesh(lashArcGeo, lashRimMat);
-    lashRim.rotation.x = Math.PI / 2;
-    lashRim.rotation.z = Math.PI * 0.05;
+    lashRim.rotation.x = Math.PI / 2 - 0.14;
+    lashRim.rotation.z = Math.PI * 0.06;
     upperLid.add(lashRim);
     eyeSocketGroup.add(upperLid);
 
@@ -1069,17 +1070,17 @@ export function buildStylizedPlayerMesh(
     skullCenter.add(eyeSocketGroup);
     eyeRigRefs.push({ eye: eyeMesh, upperLid });
 
-    // 3D Sculpted Arched Eyebrow
+    // Expressive 3D Sculpted Arched Eyebrow
     const browCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.013, 0.036 + diversity.browTilt * 0.08, -0.106),
-      new THREE.Vector3(side * 0.031, 0.041, -0.105),
-      new THREE.Vector3(side * 0.049, 0.035 - diversity.browTilt * 0.08, -0.098),
+      new THREE.Vector3(side * 0.013, 0.039 + diversity.browTilt * 0.08, -0.111),
+      new THREE.Vector3(side * 0.033, 0.045, -0.109),
+      new THREE.Vector3(side * 0.052, 0.038 - diversity.browTilt * 0.08, -0.100),
     ]);
     const browMesh = new THREE.Mesh(
-      new THREE.TubeGeometry(browCurve, 10, 0.0044, 8, false),
+      new THREE.TubeGeometry(browCurve, 12, 0.0054, 8, false),
       browMat
     );
-    browMesh.scale.set(1.0, 0.78, 0.72);
+    browMesh.scale.set(1.0, 0.76, 0.72);
     skullCenter.add(browMesh);
   });
 
@@ -1088,23 +1089,40 @@ export function buildStylizedPlayerMesh(
   const leftUpperLid = eyeRigRefs[0].upperLid;
   const rightUpperLid = eyeRigRefs[1].upperLid;
 
-  // Rounded Stylized Ears
+  // Prominent Rounded Stylized Ears
   [-1, 1].forEach((side) => {
     const ear = new THREE.Mesh(getStylizedEarGeometry(side), skinMat);
-    ear.position.set(side * 0.100, -0.004, 0.006);
-    ear.rotation.y = -side * 0.22;
+    ear.position.set(side * 0.105, -0.002, 0.004);
+    ear.rotation.y = -side * 0.36;
     ear.castShadow = true;
     skullCenter.add(ear);
 
     const earConcha = new THREE.Mesh(
-      new THREE.SphereGeometry(0.013, 12, 10),
+      new THREE.SphereGeometry(0.015, 12, 10),
       warmFlushMat
     );
     earConcha.scale.set(0.24, 0.92, 0.56);
-    earConcha.position.set(side * 0.103, -0.004, 0.005);
-    earConcha.rotation.y = -side * 0.22;
+    earConcha.position.set(side * 0.108, -0.002, 0.003);
+    earConcha.rotation.y = -side * 0.36;
     skullCenter.add(earConcha);
   });
+
+  // 3D Ivory Upper Teeth Arch for Open Smile (when not wearing diamond grillz)
+  if (!hasDiamondGrillz) {
+    const teethMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfbfaf7,
+      roughness: 0.18,
+      metalness: 0.0,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.15,
+    });
+    const teethArch = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.025, 0.0068, 16, 1, false, Math.PI * 0.72, Math.PI * 0.56),
+      teethMat
+    );
+    teethArch.position.set(0, -0.0472, -0.0915);
+    skullCenter.add(teethArch);
+  }
 
   // 3D Facial Hair Volume
   if (facialHair === 'beard') {
