@@ -281,7 +281,6 @@ export function createStylizedFaceMaps(
   maxAnisotropy: number = 4,
   options?: StylizedFaceOptions
 ): StylizedFaceMaps {
-  const hasDiamondGrillz = Boolean(options?.hasDiamondGrillz);
   const hasTattoos = Boolean(options?.hasTattoos);
   const hasFreckles = options?.hasFreckles ?? playerNumber % 2 === 0;
 
@@ -299,9 +298,9 @@ export function createStylizedFaceMaps(
     '#' + baseColor.clone().lerp(new THREE.Color(0xfbd8bc), 0.14).getHexString();
   const baseHex = '#' + baseColor.getHexString();
   const shadowHex =
-    '#' + baseColor.clone().lerp(new THREE.Color(0x522512), 0.16).getHexString();
+    '#' + baseColor.clone().lerp(new THREE.Color(0x522512), 0.14).getHexString();
 
-  // 1. Silky Matte-Velvet Kid Skin Complexion
+  // 1. Silky Matte-Velvet Kid Skin Complexion (Pure skin + rosy blush; mouth/eyes/nose are 3D)
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, W, H);
 
@@ -313,39 +312,39 @@ export function createStylizedFaceMaps(
   ctx.fillRect(0, 0, W, H);
 
   // Soft forehead glow
-  const foreheadLight = ctx.createRadialGradient(512, 396, 18, 512, 396, 108);
+  const foreheadLight = ctx.createRadialGradient(512, 392, 18, 512, 392, 108);
   foreheadLight.addColorStop(0, highlightHex);
   foreheadLight.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.globalAlpha = 0.56;
   ctx.fillStyle = foreheadLight;
   ctx.beginPath();
-  ctx.ellipse(512, 396, 92, 46, 0, 0, Math.PI * 2);
+  ctx.ellipse(512, 392, 92, 46, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // Prominent soft rosy-peach airbrushed cheek blush
+  // Prominent soft rosy-peach airbrushed cheek blushes right below the eyes
   [-1, 1].forEach((side) => {
     const cx = 512 + side * 86;
     const cy = 548;
-    const blush = ctx.createRadialGradient(cx, cy, 8, cx, cy, 56);
-    blush.addColorStop(0, '#E86A58');
-    blush.addColorStop(1, 'rgba(232, 106, 88, 0)');
-    ctx.globalAlpha = 0.34;
+    const blush = ctx.createRadialGradient(cx, cy, 8, cx, cy, 58);
+    blush.addColorStop(0, '#EE6C5C');
+    blush.addColorStop(1, 'rgba(238, 108, 92, 0)');
+    ctx.globalAlpha = 0.38;
     ctx.fillStyle = blush;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 48, 28, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 50, 30, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   });
 
-  // Subtle cute nose-tip warmth & optional soft freckles
-  const noseWarmth = ctx.createRadialGradient(512, 534, 4, 512, 534, 24);
-  noseWarmth.addColorStop(0, '#E86A58');
-  noseWarmth.addColorStop(1, 'rgba(232, 106, 88, 0)');
-  ctx.globalAlpha = 0.20;
+  // Soft warm peach tint on cute button nose & optional gentle freckles
+  const noseWarmth = ctx.createRadialGradient(512, 528, 4, 512, 528, 22);
+  noseWarmth.addColorStop(0, '#EE6C5C');
+  noseWarmth.addColorStop(1, 'rgba(238, 108, 92, 0)');
+  ctx.globalAlpha = 0.22;
   ctx.fillStyle = noseWarmth;
   ctx.beginPath();
-  ctx.arc(512, 534, 24, 0, Math.PI * 2);
+  ctx.arc(512, 528, 22, 0, Math.PI * 2);
   ctx.fill();
 
   if (hasFreckles) {
@@ -362,7 +361,7 @@ export function createStylizedFaceMaps(
   }
   ctx.globalAlpha = 1;
 
-  // 2. Smooth Hairline Crown Fade above y = 330
+  // 2. Clean Soft Dark-Brown Scalp Crown Shading above y = 330
   const crownFade = ctx.createLinearGradient(0, 95, 0, 355);
   crownFade.addColorStop(0, 'rgba(28, 16, 10, 0.96)');
   crownFade.addColorStop(0.68, 'rgba(28, 16, 10, 0.45)');
@@ -391,81 +390,7 @@ export function createStylizedFaceMaps(
     ctx.fill();
   });
 
-  // 3. Wide Joyful Open D-Shaped Kid Smile (with White Upper Teeth & Cute Rosy Tongue)
-  const mouthY = 604;
-  const mouthHalfW = hasDiamondGrillz ? 48 : 46;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(512 - mouthHalfW, mouthY);
-  ctx.quadraticCurveTo(512, mouthY + 4, 512 + mouthHalfW, mouthY);
-  ctx.bezierCurveTo(
-    512 + mouthHalfW - 4,
-    mouthY + 42,
-    512 - mouthHalfW + 4,
-    mouthY + 42,
-    512 - mouthHalfW,
-    mouthY
-  );
-  ctx.closePath();
-  ctx.fillStyle = '#3A0C0E';
-  ctx.fill();
-  ctx.clip();
-
-  if (hasDiamondGrillz) {
-    const silverGrad = ctx.createLinearGradient(512 - 38, mouthY, 512 + 38, mouthY + 14);
-    silverGrad.addColorStop(0, '#94A3B8');
-    silverGrad.addColorStop(0.28, '#F8FAFC');
-    silverGrad.addColorStop(0.5, '#CBD5E1');
-    silverGrad.addColorStop(0.75, '#FFFFFF');
-    silverGrad.addColorStop(1, '#64748B');
-
-    for (let t = -3.5; t <= 3.5; t += 1) {
-      const tx = 512 + t * 10.2;
-      const toothW = 9.0;
-      const toothH = 12.5 - Math.abs(t) * 0.7;
-      const ty = mouthY - 1;
-      ctx.fillStyle = silverGrad;
-      ctx.beginPath();
-      ctx.roundRect(tx - toothW / 2, ty, toothW, toothH, 2.5);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.65)';
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-    }
-  } else {
-    // Bright pure-white curved upper teeth band
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.moveTo(512 - mouthHalfW + 2, mouthY - 1);
-    ctx.quadraticCurveTo(512, mouthY + 4, 512 + mouthHalfW - 2, mouthY - 1);
-    ctx.quadraticCurveTo(512 + mouthHalfW - 6, mouthY + 12, 512, mouthY + 13);
-    ctx.quadraticCurveTo(512 - mouthHalfW + 6, mouthY + 12, 512 - mouthHalfW + 2, mouthY - 1);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Cute rosy-pink curved tongue at bottom of open smile
-  ctx.fillStyle = '#E46B7A';
-  ctx.beginPath();
-  ctx.ellipse(512, mouthY + 31, 29, 14, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#F694A4';
-  ctx.beginPath();
-  ctx.ellipse(512, mouthY + 26, 18, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Subtle corner dimples
-  [-1, 1].forEach((side) => {
-    ctx.fillStyle = 'rgba(42, 16, 10, 0.24)';
-    ctx.beginPath();
-    ctx.arc(512 + side * (mouthHalfW + 2), mouthY + 1, 2.4, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  // 4. Optional Facial Tattoos
+  // 3. Optional Cheek Tattoos
   if (hasTattoos) {
     ctx.save();
     ctx.strokeStyle = 'rgba(14, 20, 28, 0.72)';
@@ -497,7 +422,7 @@ export function createStylizedFaceMaps(
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = maxAnisotropy;
 
-  // 5. Completely Smooth Kid Skin Normal & Soft Matte-Satin Roughness Map
+  // 4. Completely Smooth Kid Skin Normal & Silky Matte-Velvet Roughness Map
   const MS = 512;
   const hBuf = new Float32Array(MS * MS);
   const roughData = new Uint8Array(MS * MS * 4);
@@ -507,23 +432,22 @@ export function createStylizedFaceMaps(
     for (let x = 0; x < MS; x++) {
       const ux = x * 2;
       const idx = y * MS + x;
-      let h = 0;
-      let rough = 0.44;
+      const h = 0;
+      let rough = 0.46;
 
       const dxC = ux - 512;
-      const foreheadGlow = Math.exp(-(dxC * dxC) / (76 * 76) - Math.pow((uy - 400) / 80, 2));
+      const foreheadGlow = Math.exp(-(dxC * dxC) / (76 * 76) - Math.pow((uy - 392) / 80, 2));
       const cheekGlow =
-        Math.exp(-Math.pow((ux - 426) / 48, 2) - Math.pow((uy - 548) / 36, 2)) +
-        Math.exp(-Math.pow((ux - 598) / 48, 2) - Math.pow((uy - 548) / 36, 2));
-      rough -= Math.min(0.10, foreheadGlow * 0.08 + cheekGlow * 0.06);
+        Math.exp(-Math.pow((ux - 426) / 50, 2) - Math.pow((uy - 548) / 36, 2)) +
+        Math.exp(-Math.pow((ux - 598) / 50, 2) - Math.pow((uy - 548) / 36, 2));
+      rough -= Math.min(0.06, foreheadGlow * 0.04 + cheekGlow * 0.04);
 
       if (hairStyle === 'waves_fade' && uy < 325) {
-        h += Math.sin(ux * 0.16 + uy * 0.12) * 0.10;
-        rough = 0.72;
+        rough = 0.68;
       }
 
       hBuf[idx] = h;
-      const rByte = Math.round(THREE.MathUtils.clamp(rough, 0.24, 0.85) * 255);
+      const rByte = Math.round(THREE.MathUtils.clamp(rough, 0.42, 0.72) * 255);
       const pIdx = idx * 4;
       roughData[pIdx] = rByte;
       roughData[pIdx + 1] = rByte;
@@ -532,7 +456,7 @@ export function createStylizedFaceMaps(
     }
   }
 
-  const normalData = heightFieldToNormalBytes(hBuf, MS, MS, 0.45);
+  const normalData = heightFieldToNormalBytes(hBuf, MS, MS, 0.25);
   const normalMap = new THREE.DataTexture(normalData, MS, MS, THREE.RGBAFormat);
   normalMap.anisotropy = maxAnisotropy;
   normalMap.needsUpdate = true;
