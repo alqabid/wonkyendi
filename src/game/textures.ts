@@ -940,73 +940,65 @@ export function createRealisticEyeTexture(
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  // Base warm human sclera (never sterile flat digital #ffffff)
-  const scleraGrad = ctx.createRadialGradient(256, 256, 56, 256, 256, 235);
-  scleraGrad.addColorStop(0, '#F5F2EE');
-  scleraGrad.addColorStop(0.55, '#ECE6E0');
-  scleraGrad.addColorStop(0.82, '#DEC8BF');
-  scleraGrad.addColorStop(1, '#BA8E82');
+  // Clean bright warm-white Pixar sclera (no bloodshot veins)
+  const scleraGrad = ctx.createRadialGradient(256, 256, 84, 256, 256, 245);
+  scleraGrad.addColorStop(0, '#FCFBF9');
+  scleraGrad.addColorStop(0.65, '#F5F1EC');
+  scleraGrad.addColorStop(0.88, '#E6D9D1');
+  scleraGrad.addColorStop(1, '#CCB3A8');
   ctx.fillStyle = scleraGrad;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle sclera vascular wisps along horizontal edges
-  ctx.strokeStyle = 'rgba(176, 86, 78, 0.22)';
-  ctx.lineWidth = 1.2;
-  for (let i = 0; i < 18; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const angle = ((i * 37) % 100 - 50) * 0.008;
-    const startX = 256 + side * 145;
-    const startY = 256 + Math.sin(angle) * 65;
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
-    ctx.quadraticCurveTo(
-      256 + side * 102,
-      startY + (((i * 13) % 17) - 8),
-      256 + side * 74,
-      256 + Math.sin(angle) * 32
-    );
-    ctx.stroke();
-  }
-
-  // Natural adult human corneal limbus & iris proportions (irisR = 46px, pupil = 16px)
-  const irisR = 46;
+  // Expressive Pixar-proportioned iris & pupil (large warm chestnut-brown iris + catchlights)
+  const irisR = 88;
   ctx.save();
   ctx.beginPath();
-  ctx.arc(256, 256, irisR + 2.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#120A06';
+  ctx.arc(256, 256, irisR + 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#140B06';
   ctx.fill();
 
-  const irisGrad = ctx.createRadialGradient(256, 256, 12, 256, 256, irisR);
-  irisGrad.addColorStop(0, '#140B07');
-  irisGrad.addColorStop(0.42, '#4A2B18');
-  irisGrad.addColorStop(0.76, '#6B3F22');
-  irisGrad.addColorStop(0.92, '#2B160D');
-  irisGrad.addColorStop(1, '#120A06');
+  const irisGrad = ctx.createRadialGradient(256, 256, 22, 256, 256, irisR);
+  irisGrad.addColorStop(0, '#1A0D07');
+  irisGrad.addColorStop(0.36, '#5A3218');
+  irisGrad.addColorStop(0.72, '#7D4724');
+  irisGrad.addColorStop(0.90, '#361A0D');
+  irisGrad.addColorStop(1, '#140A05');
   ctx.fillStyle = irisGrad;
   ctx.beginPath();
   ctx.arc(256, 256, irisR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Radial iris stromal crypt striations
+  // Subtle warm radial iris depth
   for (let a = 0; a < 96; a++) {
     const theta = (a / 96) * Math.PI * 2;
-    const r0 = 18 + ((a * 7) % 4);
-    const r1 = irisR - 3 - ((a * 11) % 5);
+    const r0 = 36 + ((a * 7) % 6);
+    const r1 = irisR - 5 - ((a * 11) % 8);
     ctx.strokeStyle =
       a % 3 === 0
-        ? 'rgba(166, 108, 62, 0.36)'
-        : 'rgba(22, 12, 7, 0.34)';
-    ctx.lineWidth = a % 4 === 0 ? 1.4 : 0.85;
+        ? 'rgba(196, 128, 72, 0.34)'
+        : 'rgba(22, 12, 7, 0.28)';
+    ctx.lineWidth = a % 4 === 0 ? 1.8 : 1.0;
     ctx.beginPath();
     ctx.moveTo(256 + Math.cos(theta) * r0, 256 + Math.sin(theta) * r0);
     ctx.lineTo(256 + Math.cos(theta) * r1, 256 + Math.sin(theta) * r1);
     ctx.stroke();
   }
 
-  // Natural optical pupil
-  ctx.fillStyle = '#030303';
+  // Deep optical pupil
+  ctx.fillStyle = '#060403';
   ctx.beginPath();
-  ctx.arc(256, 256, 16, 0, Math.PI * 2);
+  ctx.arc(256, 256, 35, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp Pixar dual specular catchlights for lifelike sparkle
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.beginPath();
+  ctx.ellipse(226, 222, 14, 11, -0.45, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+  ctx.beginPath();
+  ctx.arc(282, 282, 5.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -1082,7 +1074,7 @@ export function createHairCoilMaps(maxAnisotropy: number = 4): HairCoilMaps {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#15100D';
+  ctx.fillStyle = '#24150D';
   ctx.fillRect(0, 0, size, size);
 
   const hBuf = new Float32Array(size * size);
@@ -1101,14 +1093,14 @@ export function createHairCoilMaps(maxAnisotropy: number = 4): HairCoilMaps {
   for (let i = 0; i < 6500; i++) {
     const cx = (i * 89) % size;
     const cy = (i * 151) % size;
-    const r = 1.4 + (i % 4) * 0.85;
+    const r = 1.6 + (i % 4) * 0.95;
     ctx.strokeStyle =
       i % 3 === 0
-        ? 'rgba(42, 31, 25, 0.75)'
+        ? 'rgba(68, 42, 28, 0.72)'
         : i % 2 === 0
-        ? 'rgba(11, 8, 6, 0.85)'
-        : 'rgba(28, 21, 17, 0.7)';
-    ctx.lineWidth = 1.4;
+        ? 'rgba(18, 10, 6, 0.80)'
+        : 'rgba(46, 28, 18, 0.68)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(cx, cy, r, (i % 5) * 0.5, (i % 5) * 0.5 + Math.PI * 1.4);
     ctx.stroke();
@@ -1425,25 +1417,38 @@ export function createHumanFaceMaps(
 
   [-1, 1].forEach((side) => {
     const cx = 512 + side * 66;
-    const malar = ctx.createRadialGradient(cx, 542, 8, cx, 542, 62);
+    const malar = ctx.createRadialGradient(cx, 542, 8, cx, 542, 66);
     malar.addColorStop(0, warmUndertoneHex);
     malar.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = 0.30;
+    ctx.globalAlpha = 0.36;
     ctx.fillStyle = malar;
     ctx.beginPath();
-    ctx.ellipse(cx, 542, 48, 36, side * -0.22, 0, Math.PI * 2);
+    ctx.ellipse(cx, 542, 50, 38, side * -0.22, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   });
 
-  // Subtle living skin warmth (zero harsh dot speckling)
-  for (let i = 0; i < 2400; i++) {
-    const px = 290 + ((i * 73) % 444) + ((i * 19) % 11) - 5;
-    const py = 290 + ((i * 137) % 450);
-    ctx.fillStyle =
-      i % 2 === 0 ? 'rgba(255, 228, 200, 0.016)' : 'rgba(28, 12, 5, 0.015)';
-    ctx.fillRect(px, py, 1.2, 1.2);
+  // Soft Pixar nose-tip warmth & subtle natural freckles across cheeks/bridge
+  const noseWarmth = ctx.createRadialGradient(512, 558, 4, 512, 558, 28);
+  noseWarmth.addColorStop(0, warmUndertoneHex);
+  noseWarmth.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = 0.24;
+  ctx.fillStyle = noseWarmth;
+  ctx.beginPath();
+  ctx.arc(512, 558, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = shadowHex;
+  ctx.globalAlpha = 0.16;
+  for (let f = 0; f < 22; f++) {
+    const side = f % 2 === 0 ? -1 : 1;
+    const fx = 512 + side * (20 + ((f * 13) % 44));
+    const fy = 534 + ((f * 17) % 24);
+    ctx.beginPath();
+    ctx.arc(fx, fy, 1.35, 0, Math.PI * 2);
+    ctx.fill();
   }
+  ctx.globalAlpha = 1;
 
   // 2. Crisp Athletic Shape-Up Hairline & Temple Fade Shading
   const crownFade = ctx.createLinearGradient(0, 95, 0, 430);
@@ -1681,46 +1686,72 @@ export function createHumanFaceMaps(
       ctx.stroke();
     });
   } else {
+    // Warm, confident open Pixar smile with clean ivory upper teeth & dark mouth cavity
+    const smileW = 40;
     ctx.fillStyle = upperLipHex;
     ctx.beginPath();
-    ctx.moveTo(512 - mouthHalfW, mouthY + 1);
-    ctx.quadraticCurveTo(512 - 18, mouthY - 10, 512 - 6, mouthY - 9.5);
-    ctx.quadraticCurveTo(512, mouthY - 6.5, 512 + 6, mouthY - 9.5);
-    ctx.quadraticCurveTo(512 + 18, mouthY - 10, 512 + mouthHalfW, mouthY + 1);
-    ctx.quadraticCurveTo(512 + 16, mouthY + 4, 512, mouthY + 3);
-    ctx.quadraticCurveTo(512 - 16, mouthY + 4, 512 - mouthHalfW, mouthY + 1);
+    ctx.moveTo(512 - smileW, mouthY + 1);
+    ctx.quadraticCurveTo(512 - 18, mouthY - 12, 512 - 6, mouthY - 10);
+    ctx.quadraticCurveTo(512, mouthY - 7, 512 + 6, mouthY - 10);
+    ctx.quadraticCurveTo(512 + 18, mouthY - 12, 512 + smileW, mouthY + 1);
+    ctx.quadraticCurveTo(512 + 18, mouthY - 3, 512, mouthY - 4);
+    ctx.quadraticCurveTo(512 - 18, mouthY - 3, 512 - smileW, mouthY + 1);
     ctx.closePath();
     ctx.fill();
 
+    // Dark oral cavity
+    ctx.fillStyle = '#240B09';
+    ctx.beginPath();
+    ctx.moveTo(512 - smileW + 2, mouthY + 1);
+    ctx.quadraticCurveTo(512, mouthY - 3, 512 + smileW - 2, mouthY + 1);
+    ctx.quadraticCurveTo(512, mouthY + 16, 512 - smileW + 2, mouthY + 1);
+    ctx.closePath();
+    ctx.fill();
+
+    // Clean curved ivory-white upper teeth arch
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(512 - smileW + 2, mouthY + 1);
+    ctx.quadraticCurveTo(512, mouthY - 3, 512 + smileW - 2, mouthY + 1);
+    ctx.quadraticCurveTo(512, mouthY + 16, 512 - smileW + 2, mouthY + 1);
+    ctx.clip();
+
+    const teethGrad = ctx.createLinearGradient(512, mouthY - 2, 512, mouthY + 10);
+    teethGrad.addColorStop(0, '#E8E4DF');
+    teethGrad.addColorStop(0.35, '#FFFFFF');
+    teethGrad.addColorStop(1, '#F3EFEA');
+    ctx.fillStyle = teethGrad;
+    ctx.beginPath();
+    ctx.moveTo(512 - smileW + 4, mouthY - 1);
+    ctx.quadraticCurveTo(512, mouthY - 3, 512 + smileW - 4, mouthY - 1);
+    ctx.quadraticCurveTo(512, mouthY + 9.5, 512 - smileW + 4, mouthY - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Soft warm lower lip
     ctx.fillStyle = lowerLipHex;
     ctx.beginPath();
-    ctx.moveTo(512 - mouthHalfW + 2, mouthY + 1.5);
+    ctx.moveTo(512 - smileW + 3, mouthY + 2);
     ctx.bezierCurveTo(
       512 - 18,
-      mouthY + 18,
+      mouthY + 21,
       512 + 18,
-      mouthY + 18,
-      512 + mouthHalfW - 2,
-      mouthY + 1.5
+      mouthY + 21,
+      512 + smileW - 3,
+      mouthY + 2
     );
-    ctx.quadraticCurveTo(512 + 16, mouthY + 4, 512, mouthY + 3);
-    ctx.quadraticCurveTo(512 - 16, mouthY + 4, 512 - mouthHalfW + 2, mouthY + 1.5);
+    ctx.quadraticCurveTo(512 + 18, mouthY + 12, 512, mouthY + 13);
+    ctx.quadraticCurveTo(512 - 18, mouthY + 12, 512 - smileW + 3, mouthY + 2);
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(255, 228, 210, 0.24)';
+    ctx.strokeStyle = 'rgba(255, 228, 210, 0.28)';
     ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(498, mouthY + 9.5);
-    ctx.quadraticCurveTo(512, mouthY + 11.5, 526, mouthY + 9.5);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#1B0B07';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(512 - mouthHalfW, mouthY + 1);
-    ctx.quadraticCurveTo(512, mouthY + 4.2, 512 + mouthHalfW, mouthY + 1);
+    ctx.moveTo(498, mouthY + 14.5);
+    ctx.quadraticCurveTo(512, mouthY + 16.5, 526, mouthY + 14.5);
     ctx.stroke();
   }
 
@@ -1849,11 +1880,9 @@ export function createHumanFaceMaps(
       const ux = x * 2; // 0..1024 UV space
       const idx = y * MS + x;
 
-      // Procedural dermal micro-pore grain
-      const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-      const pore = (hash - Math.floor(hash)) * 0.28;
-      let h = pore;
-      let rough = 0.56;
+      // Silky-smooth Pixar subsurface skin (no noisy micro-pore grit)
+      let h = 0;
+      let rough = 0.50;
 
       // Forehead T-zone & nose bridge subtle living sheen
       const dxC = ux - 512;
@@ -1914,7 +1943,9 @@ export function createHumanFaceMaps(
         (facialHair === 'beard' && uy > 590 && Math.abs(dxC) < 165) ||
         (facialHair === 'goatee' && uy > 645 && Math.abs(dxC) < 42)
       ) {
-        h += (pore - 0.14) * 1.1;
+        const stubbleHash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+        const stubble = (stubbleHash - Math.floor(stubbleHash)) * 0.28;
+        h += (stubble - 0.14) * 1.1;
         rough = Math.max(rough, 0.84);
       }
 
@@ -1928,7 +1959,7 @@ export function createHumanFaceMaps(
     }
   }
 
-  const normalData = heightFieldToNormalBytes(hBuf, MS, MS, 1.8);
+  const normalData = heightFieldToNormalBytes(hBuf, MS, MS, 0.95);
   const normalMap = new THREE.DataTexture(normalData, MS, MS, THREE.RGBAFormat);
   normalMap.anisotropy = maxAnisotropy;
   normalMap.needsUpdate = true;

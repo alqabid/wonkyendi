@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   JerseyPreset,
   HumanHairStyle,
@@ -209,10 +210,10 @@ function createSculptedHumanHeadGeometry(hasGrin: boolean = false): THREE.Buffer
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    // Base adult human cranial envelope
-    y *= 1.10;
-    x *= 0.82;
-    z *= 0.92;
+    // Base Pixar-proportioned athletic cranial envelope
+    y *= 1.08;
+    x *= 0.87;
+    z *= 0.94;
 
     if (y > 0.01) {
       // Forehead, slight temporal flatness & occipital cranium depth
@@ -256,45 +257,45 @@ function createSculptedHumanHeadGeometry(hasGrin: boolean = false): THREE.Buffer
       const browRidge = Math.exp(-browDistY * browDistY) * browWidthFactor * 0.010;
       z -= browRidge;
 
-      // 2. Natural bilateral orbital pockets aligned with realistic human eyeballs
-      const eyeSideX = (Math.abs(x) - 0.030) / 0.0155;
-      const eyeDistY = (y - 0.0115) / 0.0118;
+      // 2. Expressive bilateral orbital pockets aligned with Pixar-scale eyeballs
+      const eyeSideX = (Math.abs(x) - 0.031) / 0.0195;
+      const eyeDistY = (y - 0.013) / 0.0155;
       const eyeSocket =
-        Math.exp(-(eyeSideX * eyeSideX + eyeDistY * eyeDistY)) * 0.0118;
+        Math.exp(-(eyeSideX * eyeSideX + eyeDistY * eyeDistY)) * 0.0135;
       z += eyeSocket;
 
-      // 3. Sculpted 3D nasal dorsum, rounded athletic tip, columella & alar nostrils
-      const noseX = x / 0.0125;
+      // 3. Sculpted 3D nasal dorsum, soft rounded Pixar tip, columella & alar nostrils
+      const noseX = x / 0.0135;
       const noseBridgeY = THREE.MathUtils.clamp((y + 0.022) / 0.038, 0, 1);
       const bridgeProfile =
         y > -0.027 && y < 0.022
-          ? Math.pow(Math.sin(noseBridgeY * Math.PI * 0.66), 0.92) * 0.0205
+          ? Math.pow(Math.sin(noseBridgeY * Math.PI * 0.66), 0.92) * 0.0195
           : 0;
       const noseCenter = Math.exp(-noseX * noseX) * bridgeProfile;
 
-      const nostrilX = (Math.abs(x) - 0.0135) / 0.0068;
-      const nostrilY = (y + 0.0195) / 0.0072;
+      const nostrilX = (Math.abs(x) - 0.0135) / 0.0072;
+      const nostrilY = (y + 0.0195) / 0.0074;
       const nostrilFlare =
-        Math.exp(-(nostrilX * nostrilX + nostrilY * nostrilY)) * 0.0072;
+        Math.exp(-(nostrilX * nostrilX + nostrilY * nostrilY)) * 0.0068;
       z -= noseCenter + nostrilFlare;
 
       // Subtle philtrum dimple below nose septum
       const philX = x / 0.0075;
       const philY = (y + 0.033) / 0.008;
-      z += Math.exp(-(philX * philX + philY * philY)) * 0.0028;
+      z += Math.exp(-(philX * philX + philY * philY)) * 0.0024;
 
-      // 4. Anatomically parted upper/lower lips & oral commissure dimples (y ≈ -0.0485)
-      const upperLipX = x / (hasGrin ? 0.028 : 0.025);
-      const upperLipY = (y + (hasGrin ? 0.0432 : 0.0445)) / 0.0065;
+      // 4. Warm open-smile parted upper/lower lips & oral commissure dimples (y ≈ -0.0485)
+      const upperLipX = x / (hasGrin ? 0.029 : 0.027);
+      const upperLipY = (y + 0.0432) / 0.0065;
       const upperLipCrest =
         Math.exp(-(upperLipX * upperLipX + upperLipY * upperLipY)) * 0.0078;
 
-      const partX = x / (hasGrin ? 0.026 : 0.023);
-      const partY = (y + 0.0485) / (hasGrin ? 0.0044 : 0.0026);
-      const lipPart = Math.exp(-(partX * partX + partY * partY)) * (hasGrin ? 0.0072 : 0.0042);
+      const partX = x / (hasGrin ? 0.027 : 0.025);
+      const partY = (y + 0.0485) / 0.0044;
+      const lipPart = Math.exp(-(partX * partX + partY * partY)) * 0.0072;
 
-      const lowerLipX = x / (hasGrin ? 0.025 : 0.022);
-      const lowerLipY = (y + (hasGrin ? 0.0548 : 0.0535)) / 0.0075;
+      const lowerLipX = x / (hasGrin ? 0.026 : 0.024);
+      const lowerLipY = (y + 0.0548) / 0.0075;
       const lowerLipCushion =
         Math.exp(-(lowerLipX * lowerLipX + lowerLipY * lowerLipY)) * 0.0085;
 
@@ -345,7 +346,7 @@ function createSculptedHumanNeckGeometry(): THREE.BufferGeometry {
  * Sculpted anatomical human ear pinna (helix rim, antihelix ridge & recessed concha bowl).
  */
 function createSculptedHumanEarGeometry(side: number): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(0.025, 22, 18);
+  const geo = new THREE.SphereGeometry(0.029, 22, 18);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
@@ -819,8 +820,11 @@ function getSculptedForearmGeometry(): THREE.BufferGeometry {
  * or high-top sponge twist contours without bubble spheres.
  */
 function createOrganicCoilCrownGeometry(isHighTop: boolean): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(0.104, 36, 26);
-  const pos = geo.attributes.position;
+  const parts: THREE.BufferGeometry[] = [];
+
+  // Contoured base crown cap
+  const baseGeo = new THREE.SphereGeometry(0.102, 28, 20);
+  const pos = baseGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
@@ -829,33 +833,48 @@ function createOrganicCoilCrownGeometry(isHighTop: boolean): THREE.BufferGeometr
     if (isHighTop) {
       x *= 0.88;
       z *= 0.92;
-      if (y > 0.015) {
-        y = 0.015 + Math.pow((y - 0.015) / 0.089, 0.72) * 0.072;
-      } else {
-        y *= 0.65;
-      }
-      // Slight flat-top bevel & crisp fade wall
-      if (y > 0.068) y = 0.068 + (y - 0.068) * 0.35;
+      y = y > 0.015 ? 0.015 + Math.pow((y - 0.015) / 0.089, 0.72) * 0.068 : y * 0.62;
+      if (y > 0.064) y = 0.064 + (y - 0.064) * 0.35;
     } else {
-      x *= 0.87;
-      y *= 0.68;
+      x *= 0.88;
+      y *= 0.64;
       z *= 0.93;
-    }
-
-    // Subtle organic coil cluster displacement across upper crown
-    if (y > -0.01) {
-      const coilNoise =
-        Math.sin(x * 165 + z * 95) * Math.cos(z * 155 - x * 80) * 0.0042 +
-        Math.sin(y * 190 + x * 130) * 0.0022;
-      const inv = 1 / (Math.hypot(x, y, z) || 1);
-      x += x * inv * coilNoise;
-      y += Math.max(0, y * inv) * coilNoise;
-      z += z * inv * coilNoise;
     }
     pos.setXYZ(i, x, y, z);
   }
-  geo.computeVertexNormals();
-  return geo;
+  baseGeo.computeVertexNormals();
+  parts.push(baseGeo);
+
+  // Clustered 3D sculpted curl puffs across the upper crown (Pixar curly crop / fade)
+  const puffCount = isHighTop ? 78 : 66;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < puffCount; i++) {
+    const t = (i + 0.5) / puffCount;
+    const phi = Math.acos(1 - t * (isHighTop ? 0.78 : 0.66));
+    const theta = i * goldenAngle;
+
+    const sx = Math.sin(phi) * Math.cos(theta);
+    const sy = Math.cos(phi);
+    const sz = Math.sin(phi) * Math.sin(theta);
+
+    const puffR = (isHighTop ? 0.020 : 0.018) + ((i * 7) % 5) * 0.0022;
+    const puff = new THREE.SphereGeometry(puffR, 10, 8);
+    const px = sx * (isHighTop ? 0.088 : 0.087);
+    const py = sy * (isHighTop ? 0.072 : 0.060) + (isHighTop ? 0.014 : 0.004);
+    const pz = sz * (isHighTop ? 0.092 : 0.091);
+
+    puff.scale(
+      0.92 + ((i * 3) % 4) * 0.08,
+      0.86 + ((i * 5) % 3) * 0.1,
+      0.92 + ((i * 7) % 4) * 0.08
+    );
+    puff.translate(px, py, pz);
+    parts.push(puff);
+  }
+
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  return merged || baseGeo;
 }
 
 let cachedCropCoilGeo: THREE.BufferGeometry | null = null;
@@ -915,40 +934,38 @@ export function createGhanaianPlayerMesh(
   const hasDiamondGrillz = Boolean(options?.hasDiamondGrillz);
   const hasTattoos = Boolean(options?.hasTattoos);
 
-  // 1. Living Human Skin PBR Materials (dermal micro-pore normalMap + per-zone roughness + warm hemoglobin sheen)
+  // 1. Silky Pixar Subsurface Skin PBR Materials (warm hemoglobin sheen, zero gritty micro-pore noise)
   const skinMicroMaps = createSkinMicroMaps(maxAnisotropy);
   const baseSkinColor = new THREE.Color(skinHex);
   const skinMat = new THREE.MeshPhysicalMaterial({
     color: baseSkinColor,
     normalMap: skinMicroMaps.normalMap,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    roughnessMap: skinMicroMaps.roughnessMap,
-    roughness: 1.0,
+    normalScale: new THREE.Vector2(0.08, 0.08),
+    roughness: 0.48,
     metalness: 0.0,
-    sheen: 0.30,
-    sheenRoughness: 0.62,
-    sheenColor: new THREE.Color(0xffb58a),
-    clearcoat: 0.06,
-    clearcoatRoughness: 0.46,
+    sheen: 0.42,
+    sheenRoughness: 0.55,
+    sheenColor: new THREE.Color(0xffb28a),
+    clearcoat: 0.05,
+    clearcoatRoughness: 0.45,
   });
 
   const tattooSkinMat = hasTattoos
     ? new THREE.MeshPhysicalMaterial({
         map: createTattooedSkinTexture(skinHex, maxAnisotropy),
         normalMap: skinMicroMaps.normalMap,
-        normalScale: new THREE.Vector2(0.42, 0.42),
-        roughnessMap: skinMicroMaps.roughnessMap,
-        roughness: 1.0,
+        normalScale: new THREE.Vector2(0.08, 0.08),
+        roughness: 0.48,
         metalness: 0.0,
-        sheen: 0.28,
-        sheenRoughness: 0.64,
-        sheenColor: new THREE.Color(0xffb58a),
-        clearcoat: 0.06,
-        clearcoatRoughness: 0.46,
+        sheen: 0.38,
+        sheenRoughness: 0.56,
+        sheenColor: new THREE.Color(0xffb28a),
+        clearcoat: 0.05,
+        clearcoatRoughness: 0.45,
       })
     : skinMat;
 
-  // High-Detail 1024px Human Face Material with Paired Anatomical Normal Map & Per-Zone Roughness Map
+  // High-Detail 1024px Pixar Face Material with Smooth Anatomical Normal Map & Per-Zone Roughness Map
   const faceMaps = createHumanFaceMaps(
     skinHex,
     hairStyle,
@@ -963,15 +980,15 @@ export function createGhanaianPlayerMesh(
   const headFaceMat = new THREE.MeshPhysicalMaterial({
     map: faceMaps.map,
     normalMap: faceMaps.normalMap,
-    normalScale: new THREE.Vector2(0.75, 0.75),
+    normalScale: new THREE.Vector2(0.30, 0.30),
     roughnessMap: faceMaps.roughnessMap,
-    roughness: 1.0,
+    roughness: 0.92,
     metalness: 0.0,
-    sheen: 0.32,
-    sheenRoughness: 0.60,
-    sheenColor: new THREE.Color(0xffb58a),
-    clearcoat: 0.08,
-    clearcoatRoughness: 0.42,
+    sheen: 0.42,
+    sheenRoughness: 0.55,
+    sheenColor: new THREE.Color(0xffb28a),
+    clearcoat: 0.06,
+    clearcoatRoughness: 0.44,
   });
 
   // Subtle shaded skin tone for inner ear concha & palms
@@ -1009,17 +1026,17 @@ export function createGhanaianPlayerMesh(
     envMapIntensity: 1.35,
   });
 
-  // Coil-Textured Natural Hair Material (fibrous tangent normalMap so hair never looks like shiny plastic)
+  // Coil-Textured Natural Espresso Hair Material (soft velvety sheen, never shiny plastic)
   const hairCoilMaps = createHairCoilMaps(maxAnisotropy);
   const hairMat = new THREE.MeshPhysicalMaterial({
     map: hairCoilMaps.map,
     normalMap: hairCoilMaps.normalMap,
-    normalScale: new THREE.Vector2(0.95, 0.95),
-    roughness: 0.84,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.78,
     metalness: 0.01,
-    sheen: 0.14,
-    sheenRoughness: 0.82,
-    sheenColor: new THREE.Color(0x5c4738),
+    sheen: 0.22,
+    sheenRoughness: 0.76,
+    sheenColor: new THREE.Color(0x6e4730),
   });
 
   // In-Game Jersey Material (preserves FTY, Green, White, Gold, Red kits)
@@ -1080,18 +1097,24 @@ export function createGhanaianPlayerMesh(
     metalness: 0.08,
   });
 
-  // Pro Moulded Football Boots (Clean White/Pearl for user squad like Reference Image 1, Dark/Gold for rival)
+  // Pro Moulded Two-Tone Football Boots (Vibrant Coral-Orange for user squad, Sleek Obsidian/Gold for rival)
   const bootUpperMat = new THREE.MeshPhysicalMaterial({
-    color: isUserTeam ? 0xf5f5f4 : 0x1c1917,
-    roughness: 0.32,
+    color: isUserTeam ? 0xff6b2b : 0x1e293b,
+    roughness: 0.28,
+    metalness: 0.06,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.20,
+  });
+  const bootHeelMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1c1917,
+    roughness: 0.36,
     metalness: 0.08,
-    clearcoat: 0.48,
-    clearcoatRoughness: 0.24,
+    clearcoat: 0.35,
   });
   const bootStripeMat = new THREE.MeshStandardMaterial({
     color: isUserTeam ? 0x1c1917 : 0xf5c445,
-    roughness: 0.38,
-    metalness: 0.22,
+    roughness: 0.36,
+    metalness: 0.20,
   });
 
   // Padded Black Goalkeeper Gloves (matching Reference Image 3)
@@ -1200,9 +1223,9 @@ export function createGhanaianPlayerMesh(
   tankCollarGroup.visible = false;
   spineGroup.add(tankCollarGroup);
 
-  // 4. Proportioned Adult Human Neck & Head Group (true 1:7.2 adult human head-to-body ratio)
+  // 4. Expressive Pixar-Proportioned Neck & Head Group (~1:5.8 stylized animated head-to-body ratio)
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 0.566, 0.004);
+  headGroup.position.set(0, 0.578, 0.004);
 
   // Sculpted Athletic Human Neck bridging collar smoothly into mandible & clavicle
   const neckMesh = new THREE.Mesh(
@@ -1213,13 +1236,13 @@ export function createGhanaianPlayerMesh(
   neckMesh.castShadow = true;
   headGroup.add(neckMesh);
 
-  // Cranial Center scaled to realistic adult human ratio (0.96)
+  // Cranial Center scaled to expressive Pixar animated ratio (1.12)
   const skullCenter = new THREE.Group();
-  skullCenter.position.set(0, 0.112, -0.004);
-  skullCenter.scale.setScalar(0.96);
+  skullCenter.position.set(0, 0.122, -0.004);
+  skullCenter.scale.setScalar(1.12);
   headGroup.add(skullCenter);
 
-  // Single Seamless Sculpted Adult Human Head
+  // Single Seamless Sculpted Human Head
   const headMesh = new THREE.Mesh(
     getSculptedHumanHeadGeometry(hasDiamondGrillz),
     headFaceMat
@@ -1228,11 +1251,11 @@ export function createGhanaianPlayerMesh(
   headMesh.receiveShadow = true;
   skullCenter.add(headMesh);
 
-  // Realistic Adult Human Eyeballs + Rotating Upper Eyelids + Lower Lid Rims
-  const eyeballGeo = new THREE.SphereGeometry(0.0136, 28, 22);
+  // Expressive Pixar Eyeballs + Rotating Upper Eyelids + 3D Sculpted Eyebrows
+  const eyeballGeo = new THREE.SphereGeometry(0.0178, 28, 22);
   eyeballGeo.rotateY(Math.PI / 2); // aligns texture center forward toward -Z
   const upperLidGeo = new THREE.SphereGeometry(
-    0.0145,
+    0.0188,
     24,
     12,
     0,
@@ -1241,7 +1264,7 @@ export function createGhanaianPlayerMesh(
     Math.PI * 0.48
   );
   const lowerLidGeo = new THREE.SphereGeometry(
-    0.0143,
+    0.0185,
     24,
     10,
     0,
@@ -1249,7 +1272,13 @@ export function createGhanaianPlayerMesh(
     Math.PI * 0.66,
     Math.PI * 0.34
   );
-  const lashArcGeo = new THREE.TorusGeometry(0.0144, 0.0011, 6, 18, Math.PI * 0.9);
+  const lashArcGeo = new THREE.TorusGeometry(0.0187, 0.0012, 6, 18, Math.PI * 0.9);
+  const browMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1c100a,
+    roughness: 0.72,
+    sheen: 0.18,
+    sheenColor: 0x5c3824,
+  });
 
   const eyeRigRefs: {
     eye: THREE.Mesh;
@@ -1258,14 +1287,14 @@ export function createGhanaianPlayerMesh(
 
   [-1, 1].forEach((side) => {
     const eyeSocketGroup = new THREE.Group();
-    eyeSocketGroup.position.set(side * 0.030, 0.0115, -0.0992);
+    eyeSocketGroup.position.set(side * 0.031, 0.013, -0.0985);
 
     const eyeMesh = new THREE.Mesh(eyeballGeo, eyeMat);
     eyeSocketGroup.add(eyeMesh);
 
     // Upper eyelid pivots around X (+X lifts lid open, -X lowers lid closed for natural human blink)
     const upperLid = new THREE.Mesh(upperLidGeo, eyelidMat);
-    upperLid.rotation.x = 0.16;
+    upperLid.rotation.x = 0.18;
     const lashRim = new THREE.Mesh(lashArcGeo, lashRimMat);
     lashRim.rotation.x = Math.PI / 2;
     lashRim.rotation.z = Math.PI * 0.05;
@@ -1279,6 +1308,19 @@ export function createGhanaianPlayerMesh(
 
     skullCenter.add(eyeSocketGroup);
     eyeRigRefs.push({ eye: eyeMesh, upperLid });
+
+    // Expressive 3D sculpted arched eyebrow
+    const browCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.013, 0.036, -0.106),
+      new THREE.Vector3(side * 0.031, 0.041, -0.105),
+      new THREE.Vector3(side * 0.049, 0.035, -0.098),
+    ]);
+    const browMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(browCurve, 10, 0.0044, 8, false),
+      browMat
+    );
+    browMesh.scale.set(1.0, 0.78, 0.72);
+    skullCenter.add(browMesh);
   });
 
   const leftEye = eyeRigRefs[0].eye;
@@ -1645,15 +1687,18 @@ export function createGhanaianPlayerMesh(
     forearm.castShadow = true;
     elbowGroup.add(forearm);
 
-    const wristBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.031, 0.030, 0.018, 16),
-      new THREE.MeshStandardMaterial({
-        color: isKeeper ? 0x111111 : 0xfafaf9,
-        roughness: 0.45,
-      })
-    );
-    wristBand.position.y = -0.214;
-    elbowGroup.add(wristBand);
+    // Crisp white athletic wrist tape on left wrist (like reference) or keeper wrist wrap
+    if (isKeeper || side < 0) {
+      const wristBand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0315, 0.0305, 0.022, 16),
+        new THREE.MeshStandardMaterial({
+          color: isKeeper ? 0x111111 : 0xfafaf9,
+          roughness: 0.45,
+        })
+      );
+      wristBand.position.y = -0.214;
+      elbowGroup.add(wristBand);
+    }
 
     // Sculpted 5-Finger Human Hand matched to solid forearm/wrist
     const handGroup = new THREE.Group();
@@ -1768,10 +1813,18 @@ export function createGhanaianPlayerMesh(
 
     const ankleCollar = new THREE.Mesh(
       new THREE.CylinderGeometry(0.038, 0.042, 0.034, 18),
-      bootUpperMat
+      bootHeelMat
     );
     ankleCollar.position.set(0, 0.024, 0.028);
     shoeGroup.add(ankleCollar);
+
+    const heelCounter = new THREE.Mesh(
+      new THREE.SphereGeometry(0.044, 18, 14),
+      bootHeelMat
+    );
+    heelCounter.scale.set(0.92, 0.72, 1.15);
+    heelCounter.position.set(0, 0.006, 0.082);
+    shoeGroup.add(heelCounter);
 
     const bootBody = new THREE.Mesh(getSculptedBootGeometry(), bootUpperMat);
     bootBody.castShadow = true;
