@@ -56,10 +56,10 @@ export interface PlayerAppearanceOptions {
 }
 
 type FaceShape =
-  | 'oval_hero'
-  | 'chiseled_striker'
-  | 'broad_keeper'
-  | 'youthful_round';
+  | 'chubby_cute'
+  | 'round_cheerful'
+  | 'oval_kid'
+  | 'sporty_kid';
 
 interface CharacterDiversityProfile {
   faceShape: FaceShape;
@@ -78,26 +78,26 @@ function getDiversityProfile(
   const n = Math.abs(playerNumber);
   if (isKeeper) {
     return {
-      faceShape: 'broad_keeper',
-      heightScale: 1.04,
-      buildScaleX: 1.04,
-      buildScaleZ: 1.03,
+      faceShape: 'round_cheerful',
+      heightScale: 0.83,
+      buildScaleX: 0.88,
+      buildScaleZ: 0.88,
       irisVariant: n % 3,
       browTilt: -0.02,
       hasFreckles: false,
     };
   }
   const shapes: FaceShape[] = [
-    'oval_hero',
-    'chiseled_striker',
-    'youthful_round',
-    'broad_keeper',
+    'chubby_cute',
+    'round_cheerful',
+    'oval_kid',
+    'sporty_kid',
   ];
   const builds: [number, number, number][] = [
-    [1.0, 1.0, 1.0],     // Balanced striker
-    [0.97, 0.95, 0.96],  // Agile winger
-    [1.02, 1.05, 1.04],  // Powerful defender
-    [0.99, 0.98, 0.99],  // Playmaker
+    [0.79, 0.84, 0.84], // Balanced kid striker
+    [0.76, 0.82, 0.82], // Quick agile winger kid
+    [0.82, 0.88, 0.87], // Sturdy defender kid
+    [0.78, 0.85, 0.85], // Playmaker kid
   ];
   const [heightScale, buildScaleX, buildScaleZ] = builds[n % builds.length];
   return {
@@ -111,8 +111,8 @@ function getDiversityProfile(
   };
 }
 
-// --- Cached Stylized 3D Geometries ---
-const headGeoCache = new Map<string, THREE.BufferGeometry>();
+// --- Cached Stylized 3D Kid Geometries ---
+const headGeoCache = new Map<FaceShape, THREE.BufferGeometry>();
 let cachedNeckGeo: THREE.BufferGeometry | null = null;
 let cachedEarLeftGeo: THREE.BufferGeometry | null = null;
 let cachedEarRightGeo: THREE.BufferGeometry | null = null;
@@ -125,15 +125,16 @@ let cachedThighShortsGeo: THREE.BufferGeometry | null = null;
 let cachedLowerThighGeo: THREE.BufferGeometry | null = null;
 let cachedCalfSockGeo: THREE.BufferGeometry | null = null;
 let cachedBootGeo: THREE.BufferGeometry | null = null;
+let cachedBootSoleBandGeo: THREE.BufferGeometry | null = null;
 let cachedCurlCropGeo: THREE.BufferGeometry | null = null;
 let cachedHighTopCurlGeo: THREE.BufferGeometry | null = null;
+let cachedBangsHairGeo: THREE.BufferGeometry | null = null;
 
-function getStylizedHeadGeometry(
-  faceShape: FaceShape,
-  hasGrin: boolean
-): THREE.BufferGeometry {
-  const key = `${faceShape}_${hasGrin ? 'grin' : 'smile'}`;
-  const cached = headGeoCache.get(key);
+/**
+ * Chubby-cheeked round-oval stylized kid head geometry (u=0.5 front -Z).
+ */
+function getStylizedHeadGeometry(faceShape: FaceShape): THREE.BufferGeometry {
+  const cached = headGeoCache.get(faceShape);
   if (cached) return cached;
 
   const r = 0.126;
@@ -141,21 +142,19 @@ function getStylizedHeadGeometry(
   geo.rotateY(Math.PI / 2);
 
   const widthMult =
-    faceShape === 'broad_keeper'
-      ? 0.91
-      : faceShape === 'chiseled_striker'
-      ? 0.84
-      : faceShape === 'youthful_round'
-      ? 0.90
-      : 0.87;
-  const jawTaperAmt =
-    faceShape === 'chiseled_striker'
-      ? 0.34
-      : faceShape === 'broad_keeper'
-      ? 0.24
-      : faceShape === 'youthful_round'
-      ? 0.27
-      : 0.30;
+    faceShape === 'round_cheerful'
+      ? 1.07
+      : faceShape === 'chubby_cute'
+      ? 1.05
+      : faceShape === 'sporty_kid'
+      ? 1.02
+      : 1.03;
+  const cheekPuff =
+    faceShape === 'chubby_cute'
+      ? 0.0125
+      : faceShape === 'round_cheerful'
+      ? 0.0115
+      : 0.0085;
 
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -163,105 +162,49 @@ function getStylizedHeadGeometry(
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    y *= 1.08;
+    // Cute rounded kid head envelope
+    y *= 0.96;
     x *= widthMult;
-    z *= 0.94;
+    z *= 0.98;
 
-    if (y > 0.01) {
-      const ht = THREE.MathUtils.clamp((y - 0.01) / (r * 1.08), 0, 1);
-      x *= 1.0 - 0.06 * ht;
+    // Soft plump lower cheeks around y = -0.024, |x| = 0.075
+    if (y < 0.015) {
+      const cheekX = (Math.abs(x) - 0.072) / 0.046;
+      const cheekY = (y + 0.024) / 0.040;
+      const cheekWeight = Math.exp(-(cheekX * cheekX + cheekY * cheekY));
+      x += Math.sign(x || 1) * cheekWeight * cheekPuff;
       if (z < 0) {
-        z += Math.pow(ht, 1.32) * 0.016;
-      } else {
-        z += Math.sin(ht * Math.PI) * 0.005;
+        z -= cheekWeight * cheekPuff * 0.72;
       }
-    } else {
-      const t = THREE.MathUtils.clamp((-y + 0.01) / (r * 1.08), 0, 1);
-      const cheekHighlight = Math.exp(-Math.pow((t - 0.24) / 0.16, 2)) * 0.062;
-      const gonialCorner =
-        z > -0.05 && z < 0.025
-          ? Math.exp(-Math.pow((t - 0.58) / 0.16, 2)) *
-            (faceShape === 'broad_keeper' ? 0.068 : 0.054)
-          : 0;
-      const jawTaper =
-        1.0 - jawTaperAmt * Math.pow(t, 1.44) + cheekHighlight + gonialCorner;
-      x *= jawTaper;
 
+      // Baby-soft rounded chin taper
+      const chinT = THREE.MathUtils.clamp((-y - 0.025) / 0.095, 0, 1);
+      x *= 1.0 - 0.14 * Math.pow(chinT, 1.5);
       if (z < 0) {
-        const chinProj = Math.exp(-Math.pow((t - 0.78) / 0.14, 2)) * 0.0145;
-        z = z * (0.96 - 0.18 * Math.pow(t, 1.45)) - chinProj;
-      } else {
-        z *= 1.0 - 0.34 * t;
+        z *= 1.0 - 0.08 * Math.pow(chinT, 1.6);
       }
     }
 
-    // Facial landmarks on front face (-Z)
-    if (z < -0.022) {
-      const browDistY = (y - 0.026) / 0.016;
-      const browWidthFactor = Math.exp(-Math.pow(x / 0.054, 2));
-      z -= Math.exp(-browDistY * browDistY) * browWidthFactor * 0.0085;
-
-      // Expressive open orbital sockets so big 3D eyeballs sit proudly forward
-      const eyeSideX = (Math.abs(x) - 0.032) / 0.022;
-      const eyeDistY = (y - 0.014) / 0.0175;
-      z += Math.exp(-(eyeSideX * eyeSideX + eyeDistY * eyeDistY)) * 0.0145;
-
-      // Soft rounded stylized Pixar nose
-      const noseX = x / 0.0145;
-      const noseBridgeY = THREE.MathUtils.clamp((y + 0.023) / 0.040, 0, 1);
-      const bridgeProfile =
-        y > -0.028 && y < 0.024
-          ? Math.pow(Math.sin(noseBridgeY * Math.PI * 0.68), 0.88) * 0.0245
-          : 0;
-      const noseCenter = Math.exp(-noseX * noseX) * bridgeProfile;
-
-      const nostrilX = (Math.abs(x) - 0.0145) / 0.0076;
-      const nostrilY = (y + 0.020) / 0.0076;
-      const nostrilFlare =
-        Math.exp(-(nostrilX * nostrilX + nostrilY * nostrilY)) * 0.0075;
-      z -= noseCenter + nostrilFlare;
-
-      // Recessed 3D smile pocket & sculpted lips
-      const upperLipX = x / (hasGrin ? 0.031 : 0.029);
-      const upperLipY = (y + 0.0425) / 0.0062;
-      const upperLipCrest =
-        Math.exp(-(upperLipX * upperLipX + upperLipY * upperLipY)) * 0.0085;
-
-      const partX = x / (hasGrin ? 0.029 : 0.027);
-      const partY = (y + 0.0485) / 0.0056;
-      const lipPart = Math.exp(-(partX * partX + partY * partY)) * 0.0105;
-
-      const lowerLipX = x / (hasGrin ? 0.028 : 0.026);
-      const lowerLipY = (y + 0.0560) / 0.0075;
-      const lowerLipCushion =
-        Math.exp(-(lowerLipX * lowerLipX + lowerLipY * lowerLipY)) * 0.0092;
-
-      z -= upperLipCrest + lowerLipCushion - lipPart;
+    // Gentle flat orbital landing zones for huge glossy kid eyes (no sharp brow overhang)
+    if (z < -0.03) {
+      const eyeSideX = (Math.abs(x) - 0.044) / 0.026;
+      const eyeDistY = (y - 0.006) / 0.025;
+      const orbitFlat = Math.exp(-(eyeSideX * eyeSideX + eyeDistY * eyeDistY));
+      z += orbitFlat * 0.0085;
     }
 
     pos.setXYZ(i, x, y, z);
   }
 
   geo.computeVertexNormals();
-  headGeoCache.set(key, geo);
+  headGeoCache.set(faceShape, geo);
   return geo;
 }
 
 function getStylizedNeckGeometry(): THREE.BufferGeometry {
   if (cachedNeckGeo) return cachedNeckGeo;
-  const h = 0.148;
-  const geo = new THREE.CylinderGeometry(0.048, 0.062, h, 26, 12, false);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const t = THREE.MathUtils.clamp((y + h / 2) / h, 0, 1);
-    if (t < 0.45) {
-      x *= 1.0 + Math.pow((0.45 - t) / 0.45, 1.4) * 0.18;
-    }
-    pos.setXYZ(i, x, y, z);
-  }
+  const h = 0.096;
+  const geo = new THREE.CylinderGeometry(0.056, 0.068, h, 24, 8, false);
   geo.computeVertexNormals();
   cachedNeckGeo = geo;
   return geo;
@@ -271,25 +214,20 @@ function getStylizedEarGeometry(side: number): THREE.BufferGeometry {
   if (side < 0 && cachedEarLeftGeo) return cachedEarLeftGeo;
   if (side > 0 && cachedEarRightGeo) return cachedEarRightGeo;
 
-  const geo = new THREE.SphereGeometry(0.034, 24, 18);
+  const geo = new THREE.SphereGeometry(0.033, 22, 18);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
-    y *= 1.12;
-    z *= 0.68;
-    const lobeT = THREE.MathUtils.clamp((y + 0.032) / 0.064, 0, 1);
-    z += (lobeT - 0.45) * 0.005;
-    if (lobeT < 0.3) z *= 0.80 + lobeT * 0.65;
-
+    y *= 1.06;
+    z *= 0.78;
     if (side * x > 0) {
-      const radial = Math.hypot(y * 0.85, (z + 0.002) * 1.15) / 0.025;
-      const conchaPit = Math.exp(-Math.pow(radial / 0.52, 2)) * 0.0065;
-      const helixRim = Math.exp(-Math.pow((radial - 0.86) / 0.22, 2)) * 0.0028;
-      x = x * 0.36 - side * (conchaPit - helixRim);
+      const radial = Math.hypot(y * 0.9, (z + 0.002) * 1.1) / 0.026;
+      const conchaPit = Math.exp(-Math.pow(radial / 0.52, 2)) * 0.0052;
+      x = x * 0.44 - side * conchaPit;
     } else {
-      x *= 0.22;
+      x *= 0.28;
     }
     pos.setXYZ(i, x, y, z);
   }
@@ -301,23 +239,18 @@ function getStylizedEarGeometry(side: number): THREE.BufferGeometry {
 
 function getStylizedBareUpperArmGeometry(): THREE.BufferGeometry {
   if (cachedBareUpperArmGeo) return cachedBareUpperArmGeo;
-  const height = 0.242;
+  const height = 0.20;
   const halfH = height / 2;
-  const geo = new THREE.CylinderGeometry(0.052, 0.042, height, 26, 16, false);
+  const geo = new THREE.CylinderGeometry(0.049, 0.042, height, 24, 12, false);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     const y = pos.getY(i);
     let z = pos.getZ(i);
     const t = THREE.MathUtils.clamp((y + halfH) / height, 0, 1);
-    const deltoidCap =
-      t > 0.72 ? Math.sin(((t - 0.72) / 0.28) * Math.PI) * 0.08 : 0;
-    const bicepCurve =
-      t > 0.16 && t < 0.72
-        ? Math.sin(((t - 0.16) / 0.56) * Math.PI) * 0.08
-        : 0;
-    x *= 0.96 + deltoidCap + bicepCurve * 0.55;
-    z *= 0.99 + deltoidCap * 0.75 + bicepCurve;
+    const softRound = Math.sin(t * Math.PI) * 0.06;
+    x *= 1.0 + softRound;
+    z *= 1.0 + softRound;
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -327,9 +260,9 @@ function getStylizedBareUpperArmGeometry(): THREE.BufferGeometry {
 
 function getStylizedSleeveGeometry(): THREE.BufferGeometry {
   if (cachedSleeveGeo) return cachedSleeveGeo;
-  const height = 0.146;
+  const height = 0.13;
   const halfH = height / 2;
-  const geo = new THREE.CylinderGeometry(0.058, 0.056, height, 28, 16, false);
+  const geo = new THREE.CylinderGeometry(0.056, 0.056, height, 26, 12, false);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
@@ -342,11 +275,11 @@ function getStylizedSleeveGeometry(): THREE.BufferGeometry {
       const dome = Math.cos(cap * Math.PI * 0.36);
       x *= 0.82 + 0.18 * dome;
       z *= 0.82 + 0.18 * dome;
-      y += (1 - rad / 0.060) * 0.015;
+      y += (1 - rad / 0.058) * 0.012;
     }
-    const clothDrape = Math.sin(t * Math.PI) * 0.04;
-    x *= 1.0 + clothDrape;
-    z *= 1.0 + clothDrape;
+    const drape = Math.sin(t * Math.PI) * 0.05;
+    x *= 1.0 + drape;
+    z *= 1.0 + drape;
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -356,18 +289,18 @@ function getStylizedSleeveGeometry(): THREE.BufferGeometry {
 
 function getStylizedForearmGeometry(): THREE.BufferGeometry {
   if (cachedForearmGeo) return cachedForearmGeo;
-  const height = 0.22;
+  const height = 0.18;
   const halfH = height / 2;
-  const geo = new THREE.CylinderGeometry(0.042, 0.0295, height, 24, 16, false);
+  const geo = new THREE.CylinderGeometry(0.042, 0.034, height, 22, 12, false);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     const y = pos.getY(i);
     let z = pos.getZ(i);
     const t = THREE.MathUtils.clamp((y + halfH) / height, 0, 1);
-    const muscleSwell = Math.sin(Math.pow(t, 0.72) * Math.PI);
-    x *= 0.96 + 0.14 * muscleSwell;
-    z *= 0.99 + 0.11 * muscleSwell;
+    const swell = Math.sin(t * Math.PI) * 0.06;
+    x *= 1.0 + swell;
+    z *= 1.0 + swell;
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -376,14 +309,13 @@ function getStylizedForearmGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * Preserves exact jersey UV layout (u=0.5 front -Z, u=0/1 back +Z) while fitting the
- * stylized athletic torso cleanly.
+ * Compact rounded kid jersey torso preserving exact kit UV layout (u=0.5 front -Z).
  */
 function getStylizedTorsoGeometry(): THREE.BufferGeometry {
   if (cachedTorsoGeo) return cachedTorsoGeo;
-  const height = 0.52;
+  const height = 0.44;
   const halfH = height / 2;
-  const geo = new THREE.CylinderGeometry(1, 1, height, 56, 36, false);
+  const geo = new THREE.CylinderGeometry(1, 1, height, 52, 32, false);
   geo.rotateY(Math.PI / 2);
 
   const pos = geo.attributes.position;
@@ -398,12 +330,20 @@ function getStylizedTorsoGeometry(): THREE.BufferGeometry {
     if (radialDist < 0.999) {
       if (t > 0.5) {
         const capRatio = radialDist;
-        const shoulderW = 0.066 + capRatio * 0.020;
-        const shoulderD = 0.062 + capRatio * 0.016;
-        pos.setXYZ(i, px * shoulderW, py + (1 - capRatio) * 0.018, pz * shoulderD);
+        pos.setXYZ(
+          i,
+          px * (0.068 + capRatio * 0.022),
+          py + (1 - capRatio) * 0.014,
+          pz * (0.064 + capRatio * 0.018)
+        );
       } else {
         const capRatio = radialDist;
-        pos.setXYZ(i, px * 0.156 * capRatio, py + (1 - capRatio) * 0.012, pz * 0.106 * capRatio);
+        pos.setXYZ(
+          i,
+          px * 0.162 * capRatio,
+          py + (1 - capRatio) * 0.010,
+          pz * 0.118 * capRatio
+        );
       }
       continue;
     }
@@ -411,59 +351,36 @@ function getStylizedTorsoGeometry(): THREE.BufferGeometry {
     const nx = px / (radialDist || 1);
     const nz = pz / (radialDist || 1);
 
-    let width = 0.156;
-    if (t < 0.28) {
-      width = 0.156 - 0.012 * Math.sin((t / 0.28) * (Math.PI / 2));
-    } else if (t < 0.78) {
-      width = 0.144 + 0.040 * Math.pow(Math.sin(((t - 0.28) / 0.50) * (Math.PI / 2)), 0.88);
-    } else {
-      width = 0.184 - 0.118 * Math.pow((t - 0.78) / 0.22, 1.50);
-    }
-
-    let depthFront = 0.106;
-    let depthBack = 0.100;
-    if (t < 0.30) {
-      const s = t / 0.30;
-      depthFront = 0.108 - 0.008 * Math.sin(s * (Math.PI / 2));
-      depthBack = 0.102 - 0.006 * Math.sin(s * (Math.PI / 2));
+    // Cute compact rounded kid torso
+    let width = 0.162;
+    if (t < 0.35) {
+      width = 0.162 + 0.008 * Math.sin((t / 0.35) * Math.PI);
     } else if (t < 0.80) {
-      const chestCurve = Math.sin(((t - 0.30) / 0.50) * Math.PI);
-      depthFront = 0.100 + 0.024 * chestCurve;
-      depthBack = 0.096 + 0.018 * chestCurve;
+      width = 0.160 + 0.018 * Math.sin(((t - 0.35) / 0.45) * (Math.PI / 2));
     } else {
-      const s = (t - 0.80) / 0.20;
-      depthFront = 0.102 * (1 - 0.34 * Math.pow(s, 1.4));
-      depthBack = 0.096 * (1 - 0.32 * Math.pow(s, 1.4));
+      width = 0.178 - 0.106 * Math.pow((t - 0.80) / 0.20, 1.45);
     }
 
-    let pecSculpt = 0;
-    if (nz < -0.15 && t > 0.48 && t < 0.84) {
-      const vt = (t - 0.48) / 0.36;
-      pecSculpt =
-        0.010 *
-        Math.sin(vt * Math.PI) *
-        Math.sin(Math.min(1, Math.abs(nx) * 1.45) * Math.PI) *
-        Math.abs(nz);
-    }
-
-    let hemRound = 1.0;
-    if (t < 0.045) {
-      hemRound = 0.96 + 0.04 * Math.sin((t / 0.045) * (Math.PI / 2));
+    let depthFront = 0.118;
+    let depthBack = 0.112;
+    if (t < 0.78) {
+      const belly = Math.sin((t / 0.78) * Math.PI);
+      depthFront = 0.116 + 0.016 * belly;
+      depthBack = 0.110 + 0.012 * belly;
+    } else {
+      const s = (t - 0.78) / 0.22;
+      depthFront = 0.116 * (1 - 0.36 * Math.pow(s, 1.4));
+      depthBack = 0.110 * (1 - 0.34 * Math.pow(s, 1.4));
     }
 
     let yAdjust = py;
-    if (t > 0.78) {
-      const st = (t - 0.78) / 0.22;
-      yAdjust -= Math.pow(Math.abs(nx), 1.35) * st * 0.036;
+    if (t > 0.80) {
+      const st = (t - 0.80) / 0.20;
+      yAdjust -= Math.pow(Math.abs(nx), 1.35) * st * 0.028;
     }
 
     const baseD = nz < 0 ? depthFront : depthBack;
-    pos.setXYZ(
-      i,
-      nx * width * hemRound,
-      yAdjust,
-      nz * (baseD + pecSculpt) * hemRound
-    );
+    pos.setXYZ(i, nx * width, yAdjust, nz * baseD);
   }
   geo.computeVertexNormals();
   cachedTorsoGeo = geo;
@@ -472,17 +389,17 @@ function getStylizedTorsoGeometry(): THREE.BufferGeometry {
 
 function getStylizedPelvisShortsGeometry(): THREE.BufferGeometry {
   if (cachedPelvisGeo) return cachedPelvisGeo;
-  const h = 0.148;
+  const h = 0.142;
   const halfH = h / 2;
-  const geo = new THREE.CylinderGeometry(0.156, 0.166, h, 36, 12, false);
+  const geo = new THREE.CylinderGeometry(0.162, 0.172, h, 34, 10, false);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     const y = pos.getY(i);
     let z = pos.getZ(i);
     const t = THREE.MathUtils.clamp((y + halfH) / h, 0, 1);
-    x *= 1.0 + 0.045 * Math.sin(t * Math.PI);
-    z *= z > 0 ? 0.76 + 0.08 * Math.sin(t * Math.PI) : 0.69;
+    x *= 1.0 + 0.04 * Math.sin(t * Math.PI);
+    z *= z > 0 ? 0.78 + 0.07 * Math.sin(t * Math.PI) : 0.72;
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -492,9 +409,9 @@ function getStylizedPelvisShortsGeometry(): THREE.BufferGeometry {
 
 function getStylizedThighShortsGeometry(): THREE.BufferGeometry {
   if (cachedThighShortsGeo) return cachedThighShortsGeo;
-  const height = 0.228;
+  const height = 0.214;
   const halfH = height / 2;
-  const geo = new THREE.CylinderGeometry(0.078, 0.089, height, 30, 18, false);
+  const geo = new THREE.CylinderGeometry(0.080, 0.094, height, 28, 16, false);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
@@ -506,12 +423,8 @@ function getStylizedThighShortsGeometry(): THREE.BufferGeometry {
       const dome = Math.cos(ht * Math.PI * 0.35);
       x *= 0.85 + 0.15 * dome;
       z *= 0.85 + 0.15 * dome;
-      y += Math.sin(ht * Math.PI * 0.5) * 0.012;
+      y += Math.sin(ht * Math.PI * 0.5) * 0.010;
     }
-    const quadCurve = Math.sin(t * Math.PI) * 0.006;
-    if (z < 0) z -= quadCurve;
-    else z += quadCurve * 0.6;
-    z *= 0.99;
     if (t < 0.07) {
       const hemScale = 0.96 + 0.04 * Math.sin((t / 0.07) * (Math.PI / 2));
       x *= hemScale;
@@ -526,18 +439,18 @@ function getStylizedThighShortsGeometry(): THREE.BufferGeometry {
 
 function getStylizedLowerThighGeometry(): THREE.BufferGeometry {
   if (cachedLowerThighGeo) return cachedLowerThighGeo;
-  const height = 0.218;
+  const height = 0.20;
   const halfH = height / 2;
-  const geo = new THREE.CylinderGeometry(0.070, 0.053, height, 26, 14, false);
+  const geo = new THREE.CylinderGeometry(0.068, 0.056, height, 24, 12, false);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     const y = pos.getY(i);
     let z = pos.getZ(i);
     const t = THREE.MathUtils.clamp((y + halfH) / height, 0, 1);
-    const quadSwell = Math.sin(t * Math.PI) * 0.0068;
-    if (z < 0) z -= quadSwell;
-    x *= 0.97 + 0.05 * Math.sin(t * Math.PI);
+    const swell = Math.sin(t * Math.PI) * 0.04;
+    x *= 1.0 + swell;
+    z *= 1.0 + swell;
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -545,32 +458,35 @@ function getStylizedLowerThighGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
+/**
+ * Kid-proportioned continuous LatheGeometry sock spanning ankle (y=-0.372) up to knee cuff (y=-0.024).
+ */
 function getStylizedCalfSockGeometry(): THREE.BufferGeometry {
   if (cachedCalfSockGeo) return cachedCalfSockGeo;
   const pts: THREE.Vector2[] = [];
-  const steps = 28;
-  const yMin = -0.392;
-  const yMax = -0.028;
+  const steps = 26;
+  const yMin = -0.372;
+  const yMax = -0.024;
 
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
-    let r = 0.036;
+    let r = 0.042;
     let y = yMin + t * (yMax - yMin);
     if (t < 0.86) {
-      r = 0.0365 + 0.019 * Math.pow(t / 0.86, 0.70);
+      r = 0.042 + 0.017 * Math.pow(t / 0.86, 0.72);
     } else if (t < 0.90) {
-      r = 0.0555 + 0.003 * Math.sin(((t - 0.86) / 0.04) * Math.PI * 0.5);
+      r = 0.059 + 0.003 * Math.sin(((t - 0.86) / 0.04) * Math.PI * 0.5);
     } else if (t < 0.96) {
-      r = 0.0585;
+      r = 0.062;
     } else {
       const lipT = (t - 0.96) / 0.04;
-      r = 0.0585 - 0.008 * lipT;
+      r = 0.062 - 0.008 * lipT;
       y = yMax - lipT * 0.006;
     }
     pts.push(new THREE.Vector2(r, y));
   }
 
-  const geo = new THREE.LatheGeometry(pts, 32);
+  const geo = new THREE.LatheGeometry(pts, 30);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
@@ -579,19 +495,10 @@ function getStylizedCalfSockGeometry(): THREE.BufferGeometry {
     const hT = THREE.MathUtils.clamp((y - yMin) / (yMax - yMin), 0, 1);
     if (hT < 0.87) {
       const calfBell = Math.sin(Math.pow(hT / 0.87, 0.92) * Math.PI);
-      x *= 0.96 + 0.14 * calfBell;
+      x *= 0.98 + 0.10 * calfBell;
       if (z > 0) {
-        z = z * (0.95 + 0.28 * calfBell) + 0.0135 * calfBell;
-      } else {
-        const shinGuard =
-          hT > 0.20 && hT < 0.78 && Math.abs(x) < 0.028
-            ? Math.sin(((hT - 0.20) / 0.58) * Math.PI) * 0.0052
-            : 0;
-        z = z * (0.95 + 0.05 * calfBell) - shinGuard;
+        z = z * (0.98 + 0.16 * calfBell) + 0.008 * calfBell;
       }
-    } else {
-      x *= 0.98;
-      z *= 0.99;
     }
     pos.setXYZ(i, x, y, z);
   }
@@ -600,27 +507,48 @@ function getStylizedCalfSockGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
+/**
+ * Chunky oversized stylized kid football sneaker/cleat (bottom sole at y = -0.049).
+ */
 function getStylizedBootGeometry(): THREE.BufferGeometry {
   if (cachedBootGeo) return cachedBootGeo;
-  const geo = new THREE.SphereGeometry(0.062, 32, 20);
+  const geo = new THREE.SphereGeometry(0.082, 32, 20);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
-    z *= 2.02;
+    z *= 1.88;
     if (y < 0) {
-      y = Math.max(-0.029, y * 0.46);
+      y = Math.max(-0.049, y * 0.60);
     } else {
-      const toeT = THREE.MathUtils.clamp((-z + 0.122) / 0.245, 0, 1);
-      y *= 0.68 * (1 - 0.46 * Math.pow(toeT, 1.28));
+      const toeT = THREE.MathUtils.clamp((-z + 0.15) / 0.30, 0, 1);
+      y *= 0.78 * (1 - 0.34 * Math.pow(toeT, 1.3));
     }
-    const footT = THREE.MathUtils.clamp((-z + 0.122) / 0.245, 0, 1);
-    x *= 0.74 + 0.16 * Math.sin(footT * Math.PI);
+    const footT = THREE.MathUtils.clamp((-z + 0.15) / 0.30, 0, 1);
+    x *= 0.88 + 0.16 * Math.sin(footT * Math.PI);
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
   cachedBootGeo = geo;
+  return geo;
+}
+
+function getStylizedBootSoleBandGeometry(): THREE.BufferGeometry {
+  if (cachedBootSoleBandGeo) return cachedBootSoleBandGeo;
+  const geo = new THREE.CylinderGeometry(0.084, 0.086, 0.022, 30, 1, false);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    const y = pos.getY(i);
+    let z = pos.getZ(i);
+    z *= 1.88;
+    const footT = THREE.MathUtils.clamp((-z + 0.15) / 0.30, 0, 1);
+    x *= 0.88 + 0.16 * Math.sin(footT * Math.PI);
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  cachedBootSoleBandGeo = geo;
   return geo;
 }
 
@@ -629,49 +557,48 @@ function getStylizedCurlCrownGeometry(isHighTop: boolean): THREE.BufferGeometry 
   if (!isHighTop && cachedCurlCropGeo) return cachedCurlCropGeo;
 
   const parts: THREE.BufferGeometry[] = [];
-  const baseGeo = new THREE.SphereGeometry(0.102, 28, 20);
+  const baseGeo = new THREE.SphereGeometry(0.118, 28, 20);
   const pos = baseGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
     if (isHighTop) {
-      x *= 0.88;
-      z *= 0.92;
-      y = y > 0.015 ? 0.015 + Math.pow((y - 0.015) / 0.089, 0.72) * 0.068 : y * 0.62;
-      if (y > 0.064) y = 0.064 + (y - 0.064) * 0.35;
+      x *= 1.03;
+      z *= 0.98;
+      y = y > 0.015 ? 0.015 + Math.pow((y - 0.015) / 0.103, 0.72) * 0.072 : y * 0.62;
     } else {
-      x *= 0.88;
-      y *= 0.64;
-      z *= 0.93;
+      x *= 1.04;
+      y *= 0.68;
+      z *= 0.98;
     }
     pos.setXYZ(i, x, y, z);
   }
   baseGeo.computeVertexNormals();
   parts.push(baseGeo);
 
-  const puffCount = isHighTop ? 80 : 68;
+  const puffCount = isHighTop ? 68 : 56;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < puffCount; i++) {
     const t = (i + 0.5) / puffCount;
-    const phi = Math.acos(1 - t * (isHighTop ? 0.78 : 0.66));
+    const phi = Math.acos(1 - t * (isHighTop ? 0.82 : 0.70));
     const theta = i * goldenAngle;
 
     const sx = Math.sin(phi) * Math.cos(theta);
     const sy = Math.cos(phi);
     const sz = Math.sin(phi) * Math.sin(theta);
 
-    const puffR = (isHighTop ? 0.020 : 0.0185) + ((i * 7) % 5) * 0.0022;
+    const puffR = (isHighTop ? 0.026 : 0.024) + ((i * 7) % 4) * 0.0020;
     const puff = new THREE.SphereGeometry(puffR, 10, 8);
     puff.scale(
-      0.92 + ((i * 3) % 4) * 0.08,
-      0.86 + ((i * 5) % 3) * 0.1,
-      0.92 + ((i * 7) % 4) * 0.08
+      0.95 + ((i * 3) % 3) * 0.08,
+      0.88 + ((i * 5) % 3) * 0.08,
+      0.95 + ((i * 7) % 3) * 0.08
     );
     puff.translate(
-      sx * (isHighTop ? 0.088 : 0.087),
-      sy * (isHighTop ? 0.072 : 0.060) + (isHighTop ? 0.014 : 0.004),
-      sz * (isHighTop ? 0.092 : 0.091)
+      sx * 0.108,
+      sy * (isHighTop ? 0.080 : 0.068) + (isHighTop ? 0.016 : 0.006),
+      sz * 0.106
     );
     parts.push(puff);
   }
@@ -687,9 +614,46 @@ function getStylizedCurlCrownGeometry(isHighTop: boolean): THREE.BufferGeometry 
 }
 
 /**
- * Builds a stylized 3D animated footballer character (~1.83m tall) inspired by modern
- * animated football games, preserving all existing kits, badges, sponsors, numbers,
- * and full skeletal animation compatibility.
+ * Smooth rounded kid hair cap + 5 chunky tapered 3D swept forehead bangs (matching reference).
+ */
+function getStylizedBangsHairGeometry(): THREE.BufferGeometry {
+  if (cachedBangsHairGeo) return cachedBangsHairGeo;
+  const parts: THREE.BufferGeometry[] = [];
+
+  const cap = new THREE.SphereGeometry(0.128, 30, 22);
+  cap.scale(1.04, 0.74, 0.99);
+  cap.translate(0, 0.056, 0.004);
+  parts.push(cap);
+
+  // 5 chunky swept forehead bangs curving cleanly across upper forehead
+  const bangSpecs: [number, number, number, number, number][] = [
+    [-0.072, 0.078, -0.090, 0.026, -0.35],
+    [-0.036, 0.082, -0.108, 0.030, -0.20],
+    [0.002, 0.084, -0.114, 0.032, 0.08],
+    [0.042, 0.080, -0.106, 0.028, 0.24],
+    [0.074, 0.074, -0.086, 0.024, 0.38],
+  ];
+  bangSpecs.forEach(([bx, by, bz, br, rotZ]) => {
+    const bang = new THREE.SphereGeometry(br, 14, 12);
+    bang.scale(0.88, 1.38, 0.72);
+    bang.rotateX(0.32);
+    bang.rotateZ(rotZ);
+    bang.translate(bx, by, bz);
+    parts.push(bang);
+  });
+
+  const merged = mergeGeometries(parts, false) || cap;
+  parts.forEach((p) => {
+    if (p !== merged) p.dispose();
+  });
+  cachedBangsHairGeo = merged;
+  return merged;
+}
+
+/**
+ * Builds a cute stylized 3D animated kid footballer character matching the reference
+ * aesthetic while 100% preserving all existing football kits, badges, sponsors,
+ * numbers, and full skeletal animation rig compatibility.
  */
 export function buildStylizedPlayerMesh(
   preset: JerseyPreset,
@@ -705,18 +669,13 @@ export function buildStylizedPlayerMesh(
   group.add(bodyPoseGroup);
 
   const fallbackHairStyles: HumanHairStyle[] = [
+    'waves_fade',
     'short_curls_fade',
+    'afro_fade',
     'cornrows',
     'dreadlocks',
-    'afro_fade',
-    'waves_fade',
   ];
-  const fallbackFacialHairs: HumanFacialHair[] = [
-    'goatee',
-    'clean',
-    'beard',
-    'mustache',
-  ];
+  const fallbackFacialHairs: HumanFacialHair[] = ['clean'];
 
   const hairStyle: HumanHairStyle =
     options?.hairStyle ||
@@ -736,29 +695,29 @@ export function buildStylizedPlayerMesh(
     diversity.buildScaleZ
   );
 
-  // 1. Silky Subsurface Skin Materials
+  // 1. Ultra-Smooth Matte-Velvet Kid Skin Materials
   const baseSkinColor = new THREE.Color(skinHex);
   const skinMat = new THREE.MeshPhysicalMaterial({
     color: baseSkinColor,
-    roughness: 0.46,
+    roughness: 0.44,
     metalness: 0.0,
-    sheen: 0.44,
+    sheen: 0.38,
     sheenRoughness: 0.52,
-    sheenColor: new THREE.Color(0xffb28a),
-    clearcoat: 0.05,
-    clearcoatRoughness: 0.44,
+    sheenColor: new THREE.Color(0xffc0a0),
+    clearcoat: 0.04,
+    clearcoatRoughness: 0.48,
   });
 
   const tattooSkinMat = hasTattoos
     ? new THREE.MeshPhysicalMaterial({
         map: createStylizedTattooedSkinTexture(skinHex, maxAnisotropy),
-        roughness: 0.48,
+        roughness: 0.46,
         metalness: 0.0,
-        sheen: 0.40,
+        sheen: 0.36,
         sheenRoughness: 0.54,
-        sheenColor: new THREE.Color(0xffb28a),
-        clearcoat: 0.05,
-        clearcoatRoughness: 0.44,
+        sheenColor: new THREE.Color(0xffc0a0),
+        clearcoat: 0.04,
+        clearcoatRoughness: 0.48,
       })
     : skinMat;
 
@@ -778,57 +737,57 @@ export function buildStylizedPlayerMesh(
   const headFaceMat = new THREE.MeshPhysicalMaterial({
     map: faceMaps.map,
     normalMap: faceMaps.normalMap,
-    normalScale: new THREE.Vector2(0.28, 0.28),
+    normalScale: new THREE.Vector2(0.06, 0.06),
     roughnessMap: faceMaps.roughnessMap,
-    roughness: 0.90,
+    roughness: 0.92,
     metalness: 0.0,
-    sheen: 0.44,
+    sheen: 0.38,
     sheenRoughness: 0.52,
-    sheenColor: new THREE.Color(0xffb28a),
-    clearcoat: 0.06,
-    clearcoatRoughness: 0.44,
+    sheenColor: new THREE.Color(0xffc0a0),
+    clearcoat: 0.04,
+    clearcoatRoughness: 0.48,
   });
 
   const warmFlushMat = new THREE.MeshPhysicalMaterial({
-    color: baseSkinColor.clone().lerp(new THREE.Color(0x63291b), 0.16),
-    roughness: 0.50,
+    color: baseSkinColor.clone().lerp(new THREE.Color(0xd96b52), 0.24),
+    roughness: 0.48,
     metalness: 0.0,
     sheen: 0.32,
-    sheenColor: new THREE.Color(0xffa982),
+    sheenColor: new THREE.Color(0xffb49a),
   });
 
   const eyelidMat = new THREE.MeshPhysicalMaterial({
-    color: baseSkinColor.clone().lerp(new THREE.Color(0x2c140a), 0.16),
-    roughness: 0.48,
+    color: baseSkinColor.clone().lerp(new THREE.Color(0x522512), 0.10),
+    roughness: 0.46,
     metalness: 0.0,
     sheen: 0.28,
-    sheenColor: new THREE.Color(0xffb58a),
+    sheenColor: new THREE.Color(0xffc0a0),
   });
   const lashRimMat = new THREE.MeshStandardMaterial({
-    color: 0x140b07,
-    roughness: 0.72,
+    color: 0x1a0e08,
+    roughness: 0.55,
   });
 
   const eyeMat = new THREE.MeshPhysicalMaterial({
     map: createStylizedEyeTexture(diversity.irisVariant, maxAnisotropy),
-    roughness: 0.04,
+    roughness: 0.03,
     metalness: 0.0,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
-    ior: 1.42,
-    envMapIntensity: 1.35,
+    clearcoatRoughness: 0.02,
+    ior: 1.45,
+    envMapIntensity: 1.4,
   });
 
   const hairMaps = createStylizedHairMaps(maxAnisotropy);
   const hairMat = new THREE.MeshPhysicalMaterial({
     map: hairMaps.map,
     normalMap: hairMaps.normalMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughness: 0.78,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.76,
     metalness: 0.01,
-    sheen: 0.22,
-    sheenRoughness: 0.74,
-    sheenColor: new THREE.Color(0x6e4730),
+    sheen: 0.24,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(0x754b32),
   });
 
   // 2. Existing Football Kit Materials (100% Preserved)
@@ -886,13 +845,17 @@ export function buildStylizedPlayerMesh(
     metalness: 0.08,
   });
 
-  // Existing Football Boots (Pearl-White for user squad, Dark-Gold for rival)
+  // Existing Football Boots Palette (Pearl-White for user squad, Dark-Gold for rival)
   const bootUpperMat = new THREE.MeshPhysicalMaterial({
     color: isUserTeam ? 0xf5f5f4 : 0x1c1917,
     roughness: 0.32,
     metalness: 0.08,
     clearcoat: 0.48,
     clearcoatRoughness: 0.24,
+  });
+  const bootSoleBandMat = new THREE.MeshStandardMaterial({
+    color: 0xfafaf9,
+    roughness: 0.48,
   });
   const bootStripeMat = new THREE.MeshStandardMaterial({
     color: isUserTeam ? 0x1c1917 : 0xf5c445,
@@ -909,7 +872,7 @@ export function buildStylizedPlayerMesh(
 
   // 3. Contact Shadow & Ground Ring
   const shadowMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.5, 1.5),
+    new THREE.PlaneGeometry(1.4, 1.4),
     new THREE.MeshBasicMaterial({
       map: shadowTex,
       transparent: true,
@@ -922,7 +885,7 @@ export function buildStylizedPlayerMesh(
   group.add(shadowMesh);
 
   const indicatorRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.54, 0.66, 36),
+    new THREE.RingGeometry(0.50, 0.62, 36),
     new THREE.MeshBasicMaterial({
       color: isUserTeam ? 0xf5d08a : 0xe57373,
       side: THREE.DoubleSide,
@@ -935,7 +898,7 @@ export function buildStylizedPlayerMesh(
   indicatorRing.position.y = 0.03;
   group.add(indicatorRing);
 
-  // 4. Skeletal Pelvis & Spine Hierarchy (Pelvis at y = 0.92m)
+  // 4. Skeletal Pelvis & Spine Hierarchy (Pelvis at y = 0.92m for SceneManager compatibility)
   const pelvisGroup = new THREE.Group();
   pelvisGroup.position.set(0, 0.92, 0);
   bodyPoseGroup.add(pelvisGroup);
@@ -951,7 +914,7 @@ export function buildStylizedPlayerMesh(
   pelvisGroup.add(hips);
 
   const torso = new THREE.Mesh(getStylizedTorsoGeometry(), jerseyMaterial);
-  torso.position.y = 0.248;
+  torso.position.y = 0.215;
   torso.castShadow = true;
   torso.receiveShadow = true;
   spineGroup.add(torso);
@@ -965,22 +928,22 @@ export function buildStylizedPlayerMesh(
   const rastaGreenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5 });
 
   const collarOuter = new THREE.Mesh(
-    new THREE.TorusGeometry(0.073, 0.011, 12, 28),
+    new THREE.TorusGeometry(0.075, 0.011, 12, 28),
     preset.id === 'fty_free_the_youth' ? blackCollarMat : accentTrimMat
   );
   collarOuter.rotation.x = Math.PI / 2 + 0.08;
-  collarOuter.scale.set(1.06, 0.92, 1.0);
-  collarOuter.position.set(0, 0.506, -0.003);
+  collarOuter.scale.set(1.06, 0.94, 1.0);
+  collarOuter.position.set(0, 0.434, -0.003);
   spineGroup.add(collarOuter);
 
   const tankCollarGroup = new THREE.Group();
-  tankCollarGroup.position.set(0, 0.504, -0.004);
+  tankCollarGroup.position.set(0, 0.432, -0.004);
   tankCollarGroup.rotation.x = Math.PI / 2 + 0.08;
-  tankCollarGroup.scale.set(1.08, 0.94, 1.0);
+  tankCollarGroup.scale.set(1.08, 0.96, 1.0);
   [
-    { r: 0.071, t: 0.007, mat: rastaRedMat, zOff: -0.003 },
-    { r: 0.079, t: 0.007, mat: rastaGoldMat, zOff: 0 },
-    { r: 0.087, t: 0.007, mat: rastaGreenMat, zOff: 0.003 },
+    { r: 0.073, t: 0.007, mat: rastaRedMat, zOff: -0.003 },
+    { r: 0.081, t: 0.007, mat: rastaGoldMat, zOff: 0 },
+    { r: 0.089, t: 0.007, mat: rastaGreenMat, zOff: 0.003 },
   ].forEach((band) => {
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(band.r, band.t, 10, 28),
@@ -992,96 +955,117 @@ export function buildStylizedPlayerMesh(
   tankCollarGroup.visible = false;
   spineGroup.add(tankCollarGroup);
 
-  // 5. Expressive Stylized Head, Face, Eyes, Brows, Ears & Hair
+  // 5. Big Adorable Round Kid Head, Sparkling Eyes, Button Nose, Rounded Ears & Hair
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 0.578, 0.004);
+  headGroup.position.set(0, 0.464, 0.004);
 
   const neckMesh = new THREE.Mesh(
     getStylizedNeckGeometry(),
     hasTattoos ? tattooSkinMat : skinMat
   );
-  neckMesh.position.set(0, -0.024, 0.004);
+  neckMesh.position.set(0, -0.012, 0.002);
   neckMesh.castShadow = true;
   headGroup.add(neckMesh);
 
   const skullCenter = new THREE.Group();
-  skullCenter.position.set(0, 0.122, -0.004);
-  skullCenter.scale.setScalar(1.12);
+  skullCenter.position.set(0, 0.215, -0.006);
+  skullCenter.scale.setScalar(1.86);
   headGroup.add(skullCenter);
 
   const headMesh = new THREE.Mesh(
-    getStylizedHeadGeometry(diversity.faceShape, hasDiamondGrillz),
+    getStylizedHeadGeometry(diversity.faceShape),
     headFaceMat
   );
   headMesh.castShadow = true;
   headMesh.receiveShadow = true;
   skullCenter.add(headMesh);
 
-  // Expressive Eyes + Wide-Open Blinking Eyelids + 3D Arched Eyebrows
-  const eyeballGeo = new THREE.SphereGeometry(0.0205, 28, 22);
+  // Tiny Cute 3D Rounded Button Nose
+  const buttonNose = new THREE.Mesh(
+    new THREE.SphereGeometry(0.0125, 16, 12),
+    skinMat
+  );
+  buttonNose.scale.set(1.15, 0.84, 0.78);
+  buttonNose.position.set(0, -0.014, -0.124);
+  buttonNose.castShadow = true;
+  skullCenter.add(buttonNose);
+
+  // Huge Glossy Cute Kid Eyes + Wide-Open Blinking Eyelids + Chunky Rounded Pill Eyebrows
+  const eyeballGeo = new THREE.SphereGeometry(0.0265, 28, 22);
   eyeballGeo.rotateY(Math.PI / 2);
+  eyeballGeo.scale(0.92, 1.08, 0.68);
+
   const upperLidGeo = new THREE.SphereGeometry(
-    0.0214,
+    0.0274,
     24,
     12,
     0,
     Math.PI * 2,
     0,
-    Math.PI * 0.36
+    Math.PI * 0.34
   );
-  upperLidGeo.rotateX(0.24); // keeps eyes bright and wide-open at neutral lidRotX=0.16
-  const lowerLidGeo = new THREE.SphereGeometry(
-    0.0211,
-    24,
-    10,
-    0,
-    Math.PI * 2,
-    Math.PI * 0.72,
-    Math.PI * 0.28
-  );
-  const lashArcGeo = new THREE.TorusGeometry(0.0213, 0.0013, 6, 18, Math.PI * 0.88);
+  upperLidGeo.scale(0.92, 1.08, 0.68);
+  upperLidGeo.rotateX(0.32); // keeps eyes completely wide open at neutral lidRotX=0.16
+
   const browMat = new THREE.MeshPhysicalMaterial({
-    color: 0x1c100a,
+    color: 0x24140c,
     roughness: 0.68,
-    sheen: 0.22,
+    sheen: 0.20,
     sheenColor: 0x5c3824,
   });
 
   const eyeRigRefs: { eye: THREE.Mesh; upperLid: THREE.Mesh }[] = [];
   [-1, 1].forEach((side) => {
     const eyeSocketGroup = new THREE.Group();
-    eyeSocketGroup.position.set(side * 0.032, 0.014, -0.1045);
+    eyeSocketGroup.position.set(side * 0.044, 0.006, -0.106);
 
     const eyeMesh = new THREE.Mesh(eyeballGeo, eyeMat);
     eyeSocketGroup.add(eyeMesh);
 
+    // Crisp dark curved upper lash arc
+    const lashCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-side * 0.022, 0.008, -0.014),
+      new THREE.Vector3(0, 0.025, -0.017),
+      new THREE.Vector3(side * 0.023, 0.005, -0.012),
+    ]);
+    const lashMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(lashCurve, 12, 0.0036, 8, false),
+      lashRimMat
+    );
+    eyeSocketGroup.add(lashMesh);
+
     const upperLid = new THREE.Mesh(upperLidGeo, eyelidMat);
     upperLid.rotation.x = 0.16;
-    const lashRim = new THREE.Mesh(lashArcGeo, lashRimMat);
-    lashRim.rotation.x = Math.PI / 2 - 0.14;
-    lashRim.rotation.z = Math.PI * 0.06;
-    upperLid.add(lashRim);
     eyeSocketGroup.add(upperLid);
-
-    const lowerLid = new THREE.Mesh(lowerLidGeo, eyelidMat);
-    lowerLid.rotation.x = -0.06;
-    eyeSocketGroup.add(lowerLid);
 
     skullCenter.add(eyeSocketGroup);
     eyeRigRefs.push({ eye: eyeMesh, upperLid });
 
-    // Expressive 3D Sculpted Arched Eyebrow
-    const browCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.013, 0.039 + diversity.browTilt * 0.08, -0.111),
-      new THREE.Vector3(side * 0.033, 0.045, -0.109),
-      new THREE.Vector3(side * 0.052, 0.038 - diversity.browTilt * 0.08, -0.100),
-    ]);
+    // Chunky rounded-pill eyebrows arching happily above each eye
+    const p0 = new THREE.Vector3(
+      side * 0.020,
+      0.041 + diversity.browTilt * 0.08,
+      -0.118
+    );
+    const p1 = new THREE.Vector3(side * 0.044, 0.049, -0.114);
+    const p2 = new THREE.Vector3(
+      side * 0.068,
+      0.040 - diversity.browTilt * 0.08,
+      -0.101
+    );
+    const browCurve = new THREE.CatmullRomCurve3([p0, p1, p2]);
     const browMesh = new THREE.Mesh(
-      new THREE.TubeGeometry(browCurve, 12, 0.0054, 8, false),
+      new THREE.TubeGeometry(browCurve, 12, 0.0066, 10, false),
       browMat
     );
-    browMesh.scale.set(1.0, 0.76, 0.72);
     skullCenter.add(browMesh);
+
+    // Rounded pill end-caps on eyebrow
+    [p0, p2].forEach((pt) => {
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.0066, 10, 8), browMat);
+      cap.position.copy(pt);
+      skullCenter.add(cap);
+    });
   });
 
   const leftEye = eyeRigRefs[0].eye;
@@ -1089,11 +1073,11 @@ export function buildStylizedPlayerMesh(
   const leftUpperLid = eyeRigRefs[0].upperLid;
   const rightUpperLid = eyeRigRefs[1].upperLid;
 
-  // Prominent Rounded Stylized Ears
+  // Plump Cute Rounded Kid Ears
   [-1, 1].forEach((side) => {
     const ear = new THREE.Mesh(getStylizedEarGeometry(side), skinMat);
-    ear.position.set(side * 0.105, -0.002, 0.004);
-    ear.rotation.y = -side * 0.36;
+    ear.position.set(side * 0.128, -0.008, 0.002);
+    ear.rotation.y = -side * 0.28;
     ear.castShadow = true;
     skullCenter.add(ear);
 
@@ -1102,48 +1086,12 @@ export function buildStylizedPlayerMesh(
       warmFlushMat
     );
     earConcha.scale.set(0.24, 0.92, 0.56);
-    earConcha.position.set(side * 0.108, -0.002, 0.003);
-    earConcha.rotation.y = -side * 0.36;
+    earConcha.position.set(side * 0.130, -0.008, 0.001);
+    earConcha.rotation.y = -side * 0.28;
     skullCenter.add(earConcha);
   });
 
-  // 3D Ivory Upper Teeth Arch for Open Smile (when not wearing diamond grillz)
-  if (!hasDiamondGrillz) {
-    const teethMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfbfaf7,
-      roughness: 0.18,
-      metalness: 0.0,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.15,
-    });
-    const teethArch = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.025, 0.025, 0.0068, 16, 1, false, Math.PI * 0.72, Math.PI * 0.56),
-      teethMat
-    );
-    teethArch.position.set(0, -0.0472, -0.0915);
-    skullCenter.add(teethArch);
-  }
-
-  // 3D Facial Hair Volume
-  if (facialHair === 'beard') {
-    const chinBeardVol = new THREE.Mesh(
-      new THREE.SphereGeometry(0.058, 22, 16),
-      hairMat
-    );
-    chinBeardVol.scale.set(0.92, 0.42, 0.86);
-    chinBeardVol.position.set(0, -0.101, -0.025);
-    skullCenter.add(chinBeardVol);
-  } else if (facialHair === 'goatee') {
-    const goateeVol = new THREE.Mesh(
-      new THREE.SphereGeometry(0.030, 18, 12),
-      hairMat
-    );
-    goateeVol.scale.set(0.88, 0.44, 0.76);
-    goateeVol.position.set(0, -0.106, -0.052);
-    skullCenter.add(goateeVol);
-  }
-
-  // Sunglasses Option
+  // Sunglasses Option (fitted to cute wide kid eyes)
   if (hasSunglasses) {
     const frameMat = new THREE.MeshPhysicalMaterial({
       color: 0x0b0b0e,
@@ -1161,36 +1109,36 @@ export function buildStylizedPlayerMesh(
       envMapIntensity: 1.85,
     });
     const shadesGroup = new THREE.Group();
-    shadesGroup.position.set(0, 0.012, 0);
+    shadesGroup.position.set(0, 0.007, -0.008);
 
     const bridge = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.0038, 0.016, 6, 10),
+      new THREE.CapsuleGeometry(0.0042, 0.018, 6, 10),
       frameMat
     );
     bridge.rotation.z = Math.PI / 2;
-    bridge.position.set(0, 0.004, -0.1285);
+    bridge.position.set(0, 0.004, -0.128);
     shadesGroup.add(bridge);
 
     const browBar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.114, 0.0052, 0.006),
+      new THREE.BoxGeometry(0.144, 0.0056, 0.006),
       frameMat
     );
-    browBar.position.set(0, 0.0145, -0.1245);
+    browBar.position.set(0, 0.018, -0.124);
     shadesGroup.add(browBar);
 
     [-1, 1].forEach((side) => {
       const lensAssembly = new THREE.Group();
-      lensAssembly.position.set(side * 0.0325, 0.0005, -0.1225);
-      lensAssembly.rotation.y = -side * 0.13;
+      lensAssembly.position.set(side * 0.044, 0.001, -0.122);
+      lensAssembly.rotation.y = -side * 0.14;
 
       const outerRim = new THREE.Mesh(
-        new THREE.BoxGeometry(0.050, 0.032, 0.0056),
+        new THREE.BoxGeometry(0.062, 0.042, 0.0058),
         frameMat
       );
       lensAssembly.add(outerRim);
 
       const darkLens = new THREE.Mesh(
-        new THREE.BoxGeometry(0.043, 0.0245, 0.0066),
+        new THREE.BoxGeometry(0.054, 0.034, 0.0068),
         lensMat
       );
       darkLens.position.z = -0.0006;
@@ -1199,13 +1147,13 @@ export function buildStylizedPlayerMesh(
       shadesGroup.add(lensAssembly);
 
       const armCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.057, 0.011, -0.118),
-        new THREE.Vector3(side * 0.088, 0.010, -0.070),
-        new THREE.Vector3(side * 0.097, 0.008, -0.004),
-        new THREE.Vector3(side * 0.094, -0.002, 0.022),
+        new THREE.Vector3(side * 0.074, 0.012, -0.116),
+        new THREE.Vector3(side * 0.112, 0.010, -0.068),
+        new THREE.Vector3(side * 0.122, 0.004, -0.002),
+        new THREE.Vector3(side * 0.118, -0.006, 0.022),
       ]);
       const templeArm = new THREE.Mesh(
-        new THREE.TubeGeometry(armCurve, 12, 0.0036, 8, false),
+        new THREE.TubeGeometry(armCurve, 12, 0.0038, 8, false),
         frameMat
       );
       shadesGroup.add(templeArm);
@@ -1213,7 +1161,7 @@ export function buildStylizedPlayerMesh(
     skullCenter.add(shadesGroup);
   }
 
-  // Diamond Grillz Option
+  // Diamond Grillz Option (fitted to cute wide kid smile)
   if (hasDiamondGrillz) {
     const silverToothMat = new THREE.MeshPhysicalMaterial({
       color: 0xe2e8f0,
@@ -1232,53 +1180,53 @@ export function buildStylizedPlayerMesh(
       emissiveIntensity: 0.34,
       envMapIntensity: 2.0,
     });
-    const toothGeo = new THREE.BoxGeometry(0.0056, 0.0058, 0.0036);
-    const diamondGeo = new THREE.OctahedronGeometry(0.0017, 0);
+    const toothGeo = new THREE.BoxGeometry(0.0062, 0.0064, 0.0038);
+    const diamondGeo = new THREE.OctahedronGeometry(0.0018, 0);
     const grillzGroup = new THREE.Group();
 
     [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].forEach((slot, idx) => {
-      const tx = slot * 0.0061;
-      const archZ = -0.1068 + Math.abs(slot) * 0.0015;
+      const tx = slot * 0.0068;
+      const archZ = -0.118 + Math.abs(slot) * 0.0018;
       const toothMesh = new THREE.Mesh(toothGeo, silverToothMat);
-      toothMesh.position.set(tx, -0.0485, archZ);
+      toothMesh.position.set(tx, -0.036, archZ);
       toothMesh.rotation.y = -slot * 0.11;
       grillzGroup.add(toothMesh);
 
       if (idx >= 1 && idx <= 4) {
         const gem = new THREE.Mesh(diamondGeo, diamondGemMat);
-        gem.position.set(tx, -0.0482, archZ - 0.0019);
+        gem.position.set(tx, -0.0355, archZ - 0.0020);
         grillzGroup.add(gem);
       }
     });
     skullCenter.add(grillzGroup);
   }
 
-  // Detailed 3D Hairstyles
+  // Chunky Stylized 3D Kid Hairstyles
   if (hairStyle === 'short_curls_fade') {
     const crownCrop = new THREE.Mesh(getStylizedCurlCrownGeometry(false), hairMat);
-    crownCrop.position.set(0, 0.088, 0.004);
+    crownCrop.position.set(0, 0.068, 0.004);
     crownCrop.castShadow = true;
     skullCenter.add(crownCrop);
   } else if (hairStyle === 'cornrows') {
-    [-0.058, -0.035, -0.012, 0.012, 0.035, 0.058].forEach((rx) => {
-      const archDrop = Math.abs(rx) * 0.24;
+    [-0.068, -0.041, -0.014, 0.014, 0.041, 0.068].forEach((rx) => {
+      const archDrop = Math.abs(rx) * 0.22;
       const pts: THREE.Vector3[] = [];
       for (let seg = 0; seg <= 9; seg++) {
         const t = seg / 9;
-        const angle = -0.64 + t * 2.02;
-        const radius = 0.127 - archDrop * 0.14;
+        const angle = -0.60 + t * 2.04;
+        const radius = 0.132 - archDrop * 0.12;
         pts.push(
           new THREE.Vector3(
-            rx * (1 - t * 0.2),
-            Math.cos(angle) * radius + 0.018,
-            Math.sin(angle) * radius + 0.006
+            rx * (1 - t * 0.18),
+            Math.cos(angle) * radius * 0.94 + 0.014,
+            Math.sin(angle) * radius + 0.004
           )
         );
       }
-      pts.push(new THREE.Vector3(rx * 0.78, -0.082, 0.106));
-      pts.push(new THREE.Vector3(rx * 0.76, -0.118, 0.114));
+      pts.push(new THREE.Vector3(rx * 0.80, -0.072, 0.114));
+      pts.push(new THREE.Vector3(rx * 0.78, -0.102, 0.122));
       const braidMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 22, 0.0095, 8, false),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 22, 0.0108, 8, false),
         hairMat
       );
       braidMesh.castShadow = true;
@@ -1287,7 +1235,7 @@ export function buildStylizedPlayerMesh(
   } else if (hairStyle === 'dreadlocks') {
     const crownCap = new THREE.Mesh(getStylizedCurlCrownGeometry(false), hairMat);
     crownCap.scale.set(0.98, 0.96, 0.98);
-    crownCap.position.set(0, 0.085, 0.004);
+    crownCap.position.set(0, 0.068, 0.004);
     skullCenter.add(crownCap);
 
     const locAngles = [
@@ -1303,24 +1251,24 @@ export function buildStylizedPlayerMesh(
       const sideSin = Math.sin(theta);
       const backCos = Math.cos(theta);
       const isFrontTemple = Math.abs(theta) > 1.35;
-      const startX = sideSin * 0.072;
-      const startZ = backCos * 0.068 - 0.01;
+      const startX = sideSin * 0.086;
+      const startZ = backCos * 0.080 - 0.01;
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(startX * 0.42, 0.126, startZ * 0.42 - 0.018),
-        new THREE.Vector3(startX, 0.094, startZ + (isFrontTemple ? -0.012 : 0.015)),
+        new THREE.Vector3(startX * 0.44, 0.118, startZ * 0.44 - 0.018),
+        new THREE.Vector3(startX, 0.086, startZ + (isFrontTemple ? -0.012 : 0.015)),
         new THREE.Vector3(
-          sideSin * (isFrontTemple ? 0.104 : 0.108),
+          sideSin * (isFrontTemple ? 0.126 : 0.128),
           0.004,
-          backCos * 0.106 + (isFrontTemple ? -0.032 : 0.012)
+          backCos * 0.122 + (isFrontTemple ? -0.032 : 0.012)
         ),
         new THREE.Vector3(
-          sideSin * (isFrontTemple ? 0.108 : 0.114),
-          -0.092 - (idx % 2) * 0.022,
-          backCos * 0.114 + (isFrontTemple ? -0.022 : 0.022)
+          sideSin * (isFrontTemple ? 0.130 : 0.134),
+          -0.082 - (idx % 2) * 0.018,
+          backCos * 0.126 + (isFrontTemple ? -0.022 : 0.022)
         ),
       ]);
       const locMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 16, 0.0122, 8, false),
+        new THREE.TubeGeometry(curve, 16, 0.014, 8, false),
         hairMat
       );
       locMesh.castShadow = true;
@@ -1328,32 +1276,28 @@ export function buildStylizedPlayerMesh(
 
       if (isFrontTemple && idx % 2 === 0) {
         const cuff = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.0132, 0.0132, 0.014, 10),
+          new THREE.CylinderGeometry(0.015, 0.015, 0.014, 10),
           goldCuffMat
         );
-        cuff.position.set(sideSin * 0.106, -0.048, backCos * 0.109 - 0.026);
+        cuff.position.set(sideSin * 0.128, -0.042, backCos * 0.124 - 0.026);
         skullCenter.add(cuff);
       }
     });
   } else if (hairStyle === 'afro_fade') {
     const highTopCrop = new THREE.Mesh(getStylizedCurlCrownGeometry(true), hairMat);
-    highTopCrop.position.set(0, 0.096, 0.004);
+    highTopCrop.position.set(0, 0.076, 0.004);
     highTopCrop.castShadow = true;
     skullCenter.add(highTopCrop);
   } else {
-    const wavesCrown = new THREE.Mesh(
-      new THREE.SphereGeometry(0.103, 30, 22),
-      hairMat
-    );
-    wavesCrown.scale.set(0.86, 0.58, 0.92);
-    wavesCrown.position.set(0, 0.084, 0.004);
-    wavesCrown.castShadow = true;
-    skullCenter.add(wavesCrown);
+    // waves_fade: Smooth sculpted kid hair cap with 5 chunky swept forehead bangs
+    const bangsHair = new THREE.Mesh(getStylizedBangsHairGeometry(), hairMat);
+    bangsHair.castShadow = true;
+    skullCenter.add(bangsHair);
   }
 
   spineGroup.add(headGroup);
 
-  // 6. Athletic Arms, Elbows, Forearms & 5-Finger Hands
+  // 6. Cute Compact Kid Arms, Elbows, Forearms & Chunky 5-Finger Hands
   const armSleeveMeshes: THREE.Mesh[] = [];
   const armBareUpperMeshes: THREE.Mesh[] = [];
   const armSleeveCuffs: THREE.Mesh[] = [];
@@ -1362,7 +1306,7 @@ export function buildStylizedPlayerMesh(
 
   const buildArm = (side: number): THREE.Group => {
     const armGroup = new THREE.Group();
-    armGroup.position.set(side * 0.184, 0.422, 0.004);
+    armGroup.position.set(side * 0.186, 0.368, 0.004);
 
     const upperArmPose = new THREE.Group();
     upperArmPose.rotation.z = side * 0.14;
@@ -1378,13 +1322,13 @@ export function buildStylizedPlayerMesh(
       getStylizedBareUpperArmGeometry(),
       bareArmMat
     );
-    bareUpperArm.position.y = -0.120;
+    bareUpperArm.position.y = -0.10;
     bareUpperArm.castShadow = true;
     upperArmPose.add(bareUpperArm);
     armBareUpperMeshes.push(bareUpperArm);
 
     const sleeve = new THREE.Mesh(getStylizedSleeveGeometry(), jerseyMaterial);
-    sleeve.position.y = -0.072;
+    sleeve.position.y = -0.064;
     sleeve.castShadow = true;
     upperArmPose.add(sleeve);
     armSleeveMeshes.push(sleeve);
@@ -1394,7 +1338,7 @@ export function buildStylizedPlayerMesh(
       preset.id === 'fty_free_the_youth' ? blackCollarMat : accentTrimMat
     );
     sleeveCuff.rotation.x = Math.PI / 2;
-    sleeveCuff.position.y = -0.138;
+    sleeveCuff.position.y = -0.124;
     upperArmPose.add(sleeveCuff);
     armSleeveCuffs.push(sleeveCuff);
 
@@ -1420,7 +1364,7 @@ export function buildStylizedPlayerMesh(
     tankArmholeTrims.push(armholeTrim);
 
     const elbowGroup = new THREE.Group();
-    elbowGroup.position.set(0, -0.242, 0);
+    elbowGroup.position.set(0, -0.20, 0);
     elbowGroup.rotation.x = -0.26;
     elbowGroup.rotation.z = -side * 0.06;
     elbowRefs.push(elbowGroup);
@@ -1438,56 +1382,57 @@ export function buildStylizedPlayerMesh(
     elbowGroup.add(elbowJoint);
 
     const forearm = new THREE.Mesh(getStylizedForearmGeometry(), forearmMat);
-    forearm.position.y = -0.108;
+    forearm.position.y = -0.092;
     forearm.castShadow = true;
     elbowGroup.add(forearm);
 
     if (isKeeper || side < 0) {
       const wristBand = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0315, 0.0305, 0.022, 16),
+        new THREE.CylinderGeometry(0.035, 0.034, 0.022, 16),
         new THREE.MeshStandardMaterial({
           color: isKeeper ? 0x111111 : 0xfafaf9,
           roughness: 0.45,
         })
       );
-      wristBand.position.y = -0.214;
+      wristBand.position.y = -0.174;
       elbowGroup.add(wristBand);
     }
 
+    // Cute Chunky 5-Finger Kid Hand
     const handGroup = new THREE.Group();
-    handGroup.position.set(0, -0.242, -0.002);
+    handGroup.position.set(0, -0.20, -0.002);
     const activeHandMat = isKeeper ? gkGloveMat : skinMat;
-    const scaleMult = isKeeper ? 1.24 : 1.0;
+    const scaleMult = isKeeper ? 1.22 : 1.0;
 
     const palmMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.032 * scaleMult, 16, 16),
+      new THREE.SphereGeometry(0.038 * scaleMult, 16, 16),
       activeHandMat
     );
-    palmMesh.scale.set(0.54, 1.12, 1.04);
+    palmMesh.scale.set(0.68, 1.04, 1.02);
     palmMesh.castShadow = true;
     handGroup.add(palmMesh);
 
     const thumbMesh = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.0078 * scaleMult, 0.023 * scaleMult, 8, 10),
+      new THREE.CapsuleGeometry(0.0102 * scaleMult, 0.022 * scaleMult, 8, 10),
       isKeeper ? gkGloveMat : warmFlushMat
     );
-    thumbMesh.position.set(-side * 0.015 * scaleMult, -0.004, -0.023 * scaleMult);
+    thumbMesh.position.set(-side * 0.018 * scaleMult, -0.004, -0.025 * scaleMult);
     thumbMesh.rotation.x = 0.52;
     thumbMesh.rotation.z = side * 0.25;
     handGroup.add(thumbMesh);
 
     const fingerSpecs: [number, number, number, number][] = [
-      [-0.018, 0.029, 0.0068, -0.10],
-      [-0.006, 0.033, 0.0072, -0.03],
-      [0.006, 0.031, 0.0070, 0.04],
-      [0.016, 0.025, 0.0064, 0.12],
+      [-0.020, 0.024, 0.0098, -0.10],
+      [-0.007, 0.028, 0.0104, -0.03],
+      [0.007, 0.026, 0.0100, 0.04],
+      [0.019, 0.022, 0.0094, 0.12],
     ];
     fingerSpecs.forEach(([fz, flen, frad, splayX]) => {
       const finger = new THREE.Mesh(
         new THREE.CapsuleGeometry(frad * scaleMult, flen * scaleMult, 6, 8),
         activeHandMat
       );
-      finger.position.set(side * 0.003 * scaleMult, -0.035 * scaleMult, fz * scaleMult);
+      finger.position.set(side * 0.003 * scaleMult, -0.034 * scaleMult, fz * scaleMult);
       finger.rotation.x = splayX;
       finger.rotation.z = -side * 0.16;
       finger.castShadow = true;
@@ -1505,34 +1450,34 @@ export function buildStylizedPlayerMesh(
   const rightElbow = elbowRefs[1];
   spineGroup.add(leftArm, rightArm);
 
-  // 7. Athletic Legs, Shorts, Socks & Moulded Football Boots
+  // 7. Kid Legs, Shorts, Socks & Oversized Chunky Moulded Football Sneakers (ground contact at y = -0.92)
   const kneeRefs: THREE.Group[] = [];
   const ankleRefs: THREE.Group[] = [];
   const legSkinMat = hasTattoos ? tattooSkinMat : skinMat;
 
   const buildLeg = (side: number): THREE.Group => {
     const legGroup = new THREE.Group();
-    legGroup.position.set(side * 0.090, -0.02, 0);
+    legGroup.position.set(side * 0.098, -0.02, 0);
 
     const shortLeg = new THREE.Mesh(
       getStylizedThighShortsGeometry(),
       side < 0 ? shortsMaterial : shortsPelvisMat
     );
-    shortLeg.position.y = -0.106;
+    shortLeg.position.y = -0.100;
     shortLeg.castShadow = true;
     legGroup.add(shortLeg);
 
     const lowerThigh = new THREE.Mesh(getStylizedLowerThighGeometry(), legSkinMat);
-    lowerThigh.position.y = -0.320;
+    lowerThigh.position.y = -0.305;
     lowerThigh.castShadow = true;
     legGroup.add(lowerThigh);
 
     const kneeGroup = new THREE.Group();
-    kneeGroup.position.set(0, -0.425, 0);
+    kneeGroup.position.set(0, -0.40, 0);
     kneeRefs.push(kneeGroup);
 
     const kneeJoint = new THREE.Mesh(
-      new THREE.SphereGeometry(0.053, 18, 16),
+      new THREE.SphereGeometry(0.056, 18, 16),
       legSkinMat
     );
     kneeJoint.scale.set(0.96, 1.0, 1.02);
@@ -1543,23 +1488,24 @@ export function buildStylizedPlayerMesh(
     kneeGroup.add(sockShin);
 
     const ankleGroup = new THREE.Group();
-    ankleGroup.position.set(0, -0.39, 0);
+    ankleGroup.position.set(0, -0.37, 0);
     ankleRefs.push(ankleGroup);
 
     const ankleJoint = new THREE.Mesh(
-      new THREE.SphereGeometry(0.036, 14, 12),
+      new THREE.SphereGeometry(0.042, 14, 12),
       ankleSockMat
     );
     ankleGroup.add(ankleJoint);
 
+    // Chunky oversized kid football sneaker/cleat touching exact -0.062 below shoeGroup (-0.92 total)
     const shoeGroup = new THREE.Group();
-    shoeGroup.position.set(0, -0.046, -0.028);
+    shoeGroup.position.set(0, -0.068, -0.032);
 
     const ankleCollar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.038, 0.042, 0.034, 18),
+      new THREE.CylinderGeometry(0.046, 0.052, 0.040, 18),
       bootUpperMat
     );
-    ankleCollar.position.set(0, 0.024, 0.028);
+    ankleCollar.position.set(0, 0.042, 0.032);
     shoeGroup.add(ankleCollar);
 
     const bootBody = new THREE.Mesh(getStylizedBootGeometry(), bootUpperMat);
@@ -1567,29 +1513,33 @@ export function buildStylizedPlayerMesh(
     bootBody.receiveShadow = true;
     shoeGroup.add(bootBody);
 
-    [-0.036, -0.014, 0.008].forEach((lz) => {
+    const soleBand = new THREE.Mesh(getStylizedBootSoleBandGeometry(), bootSoleBandMat);
+    soleBand.position.set(0, -0.036, 0);
+    shoeGroup.add(soleBand);
+
+    [-0.048, -0.022, 0.004].forEach((lz) => {
       const lace = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.0038, 0.030, 6, 8),
+        new THREE.CapsuleGeometry(0.0050, 0.040, 6, 8),
         bootStripeMat
       );
       lace.rotation.z = Math.PI / 2;
-      lace.position.set(0, 0.030, lz);
+      lace.position.set(0, 0.042, lz);
       shoeGroup.add(lace);
     });
 
     [
-      [-0.024, -0.082],
-      [0.024, -0.082],
-      [-0.027, -0.018],
-      [0.027, -0.018],
-      [-0.022, 0.056],
-      [0.022, 0.056],
+      [-0.032, -0.095],
+      [0.032, -0.095],
+      [-0.036, -0.018],
+      [0.036, -0.018],
+      [-0.030, 0.072],
+      [0.030, 0.072],
     ].forEach(([sx, sz]) => {
       const stud = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0065, 0.0048, 0.013, 10),
+        new THREE.CylinderGeometry(0.008, 0.006, 0.014, 10),
         bootStripeMat
       );
-      stud.position.set(sx, -0.030, sz);
+      stud.position.set(sx, -0.055, sz);
       shoeGroup.add(stud);
     });
 
@@ -1609,7 +1559,7 @@ export function buildStylizedPlayerMesh(
 
   // 8. Active Player Halo Ring
   const crownHalo = new THREE.Group();
-  crownHalo.position.set(0, 2.04, 0);
+  crownHalo.position.set(0, 1.66, 0);
   const crownRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.20, 0.024, 12, 28),
     new THREE.MeshStandardMaterial({

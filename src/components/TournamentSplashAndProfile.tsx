@@ -122,11 +122,11 @@ export function WonkyendiGameCharacterSvg({
           <stop offset="100%" stopColor={skinColor} stopOpacity="1" />
         </linearGradient>
 
-        {/* 3D Sculpted Dark Hair & Curl Volume Gradient */}
+        {/* 3D Sculpted Warm Espresso Kid Hair Gradient */}
         <radialGradient id={`wkHair-${idSuffix}`} cx="38%" cy="28%" r="70%">
-          <stop offset="0%" stopColor="#382C26" />
-          <stop offset="48%" stopColor="#1D1613" />
-          <stop offset="100%" stopColor="#0C0908" />
+          <stop offset="0%" stopColor="#4A2B18" />
+          <stop offset="52%" stopColor="#24140C" />
+          <stop offset="100%" stopColor="#120A06" />
         </radialGradient>
 
         {/* 3D Studio Key-Light & Form Shadow across Jersey */}
@@ -152,12 +152,12 @@ export function WonkyendiGameCharacterSvg({
           <stop offset="100%" stopColor="#F8FAFC" />
         </linearGradient>
 
-        {/* Eye Clip Paths so Sclera & Iris sit naturally inside the eye socket */}
+        {/* Eye Clip Paths for Huge Sparkly Kid Eyes */}
         <clipPath id={`wkEyeClipL-${idSuffix}`}>
-          <ellipse cx="94.5" cy="57.5" rx="9" ry="6.6" />
+          <ellipse cx="90.5" cy="55" rx="12.5" ry="13.5" />
         </clipPath>
         <clipPath id={`wkEyeClipR-${idSuffix}`}>
-          <ellipse cx="125.5" cy="57.5" rx="9" ry="6.6" />
+          <ellipse cx="129.5" cy="55" rx="12.5" ry="13.5" />
         </clipPath>
         {/* Clip Path for sleek tailored footballer torso */}
         <clipPath id={`wkTorsoClip-${idSuffix}`}>
@@ -579,21 +579,21 @@ export function WonkyendiGameCharacterSvg({
         />
 
         {/* =================================================================
-            4. MUSCULAR HUMAN NECK & COLLAR
+            4. SHORT CUTE KID NECK & COLLAR
            ================================================================= */}
         <path
-          d="M 94 90 L 126 90 L 129 119 C 120 128 100 128 91 119 Z"
+          d="M 96 96 L 124 96 L 126 119 C 118 127 102 127 94 119 Z"
           fill={`url(#wkSkinBase-${idSuffix})`}
         />
         <path
-          d="M 94 90 L 126 90 L 129 119 C 120 128 100 128 91 119 Z"
+          d="M 96 96 L 124 96 L 126 119 C 118 127 102 127 94 119 Z"
           fill={`url(#wkSkin-${idSuffix})`}
         />
         {/* Soft 3D Ambient Occlusion Shadow Cast by Chin onto Neck */}
         <path
-          d="M 94 94 Q 110 111 126 94 L 127 107 Q 110 119 93 107 Z"
-          fill="#1F0E06"
-          opacity="0.42"
+          d="M 96 98 Q 110 112 124 98 L 125 109 Q 110 118 95 109 Z"
+          fill="#2A1208"
+          opacity="0.34"
         />
         {hasTattoos && (
           <g stroke="#0F172A" fill="#0F172A" opacity="0.66" strokeLinecap="round">
@@ -648,389 +648,262 @@ export function WonkyendiGameCharacterSvg({
         )}
 
         {/* =================================================================
-            5. SMOOTH, LINELESS 3D SCULPTED HUMAN HEAD & EARS
-               (Matching Reference Images 1-4: rounded cranium, tapered jawline,
-                warm-blushed ears, zero harsh comic outlines)
+            5. CUTE CHUBBY-CHEEKED 3D KID HEAD & PLUMP ROUNDED EARS
            ================================================================= */}
-        {/* Left & Right Sculpted 3D Human Ears */}
+        {/* Left & Right Plump Rounded Kid Ears */}
         <g filter={`url(#wkSoftShadow-${idSuffix})`}>
           <ellipse
-            cx="66.5"
-            cy="63"
-            rx="8.5"
+            cx="60"
+            cy="60"
+            rx="10"
             ry="13"
-            transform="rotate(-8 66.5 63)"
+            transform="rotate(-10 60 60)"
             fill={`url(#wkSkinBase-${idSuffix})`}
           />
           <ellipse
-            cx="66.5"
-            cy="63"
-            rx="8.5"
+            cx="60"
+            cy="60"
+            rx="10"
             ry="13"
-            transform="rotate(-8 66.5 63)"
+            transform="rotate(-10 60 60)"
             fill={`url(#wkSkin-${idSuffix})`}
           />
           <ellipse
-            cx="67.5"
-            cy="63.5"
-            rx="4.6"
+            cx="61"
+            cy="60.5"
+            rx="5.4"
             ry="7.8"
-            transform="rotate(-8 67.5 63.5)"
-            fill={`url(#wkNose-${idSuffix})`}
-            opacity="0.72"
+            transform="rotate(-10 61 60.5)"
+            fill="#E86A58"
+            opacity="0.36"
           />
 
           <ellipse
-            cx="153.5"
-            cy="63"
-            rx="8.5"
+            cx="160"
+            cy="60"
+            rx="10"
             ry="13"
-            transform="rotate(8 153.5 63)"
+            transform="rotate(10 160 60)"
             fill={`url(#wkSkinBase-${idSuffix})`}
           />
           <ellipse
-            cx="153.5"
-            cy="63"
-            rx="8.5"
+            cx="160"
+            cy="60"
+            rx="10"
             ry="13"
-            transform="rotate(8 153.5 63)"
+            transform="rotate(10 160 60)"
             fill={`url(#wkSkin-${idSuffix})`}
           />
           <ellipse
-            cx="152.5"
-            cy="63.5"
-            rx="4.6"
+            cx="159"
+            cy="60.5"
+            rx="5.4"
             ry="7.8"
-            transform="rotate(8 152.5 63.5)"
-            fill={`url(#wkNose-${idSuffix})`}
-            opacity="0.72"
+            transform="rotate(10 159 60.5)"
+            fill="#E86A58"
+            opacity="0.36"
           />
         </g>
 
-        {/* Anatomically Proportioned Adult Human Head with Cheekbone, Gonial Jaw & Chiseled Chin */}
+        {/* Big Round Chubby-Cheeked Kid Head */}
         <path
-          d="M 74 48 C 74 22 89 14 110 14 C 131 14 146 22 146 48 C 146 61 144 74 139 85 C 132 97 121 106 110 106 C 99 106 88 97 81 85 C 76 74 74 61 74 48 Z"
+          d="M 66 50 C 66 18 83 10 110 10 C 137 10 154 18 154 50 C 154 74 146 95 132 103 C 120 108 100 108 88 103 C 74 95 66 74 66 50 Z"
           fill={`url(#wkSkinBase-${idSuffix})`}
           filter={`url(#wkSoftShadow-${idSuffix})`}
         />
         <path
-          d="M 74 48 C 74 22 89 14 110 14 C 131 14 146 22 146 48 C 146 61 144 74 139 85 C 132 97 121 106 110 106 C 99 106 88 97 81 85 C 76 74 74 61 74 48 Z"
+          d="M 66 50 C 66 18 83 10 110 10 C 137 10 154 18 154 50 C 154 74 146 95 132 103 C 120 108 100 108 88 103 C 74 95 66 74 66 50 Z"
           fill={`url(#wkSkin-${idSuffix})`}
         />
 
-        {/* Temple Taper-Fade & Subtle Sub-Malar Cheek Contour */}
-        <path
-          d="M 74.5 47 C 74.5 26 89 15 110 15 C 131 15 145.5 26 145.5 47 C 141 34 129 29 110 29 C 91 29 79 34 74.5 47 Z"
-          fill="#16110E"
-          opacity="0.34"
-        />
-        <path
-          d="M 80 65 Q 84 79 92 86 M 140 65 Q 136 79 128 86"
-          fill="none"
-          stroke="#2A1208"
-          strokeWidth="3.2"
-          opacity="0.16"
-          strokeLinecap="round"
-        />
-
-        {/* Subtle T-zone & Cheekbone Specular Highlights */}
-        <ellipse cx="110" cy="40" rx="14" ry="7" fill="rgba(255,236,214,0.14)" />
-        <ellipse cx="87" cy="66" rx="7" ry="3.8" fill="#E2A47E" opacity="0.16" />
-        <ellipse cx="133" cy="66" rx="7" ry="3.8" fill="#E2A47E" opacity="0.16" />
+        {/* Soft Rosy-Peach Cheek Blush & Forehead Highlight */}
+        <ellipse cx="110" cy="34" rx="16" ry="7.5" fill="rgba(255,244,234,0.18)" />
+        <ellipse cx="81" cy="71" rx="10.5" ry="6.5" fill="#E86A58" opacity="0.34" />
+        <ellipse cx="139" cy="71" rx="10.5" ry="6.5" fill="#E86A58" opacity="0.34" />
 
         {/* =================================================================
-            6. REALISTIC ALMOND HUMAN EYES & FEATHERED EYEBROWS
+            6. HUGE SPARKLY ANIME / POP-MART KID EYES & CHUNKY PILL BROWS
            ================================================================= */}
-        {/* Deep Orbital Socket Shading */}
-        <ellipse cx="95" cy="56.5" rx="9.8" ry="6.2" fill="#251006" opacity="0.34" />
-        <ellipse cx="125" cy="56.5" rx="9.8" ry="6.2" fill="#251006" opacity="0.34" />
-
-        {/* Left Eye (Almond aperture, warm ivory sclera, dark umber iris fibers) */}
+        {/* Left Eye */}
         <g clipPath={`url(#wkEyeClipL-${idSuffix})`}>
-          <ellipse cx="95" cy="56.8" rx="8.2" ry="5.0" fill="#ECE6E0" />
-          <ellipse cx="95" cy="53" rx="8.8" ry="3.2" fill="#9CA3AF" opacity="0.48" />
-          <circle cx="95.4" cy="56.8" r="4.1" fill="#3B2112" />
-          <circle cx="95.4" cy="56.8" r="2.2" fill="#060403" />
-          <circle cx="96.8" cy="55.4" r="1.2" fill="#FFFFFF" opacity="0.9" />
-          <path
-            d="M 85 50 L 105 50 L 105 55.6 Q 95 53.6 85 55.6 Z"
-            fill={`url(#wkLid-${idSuffix})`}
-          />
-          <path
-            d="M 86 55.6 Q 95 53.5 104 55.8"
-            fill="none"
-            stroke="#160C07"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
+          <ellipse cx="90.5" cy="55" rx="12.5" ry="13.5" fill="#FFFFFF" />
+          <circle cx="91.5" cy="56" r="8.4" fill="#4A2511" />
+          <circle cx="91.5" cy="59.5" r="5.6" fill="#8C4B24" opacity="0.55" />
+          <circle cx="91.5" cy="56" r="4.3" fill="#090403" />
+          <circle cx="87.8" cy="51.8" r="3.0" fill="#FFFFFF" />
+          <circle cx="95.0" cy="59.8" r="1.2" fill="#FFFFFF" opacity="0.92" />
         </g>
         <path
-          d="M 86.5 51.8 Q 95 49.2 103.5 51.8"
+          d="M 78.2 52.5 Q 90.5 40.5 102.8 52.5"
           fill="none"
-          stroke="#30160A"
-          strokeWidth="1.0"
-          opacity="0.52"
+          stroke="#1A0E08"
+          strokeWidth="2.4"
           strokeLinecap="round"
         />
 
         {/* Right Eye */}
         <g clipPath={`url(#wkEyeClipR-${idSuffix})`}>
-          <ellipse cx="125" cy="56.8" rx="8.2" ry="5.0" fill="#ECE6E0" />
-          <ellipse cx="125" cy="53" rx="8.8" ry="3.2" fill="#9CA3AF" opacity="0.48" />
-          <circle cx="124.6" cy="56.8" r="4.1" fill="#3B2112" />
-          <circle cx="124.6" cy="56.8" r="2.2" fill="#060403" />
-          <circle cx="126.1" cy="55.4" r="1.2" fill="#FFFFFF" opacity="0.9" />
-          <path
-            d="M 115 50 L 135 50 L 135 55.6 Q 125 53.6 115 55.6 Z"
-            fill={`url(#wkLid-${idSuffix})`}
-          />
-          <path
-            d="M 116 55.8 Q 125 53.5 134 55.6"
-            fill="none"
-            stroke="#160C07"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
+          <ellipse cx="129.5" cy="55" rx="12.5" ry="13.5" fill="#FFFFFF" />
+          <circle cx="128.5" cy="56" r="8.4" fill="#4A2511" />
+          <circle cx="128.5" cy="59.5" r="5.6" fill="#8C4B24" opacity="0.55" />
+          <circle cx="128.5" cy="56" r="4.3" fill="#090403" />
+          <circle cx="124.8" cy="51.8" r="3.0" fill="#FFFFFF" />
+          <circle cx="132.0" cy="59.8" r="1.2" fill="#FFFFFF" opacity="0.92" />
         </g>
         <path
-          d="M 116.5 51.8 Q 125 49.2 133.5 51.8"
+          d="M 117.2 52.5 Q 129.5 40.5 141.8 52.5"
           fill="none"
-          stroke="#30160A"
-          strokeWidth="1.0"
-          opacity="0.52"
+          stroke="#1A0E08"
+          strokeWidth="2.4"
           strokeLinecap="round"
         />
 
-        {/* Feathered Athletic Eyebrows */}
+        {/* Chunky Rounded-Pill Kid Eyebrows */}
         <path
-          d="M 84.5 47.4 Q 94.5 44.5 103.5 46.8"
+          d="M 79 38.5 Q 90.5 33.5 101 37.5"
           fill="none"
           stroke={`url(#wkHair-${idSuffix})`}
-          strokeWidth="3.6"
+          strokeWidth="5.2"
           strokeLinecap="round"
         />
         <path
-          d="M 135.5 47.4 Q 125.5 44.5 116.5 46.8"
+          d="M 141 38.5 Q 129.5 33.5 119 37.5"
           fill="none"
           stroke={`url(#wkHair-${idSuffix})`}
-          strokeWidth="3.6"
+          strokeWidth="5.2"
           strokeLinecap="round"
         />
 
         {/* =================================================================
-            7. ANATOMICAL DORSAL NOSE BRIDGE, ALAR WINGS & NOSTRILS
+            7. TINY SOFT ROUNDED BUTTON NOSE
            ================================================================= */}
-        {/* Under-nose Columella Shadow */}
-        <ellipse cx="110" cy="73.2" rx="7.6" ry="2.8" fill="#240F07" opacity="0.44" />
-        {/* Lateral Nasal Bridge Shadows */}
-        <path
-          d="M 106.5 54 Q 105.5 62.5 103 68 M 113.5 54 Q 114.5 62.5 117 68"
-          fill="none"
-          stroke="#2E150A"
-          strokeWidth="1.8"
-          opacity="0.34"
-          strokeLinecap="round"
+        <ellipse
+          cx="110"
+          cy="68"
+          rx="4.4"
+          ry="3.2"
+          fill={skinColor}
+          filter={`url(#wkSoftShadow-${idSuffix})`}
         />
-        {/* Sculpted Alar Base & Bridge Highlight */}
-        <path
-          d="M 110 54.5 C 107.6 54.5 106.5 62 103.8 66.8 C 102.4 69 103.6 71.8 106.2 71.8 C 107.8 71.8 108.8 72.6 110 72.6 C 111.2 72.6 112.2 71.8 113.8 71.8 C 116.4 71.8 117.6 69 116.2 66.8 C 113.5 62 112.4 54.5 110 54.5 Z"
-          fill={`url(#wkSkinBase-${idSuffix})`}
-          opacity="0.88"
-        />
-        <ellipse cx="105.6" cy="71.2" rx="2.0" ry="1.0" fill="#1D0A04" opacity="0.65" />
-        <ellipse cx="114.4" cy="71.2" rx="2.0" ry="1.0" fill="#1D0A04" opacity="0.65" />
-        <path
-          d="M 110 55.5 L 110 66.5"
-          fill="none"
-          stroke="rgba(255,232,210,0.28)"
-          strokeWidth="2.0"
-          strokeLinecap="round"
-        />
-        {/* Philtrum Dimple */}
-        <path
-          d="M 110 74.5 L 110 80.5"
-          fill="none"
-          stroke="#261007"
-          strokeWidth="2.2"
-          opacity="0.22"
-          strokeLinecap="round"
-        />
+        <ellipse cx="110" cy="67.5" rx="3.4" ry="2.2" fill="#E86A58" opacity="0.22" />
+        <ellipse cx="109.2" cy="66.8" rx="1.6" ry="0.9" fill="rgba(255,244,234,0.45)" />
 
         {/* =================================================================
-            8. CUPID'S BOW LIPS, SILVER/DIAMOND GRILLZ & DERMAL INK
+            8. WIDE JOYFUL OPEN D-SHAPED KID SMILE & OPTIONAL GRILLZ / TATTOOS
            ================================================================= */}
         {hasTattoos && (
           <g stroke="#0F172A" fill="#0F172A" opacity="0.72" strokeLinecap="round">
-            <path d="M 85 65 L 87.5 68.5 L 84.5 69.5 L 87 73" fill="none" strokeWidth="1.4" />
-            <polygon points="134,65 135.4,67.5 138,68.8 135.4,70 134,72.5 132.6,70 130,68.8 132.6,67.5" />
+            <path d="M 80 65 L 82.5 68.5 L 79.5 69.5 L 82 73" fill="none" strokeWidth="1.4" />
+            <polygon points="140,65 141.4,67.5 144,68.8 141.4,70 140,72.5 138.6,70 136,68.8 138.6,67.5" />
           </g>
         )}
 
         {hasDiamondGrillz ? (
           <g>
-            {/* Upper & Lower Lips parted for confident diamond grillz grin */}
             <path
-              d="M 97.5 83.2 Q 104 79.4 110 81.2 Q 116 79.4 122.5 83.2 Q 116.5 81.8 110 82.0 Q 103.5 81.8 97.5 83.2 Z"
-              fill="#58281E"
+              d="M 94 79 Q 110 81 126 79 C 125 93 95 93 94 79 Z"
+              fill="#3A0C0E"
             />
-            <path
-              d="M 98.5 85.2 Q 110 92.8 121.5 85.2 Q 115.5 88.2 110 88.4 Q 104.5 88.2 98.5 85.2 Z"
-              fill="#7F3F33"
-            />
-            <ellipse cx="110" cy="84.7" rx="11.2" ry="3.2" fill="#140605" />
-            {/* Iced-out Chrome / Silver Grillz Tooth Row + Diamond Sparkles */}
-            {[-8.4, -5.6, -2.8, 0, 2.8, 5.6].map((dx, i) => (
+            {[-10.5, -7.0, -3.5, 0, 3.5, 7.0].map((dx, i) => (
               <g key={i}>
                 <rect
                   x={110 + dx}
-                  y="82.2"
-                  width="2.5"
-                  height="4.6"
-                  rx="0.6"
+                  y="79.5"
+                  width="3.2"
+                  height="5.2"
+                  rx="0.8"
                   fill={`url(#wkSilverTooth-${idSuffix})`}
                   stroke="#334155"
                   strokeWidth="0.45"
                 />
                 {i >= 1 && i <= 4 && (
-                  <circle cx={111.25 + dx} cy="84.3" r="0.65" fill="#FFFFFF" />
+                  <circle cx={111.6 + dx} cy="82.0" r="0.7" fill="#FFFFFF" />
                 )}
               </g>
             ))}
-            <path d="M 106 81.6 L 106 84.8 M 104.4 83.2 L 107.6 83.2" stroke="#FFFFFF" strokeWidth="0.9" strokeLinecap="round" />
-            <path d="M 115 83.5 L 115 86.3 M 113.6 84.9 L 116.4 84.9" stroke="#FFFFFF" strokeWidth="0.9" strokeLinecap="round" />
+            <ellipse cx="110" cy="89" rx="8.8" ry="3.2" fill="#E46B7A" />
           </g>
         ) : (
           <g>
+            {/* Dark Maroon Open Smile Cavity */}
             <path
-              d="M 99.5 83.8 Q 104.8 80.8 110 82.2 Q 115.2 80.8 120.5 83.8 Q 115.5 85.4 110 85.4 Q 104.5 85.4 99.5 83.8 Z"
-              fill="#58281E"
+              d="M 94 79 Q 110 81 126 79 C 125 93.5 95 93.5 94 79 Z"
+              fill="#3A0C0E"
             />
+            {/* Clean White Upper Teeth Strip */}
             <path
-              d="M 100.5 84.4 Q 110 90.4 119.5 84.4 Q 114.8 86.2 110 86.2 Q 105.2 86.2 100.5 84.4 Z"
-              fill="#7F3F33"
+              d="M 95.5 79.4 Q 110 81.2 124.5 79.4 Q 123.5 83.6 110 84.0 Q 96.5 83.6 95.5 79.4 Z"
+              fill="#FFFFFF"
             />
-            <ellipse cx="110" cy="87.2" rx="4.2" ry="1.0" fill="rgba(255,224,205,0.22)" />
-            <path
-              d="M 99.8 84.1 Q 110 85.4 120.2 84.1"
-              fill="none"
-              stroke="#200C06"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
+            {/* Cute Rosy-Pink Tongue */}
+            <ellipse cx="110" cy="88.8" rx="9.2" ry="3.4" fill="#E46B7A" />
+            <ellipse cx="110" cy="87.8" rx="5.6" ry="1.4" fill="#F694A4" />
           </g>
-        )}
-
-        {/* Facial Hair Variants */}
-        {(resolvedFacial === 'goatee' ||
-          resolvedFacial === 'mustache' ||
-          resolvedFacial === 'beard') && (
-          <g>
-            <path
-              d="M 97.5 82.4 Q 103.5 77.6 110 79.2 Q 116.5 77.6 122.5 82.4"
-              fill="none"
-              stroke={`url(#wkHair-${idSuffix})`}
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            />
-            <ellipse cx="110" cy="91.2" rx="2.4" ry="1.7" fill={`url(#wkHair-${idSuffix})`} />
-          </g>
-        )}
-
-        {resolvedFacial === 'goatee' && (
-          <path
-            d="M 99 94.5 Q 103 101 110 101.5 Q 117 101 121 94.5 Q 119 105.5 110 106 Q 101 105.5 99 94.5 Z"
-            fill={`url(#wkHair-${idSuffix})`}
-          />
-        )}
-
-        {resolvedFacial === 'beard' && (
-          <path
-            d="M 75.5 60 C 77.5 79 88 96 110 97 C 132 96 142.5 79 144.5 60 C 143.5 83.5 133 105.5 110 106.5 C 87 105.5 76.5 83.5 75.5 60 Z"
-            fill={`url(#wkHair-${idSuffix})`}
-          />
         )}
 
         {/* =================================================================
-            9. 5 TEXTURED NON-BUBBLE HAIRSTYLES
+            9. CHUNKY STYLIZED KID HAIRSTYLES (NO ADULT FACIAL HAIR)
            ================================================================= */}
         {resolvedHair === 'short_curls_fade' && (
           <g fill={`url(#wkHair-${idSuffix})`}>
-            <path d="M 75 36 C 76 17 91 9 110 9 C 129 9 144 17 145 36 C 134 26 123 24 110 24 C 97 24 86 26 75 36 Z" />
-            <path
-              d="M 84 21 Q 90 15 97 19 Q 104 13 110 17 Q 116 13 123 19 Q 130 15 136 21"
-              fill="none"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
+            <path d="M 67 38 C 67 16 84 6 110 6 C 136 6 153 16 153 38 C 141 26 126 23 110 23 C 94 23 79 26 67 38 Z" />
+            <circle cx="80" cy="18" r="8.5" />
+            <circle cx="94" cy="13" r="9.5" />
+            <circle cx="110" cy="11" r="10" />
+            <circle cx="126" cy="13" r="9.5" />
+            <circle cx="140" cy="18" r="8.5" />
+            <circle cx="72" cy="27" r="7" />
+            <circle cx="148" cy="27" r="7" />
           </g>
         )}
 
         {resolvedHair === 'cornrows' && (
           <g fill="none" stroke={`url(#wkHair-${idSuffix})`} strokeLinecap="round">
-            <path d="M 78 33 Q 83 14 94 12" strokeWidth="5.2" />
-            <path d="M 88 28 Q 93 10 103 10" strokeWidth="5.8" />
-            <path d="M 102 26 Q 106 9 110 9" strokeWidth="5.8" />
-            <path d="M 118 26 Q 114 9 110 9" strokeWidth="5.8" />
-            <path d="M 132 28 Q 127 10 117 10" strokeWidth="5.8" />
-            <path d="M 142 33 Q 137 14 126 12" strokeWidth="5.2" />
+            <path d="M 70 35 Q 76 12 90 10" strokeWidth="6.0" />
+            <path d="M 83 29 Q 89 8 101 8" strokeWidth="6.4" />
+            <path d="M 99 26 Q 104 7 110 7" strokeWidth="6.4" />
+            <path d="M 121 26 Q 116 7 110 7" strokeWidth="6.4" />
+            <path d="M 137 29 Q 131 8 119 8" strokeWidth="6.4" />
+            <path d="M 150 35 Q 144 12 130 10" strokeWidth="6.0" />
           </g>
         )}
 
-        {/* Pixar-Style Glossy Black Sunglasses */}
+        {/* Sunglasses Option */}
         {hasSunglasses && (
           <g>
-            {/* Temple arms */}
-            <path d="M 74 54.5 L 82 54.5 M 138 54.5 L 146 54.5" stroke="#0B0B0D" strokeWidth="2.8" strokeLinecap="round" />
-            {/* Nose bridge */}
-            <path d="M 106.5 53.8 Q 110 51.8 113.5 53.8" fill="none" stroke="#0B0B0D" strokeWidth="3.0" strokeLinecap="round" />
-            {/* Left & Right Glossy Black Frames + Polarized Dark Lenses */}
-            <rect x="80.5" y="49.5" width="26.5" height="15.5" rx="4.5" fill="#09090B" stroke="#18181B" strokeWidth="1.3" />
-            <rect x="113" y="49.5" width="26.5" height="15.5" rx="4.5" fill="#09090B" stroke="#18181B" strokeWidth="1.3" />
-            <path d="M 85 52 L 91 52 L 86.5 62 L 83 62 Z" fill="rgba(255,255,255,0.22)" />
-            <path d="M 117.5 52 L 123.5 52 L 119 62 L 115.5 62 Z" fill="rgba(255,255,255,0.22)" />
+            <path d="M 67 52 L 77 52 M 143 52 L 153 52" stroke="#0B0B0D" strokeWidth="3.0" strokeLinecap="round" />
+            <path d="M 105.5 51.5 Q 110 49 114.5 51.5" fill="none" stroke="#0B0B0D" strokeWidth="3.2" strokeLinecap="round" />
+            <rect x="76" y="43" width="30" height="21" rx="6" fill="#09090B" stroke="#18181B" strokeWidth="1.4" />
+            <rect x="114" y="43" width="30" height="21" rx="6" fill="#09090B" stroke="#18181B" strokeWidth="1.4" />
+            <path d="M 81 46 L 88 46 L 83 60 L 79 60 Z" fill="rgba(255,255,255,0.22)" />
+            <path d="M 119 46 L 126 46 L 121 60 L 117 60 Z" fill="rgba(255,255,255,0.22)" />
           </g>
         )}
 
         {resolvedHair === 'dreadlocks' && (
           <g fill={`url(#wkHair-${idSuffix})`}>
-            <path d="M 76 34 C 79 16 92 10 110 10 C 128 10 141 16 144 34 C 133 25 122 23 110 23 C 98 23 87 25 76 34 Z" />
-            {/* Front temple/cheek framing dreadlocks + gold loc cuffs */}
-            <path d="M 79 25 Q 67 52 67 86 Q 71 89 75 84 Q 76 55 85 30 Z" />
-            <path d="M 141 25 Q 153 52 153 86 Q 149 89 145 84 Q 144 55 135 30 Z" />
-            <rect x="67.5" y="68" width="6.5" height="3.2" rx="1" fill="#F5C445" />
-            <rect x="146" y="68" width="6.5" height="3.2" rx="1" fill="#F5C445" />
-            <path d="M 84 18 Q 95 12 106 16" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.6" strokeLinecap="round" />
-            <path d="M 114 16 Q 125 12 136 18" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M 68 36 C 71 15 86 7 110 7 C 134 7 149 15 152 36 C 140 25 126 22 110 22 C 94 22 80 25 68 36 Z" />
+            <path d="M 71 25 Q 58 54 58 88 Q 63 92 68 86 Q 69 56 79 30 Z" />
+            <path d="M 149 25 Q 162 54 162 88 Q 157 92 152 86 Q 151 56 141 30 Z" />
+            <rect x="59" y="68" width="7.5" height="3.6" rx="1.2" fill="#F5C445" />
+            <rect x="153.5" y="68" width="7.5" height="3.6" rx="1.2" fill="#F5C445" />
           </g>
         )}
 
         {resolvedHair === 'afro_fade' && (
           <g fill={`url(#wkHair-${idSuffix})`}>
-            <path d="M 75 35 L 78 13 Q 110 5 142 13 L 145 35 Q 110 24 75 35 Z" />
-            <path
-              d="M 84 17 Q 95 12 110 14 Q 125 12 136 17"
-              fill="none"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
+            <path d="M 67 36 C 64 12 82 2 110 2 C 138 2 156 12 153 36 Q 110 23 67 36 Z" />
+            <circle cx="84" cy="11" r="10" />
+            <circle cx="110" cy="8" r="11" />
+            <circle cx="136" cy="11" r="10" />
           </g>
         )}
 
         {resolvedHair === 'waves_fade' && (
-          <g>
-            <path
-              d="M 74 37 C 75 18 90 13 110 13 C 130 13 145 18 146 37 C 135 27 123 25 110 25 C 97 25 85 27 74 37 Z"
-              fill={`url(#wkHair-${idSuffix})`}
-            />
-            <path
-              d="M 85 19 Q 110 14 135 19 M 82 25 Q 110 20 138 25"
-              fill="none"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
+          <g fill={`url(#wkHair-${idSuffix})`}>
+            <path d="M 66 39 C 67 16 84 9 110 9 C 136 9 153 16 154 39 C 143 28 128 24 110 24 C 92 24 77 28 66 39 Z" />
+            {/* Chunky swept kid bangs matching reference */}
+            <path d="M 74 26 Q 82 40 90 30 Q 98 42 112 29 Q 124 41 134 29 Q 142 38 148 25 Q 110 16 74 26 Z" />
           </g>
         )}
       </g>
